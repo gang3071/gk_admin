@@ -188,6 +188,7 @@ class MachineLotteryRecordController
                 return '-';
             })->align('center');
             $grid->column('created_at', admin_trans('player_game_log.fields.create_at'))->align('center');
+            $grid->column('updated_at', admin_trans('common.updated_at'))->align('center');
             $grid->filter(function (Filter $filter) {
                 $filter->like()->text('player.phone')->placeholder(admin_trans('player.fields.phone'));
                 $filter->like()->text('machine.machineLabel.name')->placeholder(admin_trans('machine.fields.name'));
