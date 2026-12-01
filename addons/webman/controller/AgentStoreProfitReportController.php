@@ -737,11 +737,11 @@ class AgentStoreProfitReportController
 
             $grid->column('id', 'ID')->align('center');
             $grid->column('store_name', admin_trans('agent_store_profit.fields.store_name'))->align('center');
-            $grid->column('machine_put_point', admin_trans('agent_store_profit.fields.machine_put_point'))->align('center')
+            $grid->column('recharge_amount', admin_trans('agent_store_profit.fields.recharge_amount'))->align('center')
                 ->display(function ($value) {
                     return number_format(floatval($value), 0);
                 });
-            $grid->column('recharge_amount', admin_trans('agent_store_profit.fields.recharge_amount'))->align('center')
+            $grid->column('machine_put_point', admin_trans('agent_store_profit.fields.machine_put_point'))->align('center')
                 ->display(function ($value) {
                     return number_format(floatval($value), 0);
                 });
