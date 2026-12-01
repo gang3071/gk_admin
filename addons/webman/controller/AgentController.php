@@ -329,6 +329,15 @@ class AgentController
             $storeSettingPoints->status = 1;
             $storeSettingPoints->save();
 
+            // steel_ball_points_gift（钢珠下珠赠送积分：status=开关，num=赠送积分数）
+            $storeSettingSteelBallGift = new StoreSetting();
+            $storeSettingSteelBallGift->department_id = $departmentId;
+            $storeSettingSteelBallGift->admin_user_id = $adminUser->id;
+            $storeSettingSteelBallGift->feature = 'steel_ball_points_gift';
+            $storeSettingSteelBallGift->num = 100;
+            $storeSettingSteelBallGift->status = 0;
+            $storeSettingSteelBallGift->save();
+
             // machine_crash_amount（爆机金额）
             $storeSettingCrashAmount = new StoreSetting();
             $storeSettingCrashAmount->department_id = $departmentId;

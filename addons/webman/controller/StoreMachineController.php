@@ -195,6 +195,7 @@ class StoreMachineController
             $grid->column('steel_ball_points_gift', admin_trans('store_setting.fields.steel_ball_points_gift'))
                 ->display(function ($value, $data) {
                     $setting = \addons\webman\model\StoreSetting::query()
+                        ->offDataAuth()
                         ->where('admin_user_id', $data['id'])
                         ->where('feature', 'steel_ball_points_gift')
                         ->first();
