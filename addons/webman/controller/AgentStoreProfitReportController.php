@@ -710,14 +710,31 @@ class AgentStoreProfitReportController
             }
         }
 
-        return Grid::create($list, function (Grid $grid) {
+        // ---------------------------------------- 合计（导出末行） ----------------------------------------
+        $totals = [
+            'machine_put_point' => 0,
+            'recharge_amount' => 0,
+            'withdraw_amount' => 0,
+            'profit' => 0,
+        ];
+        foreach ($list as $row) {
+            $totals['machine_put_point'] += floatval($row['machine_put_point']);
+            $totals['recharge_amount'] += floatval($row['recharge_amount']);
+            $totals['withdraw_amount'] += floatval($row['withdraw_amount']);
+        }
+        // 与列表 profit 列同口径：累计投鈔 + 累計開分 − 累計洗分
+        $totals['profit'] = $totals['machine_put_point'] + $totals['recharge_amount'] - $totals['withdraw_amount'];
+
+        return Grid::create($list, function (Grid $grid) use ($totals) {
             $grid->title(admin_trans('agent_store_profit.titleFinance'));
             $grid->bordered(true);
             $grid->hideAdd();
             $grid->hideDelete();
             $grid->hideSelection();
 
-            $grid->export((new \addons\webman\grid\AgentStoreFinanceExporter())->filename('StoreProfitReport' . date('ymdHis')));
+            $grid->export((new \addons\webman\grid\AgentStoreFinanceExporter())
+                ->filename('StoreProfitReport' . date('ymdHis'))
+                ->totals($totals));
             $grid->hideExportSelection();
 
             $grid->expandFilter();
