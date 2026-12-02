@@ -107,6 +107,7 @@ return [
         'TNINE_SLOT',  // T9电子游戏
         'STM',         // SlotMill
         'HS',          // Hacksaw
+        'GAS',         // GameArt
         'QT',          // QT
     ],
 
