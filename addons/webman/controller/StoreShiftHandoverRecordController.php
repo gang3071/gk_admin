@@ -91,7 +91,7 @@ class StoreShiftHandoverRecordController
             $grid->column('total_bet_amount', admin_trans('shift_handover.record.total_bet_amount'))->width(120)->align('center')
                 ->display(function ($value, $data) {
                     $total = floatval($data['electronic_game_bet_amount'] ?? 0) + floatval($data['machine_bet_amount'] ?? 0);
-                    return number_format($total, 2);
+                    return number_format($total, 2, '.', '');
                 });
             // 与导出「开票」列同口径：Σ(store_shift_device_detail.ticket_open_score_amount) + 柜台开票
             $grid->column('ticket_record_total_score', admin_trans('shift_handover.record.ticket_record_total_score'))->width(120)->align('center')
