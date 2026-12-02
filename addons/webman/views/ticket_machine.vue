@@ -85,11 +85,7 @@
             <div style="font-weight: 500; margin-bottom: 4px;">{{ labels.ticket_type || '票據類型' }}</div>
             <a-select v-model:value="ticketType" style="width: 100%;" @change="handleTicketTypeChange">
               <a-select-option :value="1">{{ labels.type_recharge || '開分' }}</a-select-option>
-              <a-select-option :value="3">
-                {{ labels.type_experience || '體驗券' }}
-                <span v-if="!isExperienceVoucherEnabled" style="color: #ff4d4f; margin-left: 4px;">({{ labels.voucher_disabled_label || '已停用' }})</span>
-                <span v-else-if="isExperienceBetCheckEnabled" style="color: #faad14; margin-left: 4px;">({{ labels.bet_check_on || '當前打開打碼量判定' }})</span>
-              </a-select-option>
+              <!-- 體驗券（ticket_type=3）出票入口已隱藏：所有門店不再從出票機控制出體驗券 -->
               <a-select-option :value="4">
                 {{ labels.type_welfare || '福利券' }}
                 <span v-if="!isWelfareVoucherEnabled" style="color: #ff4d4f; margin-left: 4px;">({{ labels.voucher_disabled_label || '已停用' }})</span>
