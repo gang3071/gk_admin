@@ -87,6 +87,12 @@ class StoreShiftHandoverRecordController
             $grid->column('upgrade_bonus_amount', admin_trans('shift_handover.record.upgrade_bonus_amount'))->width(120)->align('center');
             $grid->column('electronic_game_bet_amount', admin_trans('shift_handover.record.electronic_game_bet_amount'))->width(120)->align('center');
             $grid->column('machine_bet_amount', admin_trans('shift_handover.record.machine_bet_amount'))->width(120)->align('center');
+            // 總打碼量 = 電子遊戲打碼量 + 機器打碼量
+            $grid->column('total_bet_amount', admin_trans('shift_handover.record.total_bet_amount'))->width(120)->align('center')
+                ->display(function ($value, $data) {
+                    $total = floatval($data['electronic_game_bet_amount'] ?? 0) + floatval($data['machine_bet_amount'] ?? 0);
+                    return number_format($total, 2);
+                });
             // 与导出「开票」列同口径：Σ(store_shift_device_detail.ticket_open_score_amount) + 柜台开票
             $grid->column('ticket_record_total_score', admin_trans('shift_handover.record.ticket_record_total_score'))->width(120)->align('center')
                 ->display(function ($value, $data) use (&$aggCache) {

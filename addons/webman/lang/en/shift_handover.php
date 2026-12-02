@@ -81,6 +81,7 @@ return [
         'total_profit' => 'Total Profit',
         'electronic_game_bet_amount' => 'Electronic Game Bet Amount',
         'machine_bet_amount' => 'Machine Bet Amount',
+        'total_bet_amount' => 'Total Bet Amount',
         'ticket_record_total_score' => 'Ticket Record Total',
         'ticket_redeem_backend_used_score' => 'Redeem Backend Used',
         'ticket_subtotal' => 'Subtotal',
