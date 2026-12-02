@@ -81,6 +81,7 @@ return [
         'total_profit' => '総利益',
         'electronic_game_bet_amount' => '電子ゲームベット額',
         'machine_bet_amount' => 'マシンベット額',
+        'total_bet_amount' => '総ベット額',
         'ticket_record_total_score' => '出票記録合計金額',
         'ticket_redeem_backend_used_score' => '精算バックエンド使用金額',
         'ticket_subtotal' => '小計',

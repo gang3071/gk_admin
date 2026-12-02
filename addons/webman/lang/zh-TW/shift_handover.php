@@ -80,6 +80,7 @@ return [
         'total_profit' => '總利潤',
         'electronic_game_bet_amount' => '電子遊戲打碼量',
         'machine_bet_amount' => '機器打碼量',
+        'total_bet_amount' => '總打碼量',
         'ticket_record_total_score' => '出票記錄總金額',
         'ticket_redeem_backend_used_score' => '核銷記錄後台使用金額',
         'ticket_subtotal' => '小計',
