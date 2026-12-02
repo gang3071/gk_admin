@@ -52,6 +52,7 @@ class GamePlatform extends Model
     const TYPE_O8 = 'O8';
     const TYPE_O8_STM = 'STM';
     const TYPE_O8_HS = 'HS';
+    const TYPE_O8_GAS = 'GAS';
     const TYPE_TNINE_SLOT = 'TNINE_SLOT';
     const TYPE_KT = 'KT';
     const TYPE_QT = 'QT';
