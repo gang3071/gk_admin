@@ -27,6 +27,9 @@ use support\Cache;
  * @property string auto_card_port 开分卡port
  * @property string auto_card_domain 开分卡IP
  * @property string identify_url 鱼机图像识别地址
+ * @property string tcp_secret_key      渔机TCP认证密钥（HMAC-SHA256，线下鱼机专用）
+ * @property int    hold_duration_seconds 保留状态持续时间（秒，线下鱼机专用）
+ * @property int    credit_threshold      触发保留的最低分数门槛（线下鱼机专用）
  * @property int seat 炮台位置
  * @property string currency 機台分數幣值
  * @property int open_point 開分
