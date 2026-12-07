@@ -66,6 +66,7 @@ return [
     'no_agent' => '无代理',
     'no_store' => '无店家',
     'no_player' => '无玩家',
+    'current_login_count' => '当前登录人数',
 
     // 功能
     'batch_disable' => '批量关闭',

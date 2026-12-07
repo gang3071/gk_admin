@@ -9,12 +9,15 @@ use addons\webman\model\DishOrderItem;
 use addons\webman\model\PlayerPointsRecord;
 use addons\webman\service\PlayerPointsService;
 use ExAdmin\ui\component\common\Copy;
+use ExAdmin\ui\component\common\Button;
 use ExAdmin\ui\component\common\Html;
+use ExAdmin\ui\component\common\Icon;
 use ExAdmin\ui\component\form\Form;
 use ExAdmin\ui\component\grid\grid\Actions;
 use ExAdmin\ui\component\grid\grid\Filter;
 use ExAdmin\ui\component\grid\grid\Grid;
 use ExAdmin\ui\component\grid\tag\Tag;
+use ExAdmin\ui\response\Msg;
 use ExAdmin\ui\support\Request;
 use support\Db;
 
@@ -101,8 +104,49 @@ class StoreDishOrderController
             $grid->column('created_at', admin_trans('dish_order.fields.created_at'))->align('center');
             $grid->column('updated_at', admin_trans('dish_order.fields.updated_at'))->align('center');
 
-            $grid->actions(function (Actions $actions) {
+            $grid->actions(function (Actions $actions, $data) {
                 $actions->hideDel();
+
+                // 快捷操作：把編輯表單裡的「已確認」「已完成」直接拉到列表上
+                $status = (int)($data->status ?? 0);
+                $canQuickSet = Admin::check(self::class, 'updateStatus', 'post');
+                $isTerminal = in_array($status, [DishOrder::STATUS_COMPLETED, DishOrder::STATUS_CANCELLED], true);
+
+                if ($canQuickSet && !$isTerminal && $status !== DishOrder::STATUS_CONFIRMED) {
+                    $actions->append(
+                        Button::create(admin_trans('dish_order.status.' . DishOrder::STATUS_CONFIRMED))
+                            ->type('primary')
+                            ->size('small')
+                            ->icon(Icon::create('CheckOutlined'))
+                            ->confirm(
+                                admin_trans('dish_order.confirm_set_status', null, [
+                                    '{order_no}' => $data->order_no,
+                                    '{status}' => admin_trans('dish_order.status.' . DishOrder::STATUS_CONFIRMED),
+                                ]),
+                                [$this, 'updateStatus'],
+                                ['id' => $data->id, 'status' => DishOrder::STATUS_CONFIRMED]
+                            )
+                            ->gridRefresh()
+                    );
+                }
+
+                if ($canQuickSet && !$isTerminal) {
+                    $actions->append(
+                        Button::create(admin_trans('dish_order.status.' . DishOrder::STATUS_COMPLETED))
+                            ->type('primary')
+                            ->size('small')
+                            ->icon(Icon::create('CheckCircleOutlined'))
+                            ->confirm(
+                                admin_trans('dish_order.confirm_set_status', null, [
+                                    '{order_no}' => $data->order_no,
+                                    '{status}' => admin_trans('dish_order.status.' . DishOrder::STATUS_COMPLETED),
+                                ]),
+                                [$this, 'updateStatus'],
+                                ['id' => $data->id, 'status' => DishOrder::STATUS_COMPLETED]
+                            )
+                            ->gridRefresh()
+                    );
+                }
             });
 
             $grid->setForm()->drawer($this->form());
@@ -216,6 +260,42 @@ class StoreDishOrderController
                 }
             });
         });
+    }
+
+    /**
+     * 快速更新訂單狀態（已確認 / 已完成）
+     * @auth true
+     * @return Msg
+     */
+    public function updateStatus(): Msg
+    {
+        $orderId = (int)Request::input('id');
+        $newStatus = (int)Request::input('status');
+
+        // 快捷按鈕只允許設定 已確認 / 已完成
+        if (!in_array($newStatus, [DishOrder::STATUS_CONFIRMED, DishOrder::STATUS_COMPLETED], true)) {
+            return message_error(admin_trans('dish_order.update_status_failed'));
+        }
+
+        $model = $this->model;
+        $order = $model::query()
+            ->where('id', $orderId)
+            ->where('admin_user_id', Admin::user()->id)
+            ->first();
+
+        if (empty($order)) {
+            return message_error(admin_trans('dish_order.order_not_found'));
+        }
+
+        // 已完成 / 已取消為終態，不可再變更（口徑同編輯表單）
+        if (in_array((int)$order->status, [DishOrder::STATUS_COMPLETED, DishOrder::STATUS_CANCELLED], true)) {
+            return message_error(admin_trans('dish_order.status_locked'));
+        }
+
+        $order->status = $newStatus;
+        $order->save();
+
+        return message_success(admin_trans('dish_order.update_status_success'));
     }
 
     /**

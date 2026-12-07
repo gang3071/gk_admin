@@ -27,5 +27,10 @@ return [
         3 => '已完成',
         4 => '已取消'
     ],
+    'confirm_set_status' => '確定要將訂單{order_no}設為{status}嗎？',
+    'update_status_success' => '訂單狀態已更新',
+    'update_status_failed' => '訂單狀態更新失敗',
+    'order_not_found' => '訂單不存在或無操作權限',
+    'status_locked' => '訂單已完成或已取消，不可再變更',
     'cancel_refund' => '訂單取消退積分'
 ];

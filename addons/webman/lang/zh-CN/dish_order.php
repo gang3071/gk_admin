@@ -27,6 +27,11 @@ return [
         3 => '已完成',
         4 => '已取消'
     ],
+    'confirm_set_status' => '确定要将订单{order_no}设为{status}吗？',
+    'update_status_success' => '订单状态已更新',
+    'update_status_failed' => '订单状态更新失败',
+    'order_not_found' => '订单不存在或无操作权限',
+    'status_locked' => '订单已完成或已取消，不可再变更',
     'cancel_refund' => '订单取消退积分'
 ];
 

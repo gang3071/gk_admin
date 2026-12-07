@@ -81,6 +81,16 @@ class StorePlayerDeliveryRecordController
                     $query->where('phone', $exAdminFilter['player']['phone']);
                 });
             }
+            // 玩家名稱搜尋同時比對暱稱與真實姓名（須在統計克隆前套用）
+            if (!empty($exAdminFilter['search_name'])) {
+                $nameKeyword = '%' . addcslashes($exAdminFilter['search_name'], '%_') . '%';
+                $grid->model()->whereHas('player', function ($query) use ($nameKeyword) {
+                    $query->where(function ($sub) use ($nameKeyword) {
+                        $sub->where('name', 'like', $nameKeyword)
+                            ->orWhere('real_name', 'like', $nameKeyword);
+                    });
+                });
+            }
             if (isset($exAdminFilter['search_type'])) {
                 $grid->model()->whereHas('player', function ($query) use ($exAdminFilter) {
                     $query->where('is_test', $exAdminFilter['search_type']);
@@ -343,6 +353,10 @@ class StorePlayerDeliveryRecordController
             $grid->filter(function (Filter $filter) {
                 $filter->like()->text('player.uuid')->placeholder(admin_trans('player.fields.uuid'));
                 $filter->like()->text('player.phone')->placeholder(admin_trans('player.fields.phone'));
+                // 玩家名稱搜尋同時比對暱稱與真實姓名
+                $filter->like()->text('search_name')->placeholder(
+                    admin_trans('player.fields.device_name') . '/' . admin_trans('player.fields.real_name')
+                );
                 $filter->eq()->select('search_source')
                     ->showSearch()
                     ->style(['width' => '200px'])

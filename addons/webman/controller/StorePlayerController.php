@@ -127,6 +127,14 @@ class StorePlayerController
             if (!empty($requestFilter['name'])) {
                 $query->where('player.name', 'like', '%' . addcslashes($requestFilter['name'], '%_') . '%');
             }
+            // 玩家名稱搜尋同時比對暱稱與真實姓名
+            if (!empty($requestFilter['search_name'])) {
+                $nameKeyword = '%' . addcslashes($requestFilter['search_name'], '%_') . '%';
+                $query->where(function ($sub) use ($nameKeyword) {
+                    $sub->where('player.name', 'like', $nameKeyword)
+                        ->orWhere('player.real_name', 'like', $nameKeyword);
+                });
+            }
             if (!empty($requestFilter['created_at_start'])) {
                 $query->where('player.created_at', '>=', $requestFilter['created_at_start']);
             }
@@ -946,7 +954,10 @@ class StorePlayerController
                     ->style(['width' => '150px']);
 
                 $filter->like()->text('phone')->placeholder(admin_trans('player.fields.phone'));
-                $filter->like()->text('name')->placeholder(admin_trans('player.fields.device_name'));
+                // 玩家名稱搜尋同時比對暱稱與真實姓名
+                $filter->like()->text('search_name')->placeholder(
+                    admin_trans('player.fields.device_name') . '/' . admin_trans('player.fields.real_name')
+                );
 
                 // 生日月份筛选
                 $monthOptions = ['' => admin_trans('public_msg.all')];

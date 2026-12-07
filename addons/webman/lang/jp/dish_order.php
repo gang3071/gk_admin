@@ -27,6 +27,11 @@ return [
         3 => '完了',
         4 => 'キャンセル済み'
     ],
+    'confirm_set_status' => '注文{order_no}を{status}に設定しますか？',
+    'update_status_success' => '注文ステータスを更新しました',
+    'update_status_failed' => '注文ステータスの更新に失敗しました',
+    'order_not_found' => '注文が存在しないか、操作権限がありません',
+    'status_locked' => '注文は完了またはキャンセル済みのため変更できません',
     'cancel_refund' => '注文キャンセル・ポイント返金'
 ];
 

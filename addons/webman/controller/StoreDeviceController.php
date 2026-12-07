@@ -5,9 +5,14 @@ namespace addons\webman\controller;
 use addons\webman\Admin;
 use addons\webman\model\AdminDevice;
 use ExAdmin\ui\component\common\Html;
+use ExAdmin\ui\component\grid\card\Card;
 use ExAdmin\ui\component\grid\grid\Filter;
 use ExAdmin\ui\component\grid\grid\Grid;
+use ExAdmin\ui\component\grid\statistic\Statistic;
 use ExAdmin\ui\component\grid\tag\Tag;
+use ExAdmin\ui\component\layout\layout\Layout;
+use ExAdmin\ui\component\layout\Row;
+use ExAdmin\ui\support\Request;
 
 /**
  * 店机后台 - 设备管理
@@ -34,6 +39,44 @@ class StoreDeviceController
                 ->where('store_admin_id', $storeAdminId)
                 ->where('status', AdminDevice::STATUS_ENABLED)
                 ->orderBy('id', 'desc');
+
+            // 當前登入人數（統計卡須手動同步篩選條件，框架規則在渲染時才作用於列表）
+            $exAdminFilter = Request::input('ex_admin_filter', []);
+            $onlineQuery = AdminDevice::query()
+                ->where('store_admin_id', $storeAdminId)
+                ->where('status', AdminDevice::STATUS_ENABLED)
+                ->where('current_player_id', '>', 0);
+            if (!empty($exAdminFilter['device_name'])) {
+                $onlineQuery->where('device_name', 'like', '%' . addcslashes($exAdminFilter['device_name'], '%_') . '%');
+            }
+            if (isset($exAdminFilter['device_type']) && $exAdminFilter['device_type'] !== '') {
+                $onlineQuery->where('device_type', $exAdminFilter['device_type']);
+            }
+            $onlineCount = $onlineQuery->distinct()->count('current_player_id');
+
+            $layout = Layout::create();
+            $layout->row(function (Row $row) use ($onlineCount) {
+                $row->gutter([10, 0]);
+                $row->column(
+                    Card::create([
+                        Row::create()->column(Statistic::create()
+                            ->value($onlineCount)
+                            ->prefix(admin_trans('device.current_login_count'))
+                            ->valueStyle([
+                                'font-size' => '14px',
+                                'font-weight' => '500',
+                                'text-align' => 'center',
+                                'color' => '#1890ff'
+                            ])),
+                    ])->bodyStyle([
+                        'display' => 'flex',
+                        'align-items' => 'center',
+                        'height' => '30px',
+                        'padding' => '0px'
+                    ])->hoverable()->headStyle(['height' => '0px', 'border-bottom' => '0px', 'min-height' => '0px'])
+                    , 6);
+            })->style(['background' => '#fff']);
+            $grid->header($layout);
 
             $grid->expandFilter(false);
 
