@@ -550,6 +550,12 @@ class StorePlayerController
                 ]);
             })->width(150)->fixed(true);
 
+            $grid->column('real_name', admin_trans('player.fields.real_name'))->display(function ($value) {
+                return Html::create($value ?: '-')->style([
+                    'fontSize' => '13px'
+                ]);
+            })->width(110)->align('center');
+
             $grid->column('phone', admin_trans('player.fields.phone'))->display(function ($value) {
                 return Html::create($value ?: '-')->style([
                     'fontSize' => '13px'

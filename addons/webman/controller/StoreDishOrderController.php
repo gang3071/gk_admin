@@ -72,29 +72,12 @@ class StoreDishOrderController
             $grid->column('total_amount', admin_trans('dish_order.fields.total_amount'))->align('center');
             $grid->column('status', admin_trans('dish_order.fields.status'))->align('center')
                 ->display(function ($value) {
-                    switch ($value) {
-                        case DishOrder::STATUS_PENDING:
-                            $tag = Tag::create(admin_trans('dish_order.status.' . DishOrder::STATUS_PENDING))->color('#108ee9');
-                            break;
+                    $status = (int)$value;
 
-                        case DishOrder::STATUS_CONFIRMED:
-                            $tag = Tag::create(admin_trans('dish_order.status.' . DishOrder::STATUS_CONFIRMED))->color('#f50');
-                            break;
-
-                        case DishOrder::STATUS_COOKING:
-                            $tag = Tag::create(admin_trans('dish_order.status.' . DishOrder::STATUS_COOKING))->color('#fa8c16');
-                            break;
-
-                        case DishOrder::STATUS_COMPLETED:
-                            $tag = Tag::create(admin_trans('dish_order.status.' . DishOrder::STATUS_COMPLETED))->color('#52c41a');
-                            break;
-
-                        case DishOrder::STATUS_CANCELLED:
-                            $tag = Tag::create(admin_trans('dish_order.status.' . DishOrder::STATUS_CANCELLED))->color('#ff4d4f');
-                            break;
-                    }
-
-                    return Html::create()->content([$tag]);
+                    return Html::create()->content([
+                        Tag::create(admin_trans('dish_order.status.' . $status))
+                            ->color($this->statusColor($status))
+                    ]);
                 });
             $grid->column('remark', admin_trans('dish_order.fields.remark'))
                 ->display(function ($value) {
@@ -108,15 +91,17 @@ class StoreDishOrderController
                 $actions->hideDel();
 
                 // 快捷操作：把編輯表單裡的「已確認」「已完成」直接拉到列表上
+                // 用 prepend 置於編輯按鈕之前（操作欄順序：快捷按鈕 → 編輯）
                 $status = (int)($data->status ?? 0);
                 $canQuickSet = Admin::check(self::class, 'updateStatus', 'post');
                 $isTerminal = in_array($status, [DishOrder::STATUS_COMPLETED, DishOrder::STATUS_CANCELLED], true);
 
                 if ($canQuickSet && !$isTerminal && $status !== DishOrder::STATUS_CONFIRMED) {
-                    $actions->append(
+                    $actions->prepend(
                         Button::create(admin_trans('dish_order.status.' . DishOrder::STATUS_CONFIRMED))
                             ->type('primary')
                             ->size('small')
+                            ->color($this->statusColor(DishOrder::STATUS_CONFIRMED))
                             ->icon(Icon::create('CheckOutlined'))
                             ->confirm(
                                 admin_trans('dish_order.confirm_set_status', null, [
@@ -131,10 +116,11 @@ class StoreDishOrderController
                 }
 
                 if ($canQuickSet && !$isTerminal) {
-                    $actions->append(
+                    $actions->prepend(
                         Button::create(admin_trans('dish_order.status.' . DishOrder::STATUS_COMPLETED))
                             ->type('primary')
                             ->size('small')
+                            ->color($this->statusColor(DishOrder::STATUS_COMPLETED))
                             ->icon(Icon::create('CheckCircleOutlined'))
                             ->confirm(
                                 admin_trans('dish_order.confirm_set_status', null, [
@@ -296,6 +282,20 @@ class StoreDishOrderController
         $order->save();
 
         return message_success(admin_trans('dish_order.update_status_success'));
+    }
+
+    /**
+     * 狀態配色（狀態欄標籤與快捷按鈕共用同一組顏色）
+     */
+    private function statusColor(int $status): string
+    {
+        return match ($status) {
+            DishOrder::STATUS_PENDING => '#108ee9',
+            DishOrder::STATUS_CONFIRMED => '#f50',
+            DishOrder::STATUS_COOKING => '#fa8c16',
+            DishOrder::STATUS_COMPLETED => '#52c41a',
+            default => '#ff4d4f',
+        };
     }
 
     /**
