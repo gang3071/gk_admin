@@ -273,5 +273,6 @@ return [
         'limit_group_management' => '限紅組管理',
         'platform_config' => '平台配置',
         'agent_sub_account' => '子帳號管理',
+        'game_vendor_report' => '廠商數據',
     ]
 ];
