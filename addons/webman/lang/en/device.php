@@ -66,6 +66,7 @@ return [
     'no_agent' => 'No Agent',
     'no_store' => 'No Store',
     'no_player' => 'No Player',
+    'current_login_count' => 'Current Logged-in Players',
 
     // Functions
     'batch_disable' => 'Batch Disable',

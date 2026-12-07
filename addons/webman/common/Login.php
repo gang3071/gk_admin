@@ -1731,6 +1731,14 @@ class Login extends LoginAbstract
                     if (!empty($exAdminFilter['name'])) {
                         $query->where('name', 'like', '%' . $exAdminFilter['name'] . '%');
                     }
+                    // 玩家名稱搜尋同時比對暱稱與真實姓名（統計卡須與列表手動同步）
+                    if (!empty($exAdminFilter['search_name'])) {
+                        $nameKeyword = '%' . $exAdminFilter['search_name'] . '%';
+                        $query->where(function ($sub) use ($nameKeyword) {
+                            $sub->where('name', 'like', $nameKeyword)
+                                ->orWhere('real_name', 'like', $nameKeyword);
+                        });
+                    }
                     if (!empty($exAdminFilter['created_at_start'])) {
                         $query->where('created_at', '>=', $exAdminFilter['created_at_start']);
                     }

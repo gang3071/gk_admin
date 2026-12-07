@@ -27,6 +27,11 @@ return [
         3 => 'Completed',
         4 => 'Cancelled'
     ],
+    'confirm_set_status' => 'Set order {order_no} to {status}?',
+    'update_status_success' => 'Order status updated',
+    'update_status_failed' => 'Failed to update order status',
+    'order_not_found' => 'Order not found or no permission',
+    'status_locked' => 'Order is completed or cancelled and cannot be changed',
     'cancel_refund' => 'Order cancelled - Points refunded'
 ];
 

@@ -66,6 +66,7 @@ return [
     'no_agent' => 'エージェントなし',
     'no_store' => 'ストアなし',
     'no_player' => 'プレイヤーなし',
+    'current_login_count' => '現在ログイン中の人数',
 
     // 機能
     'batch_disable' => '一括無効化',
