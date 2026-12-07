@@ -7,7 +7,6 @@ use addons\webman\model\GameType;
 use addons\webman\model\Machine;
 use addons\webman\model\MachineCategory;
 use addons\webman\model\MachineKeepingLog;
-use addons\webman\model\VipLevel;
 use addons\webman\model\MachineMedia;
 use addons\webman\model\MachineMediaPush;
 use addons\webman\model\MachineOpenCard;
@@ -15,6 +14,7 @@ use addons\webman\model\MachineRecording;
 use addons\webman\model\MachineStrategy;
 use addons\webman\model\MachineTencentPlay;
 use addons\webman\model\Player;
+use addons\webman\model\VipLevel;
 use addons\webman\service\MediaServer;
 use addons\webman\service\WalletService;
 use app\service\machine\Jackpot;
@@ -575,6 +575,17 @@ class MachineController
                         $form->select('seat', admin_trans('machine.fields.seat'))
                             ->options(getSeatOptions())
                             ->required();
+                        $form->text('tcp_secret_key', '渔机TCP认证密钥')
+                            ->maxlength(64)
+                            ->help('HMAC-SHA256 密钥，与机台出厂烧录值一致；留空则无法完成 TCP 握手认证');
+                        $form->number('hold_duration_seconds', '保留状态时长（秒）')
+                            ->default(1800)
+                            ->min(60)
+                            ->help('玩家进入保留状态后，最长保留多少秒（默认1800=30分钟）');
+                        $form->number('credit_threshold', '保留分数门槛（分）')
+                            ->default(100)
+                            ->min(0)
+                            ->help('低于此分数的玩家不享有保留资格（默认100分）');
                     });
                     $form->watch([
                         'cate_id' => function ($value, Watch $watch) {
@@ -732,6 +743,10 @@ class MachineController
         $machine->ip = $form->input('ip') ?? '';
         $machine->identify_url = $form->input('identify_url') ?? '';
         $machine->seat = $form->input('seat') ?? 0;
+        // 渔机 TCP 配置（TYPE_FISH 专用字段，非渔机类型提交时留空无副作用）
+        $machine->tcp_secret_key        = $form->input('tcp_secret_key') ?? '';
+        $machine->hold_duration_seconds = (int)($form->input('hold_duration_seconds') ?? 1800);
+        $machine->credit_threshold      = (int)($form->input('credit_threshold') ?? 100);
         $machine->control_open_point = $form->input('control_open_point');
         $machine->sort = $form->input('sort');
         $machine->odds_x = $form->input('odds_x');
@@ -742,9 +757,11 @@ class MachineController
         $machine->control_type = $form->input('control_type');
         $machine->remark = $form->input('remark');
 
-        // 线上机台管理：默认设置为线上机台
+        // 新建时按机台类型设置来源：渔机=线下(OFFLINE)，其余=线上(ONLINE)
         if (!$isEdit) {
-            $machine->machine_source = Machine::MACHINE_SOURCE_ONLINE;
+            $machine->machine_source = ((int)$machine->type === GameType::TYPE_FISH)
+                ? Machine::MACHINE_SOURCE_OFFLINE
+                : Machine::MACHINE_SOURCE_ONLINE;
         }
         $machine->label_id = $form->input('label_id');
         $machine->is_special = $form->input('is_special');
