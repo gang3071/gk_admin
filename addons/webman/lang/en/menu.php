@@ -326,8 +326,8 @@ return [
         'store_offline_machine' => 'Offline Machines',
         'store_offline_machine_list' => 'Machine List',
         'store_offline_machine_info' => 'Machine Info',
+        'player_behavior' => 'Player Behavior Analysis',
     ],
-    'player_behavior' => 'Player Behavior Analysis',
     'help' => [
         'controlled_menu' => 'This menu is controlled by feature toggle, name cannot be modified',
         'name_readonly' => 'Menu name is managed by migration files, cannot be modified through UI',

@@ -327,8 +327,8 @@ return [
         'leaderboard' => 'ランキング',
         // ベンダーデータレポート
         'game_vendor_report' => 'ベンダーデータ',
+        'player_behavior' => 'プレイヤー行動分析',
     ],
-    'player_behavior' => 'プレイヤー行動分析',
     'help' => [
         'controlled_menu' => 'このメニューは機能スイッチで制御されており、名前は変更できません',
         'name_readonly' => 'メニュー名はマイグレーションファイルで管理されており、UIから変更できません',
