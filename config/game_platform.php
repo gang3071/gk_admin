@@ -159,4 +159,11 @@ return [
         'uppername' => env('GK_UPPERNAME'),
         'key' => env('GK_KEY'),
     ],
+    'GW' => [
+        'api_domain' => env('GW_API_DOMAIN'),
+        'x_operator' => env('GW_X_OPERATOR'),
+        'operateId' => env('GW_OPERATE_ID'),
+        'x_key' => env('GW_X_KEY'),
+        'key' => env('GW_KEY'),
+    ],
 ];

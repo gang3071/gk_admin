@@ -59,6 +59,7 @@ class GamePlatform extends Model
     const TYPE_GK = 'GK';
     const TYPE_AS = 'AS';
     const TYPE_PP = 'PP';
+    const TYPE_GW = 'GW';
 
     public function __construct(array $attributes = [])
     {
