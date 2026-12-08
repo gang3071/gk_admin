@@ -328,6 +328,7 @@ return [
         // 厂商数据报表
         'game_vendor_report' => '厂商数据',
     ],
+    'player_behavior' => '玩家行为分析',
     'help' => [
         'controlled_menu' => '此菜单受功能开关控制，名称不可修改',
         'name_readonly' => '菜单名称由迁移文件管理，不可通过界面修改',

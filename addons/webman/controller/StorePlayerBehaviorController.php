@@ -1,0 +1,332 @@
+<?php
+
+namespace addons\webman\controller;
+
+use addons\webman\Admin;
+use addons\webman\model\PlayerBehaviorSummary;
+use addons\webman\model\PlayerLoginRecord;
+use addons\webman\model\PlayerMachineDaily;
+use addons\webman\model\PlayerPlatformDaily;
+use ExAdmin\ui\component\common\Button;
+use ExAdmin\ui\component\common\Html;
+use ExAdmin\ui\component\detail\Detail;
+use ExAdmin\ui\component\grid\card\Card;
+use ExAdmin\ui\component\grid\grid\Actions;
+use ExAdmin\ui\component\grid\grid\Filter;
+use ExAdmin\ui\component\grid\grid\Grid;
+use ExAdmin\ui\component\grid\tabs\Tabs;
+use ExAdmin\ui\component\grid\tag\Tag;
+use ExAdmin\ui\support\Request;
+
+/**
+ * 店家後台 - 玩家行為分析
+ * @group store
+ */
+class StorePlayerBehaviorController
+{
+    private $model;
+
+    public function __construct()
+    {
+        $this->model = plugin()->webman->config('database.player_behavior_summary_model');
+    }
+
+    /**
+     * 玩家行為分析列表
+     * @auth true
+     * @group store
+     */
+    public function index(): Card
+    {
+        $tabs = Tabs::create()->destroyInactiveTabPane();
+        $tabs->pane(admin_trans('player_behavior.tag.all'), $this->list(null));
+        $tabs->pane(admin_trans('player_behavior.tag.frequent'), $this->list(1));
+        $tabs->pane(admin_trans('player_behavior.tag.high_value_lost'), $this->list(2));
+        $tabs->pane(admin_trans('player_behavior.tag.dormant'), $this->list(3));
+        $tabs->pane(admin_trans('player_behavior.tag.lost'), $this->list(4));
+        $tabs->pane(admin_trans('player_behavior.tag.new_player'), $this->list(5));
+
+        return Card::create($tabs);
+    }
+
+    /**
+     * 單一玩家的行為詳情
+     * @auth true
+     * @group store
+     */
+    public function detail(): Detail
+    {
+        $playerId = (int)Request::input('player_id');
+        $storeId = (int)Admin::user()->id;
+
+        /** @var PlayerBehaviorSummary $summary */
+        $summary = $this->model::query()
+            ->with('player')
+            ->where('player_id', $playerId)
+            ->where('store_admin_id', $storeId)
+            ->first();
+        if (empty($summary)) {
+            throw new \Exception(admin_trans('player_behavior.not_found'));
+        }
+
+        $since30 = date('Y-m-d', strtotime('-30 days'));
+
+        $machineStats = PlayerMachineDaily::query()
+            ->leftJoin('machine as m', 'm.id', '=', 'player_machine_daily.machine_id')
+            ->leftJoin('machine_label as ml', 'ml.id', '=', 'm.label_id')
+            ->where('player_machine_daily.player_id', $playerId)
+            ->where('player_machine_daily.stat_date', '>=', $since30)
+            ->groupBy('player_machine_daily.machine_id', 'player_machine_daily.machine_type', 'ml.name', 'm.code')
+            ->selectRaw("player_machine_daily.machine_id, player_machine_daily.machine_type,
+                COALESCE(NULLIF(ml.name, ''), NULLIF(m.code, ''), CAST(m.id AS CHAR)) as machine_name,
+                SUM(player_machine_daily.use_cnt) as total_cnt, SUM(player_machine_daily.open_amt) as total_amt")
+            ->orderBy('player_machine_daily.machine_type')
+            ->orderByDesc('total_cnt')
+            ->get();
+
+        $platformStats = PlayerPlatformDaily::query()
+            ->leftJoin('game_platform as gp', 'gp.id', '=', 'player_platform_daily.platform_id')
+            ->where('player_platform_daily.player_id', $playerId)
+            ->where('player_platform_daily.stat_date', '>=', $since30)
+            ->groupBy('player_platform_daily.platform_id', 'gp.name')
+            ->selectRaw("player_platform_daily.platform_id, COALESCE(gp.name, '') as platform_name,
+                SUM(player_platform_daily.game_cnt) as total_cnt, SUM(player_platform_daily.bet_amt) as total_bet, SUM(player_platform_daily.win_amt) as total_win")
+            ->orderByDesc('total_cnt')
+            ->get();
+
+        $loginRecords = PlayerLoginRecord::query()
+            ->where('player_id', $playerId)
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get(['created_at', 'ip', 'country_name', 'city_name']);
+
+        $machineHtml = $this->buildMachineHtml($machineStats);
+        $platformHtml = $this->buildPlatformHtml($platformStats);
+        $loginHtml = $this->buildLoginHtml($loginRecords);
+
+        return Detail::create($summary, function (Detail $detail) use ($machineHtml, $platformHtml, $loginHtml) {
+            $detail->item('player.uuid', admin_trans('player_behavior.fields.uuid'));
+            $detail->item('player.name', admin_trans('player_behavior.fields.name'));
+            $detail->item('player_source', admin_trans('player_behavior.fields.player_source'))
+                ->display(fn($v) => $v == 1 ? admin_trans('player_behavior.source.online') : admin_trans('player_behavior.source.offline'));
+            $detail->item('behavior_tag', admin_trans('player_behavior.fields.behavior_tag'))
+                ->display(fn($v) => $this->tagTag($v));
+            $detail->item('player_created_at', admin_trans('player_behavior.fields.register_at'));
+            $detail->item('last_active_at', admin_trans('player_behavior.fields.last_active_at'));
+            $detail->item('inactive_days', admin_trans('player_behavior.fields.inactive_days'));
+            $detail->item('login_days_30d', admin_trans('player_behavior.fields.login_days_30d'));
+            $detail->item('machine_cnt_30d', admin_trans('player_behavior.fields.machine_cnt_30d'));
+            $detail->item('game_cnt_30d', admin_trans('player_behavior.fields.game_cnt_30d'));
+
+            $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
+                ->display(fn() => Html::create($machineHtml));
+            $detail->item('platform_stats', admin_trans('player_behavior.fields.platform_stats'))
+                ->display(fn() => Html::create($platformHtml));
+            $detail->item('login_records', admin_trans('player_behavior.fields.login_records'))
+                ->display(fn() => Html::create($loginHtml));
+        });
+    }
+
+    private function list(?int $tag): Grid
+    {
+        $storeId = (int)Admin::user()->id;
+
+        return Grid::create(new $this->model(), function (Grid $grid) use ($tag, $storeId) {
+            $grid->title(admin_trans('player_behavior.title'));
+            $grid->autoHeight();
+            $grid->bordered(true);
+
+            // 匯出 CSV（走既有非同步佇列）
+            $grid->export()->csv();
+
+            $grid->model()
+                ->with(['player:id,uuid,name,phone,player_source,created_at'])
+                ->where('store_admin_id', $storeId)
+                ->orderBy('inactive_days', 'desc');
+
+            if ($tag !== null) {
+                $grid->model()->where('behavior_tag', $tag);
+            }
+
+            // 進階篩選
+            $filterData = Request::input('ex_admin_filter', []);
+            $applyRange = function (string $column, $values) use ($grid) {
+                if (!is_array($values)) {
+                    return;
+                }
+                if (isset($values[0]) && $values[0] !== '' && $values[0] !== null) {
+                    $grid->model()->where($column, '>=', $values[0]);
+                }
+                if (isset($values[1]) && $values[1] !== '' && $values[1] !== null) {
+                    $grid->model()->where($column, '<=', $values[1]);
+                }
+            };
+            $rangeMap = [
+                'inactive_days_custom' => 'inactive_days',
+                'last_active_at_custom' => 'last_active_at',
+                'login_days_30d_custom' => 'login_days_30d',
+                'machine_cnt_30d_custom' => 'machine_cnt_30d',
+                'game_cnt_30d_custom' => 'game_cnt_30d',
+            ];
+            foreach ($rangeMap as $key => $column) {
+                if (isset($filterData[$key])) {
+                    $applyRange($column, $filterData[$key]);
+                }
+            }
+            if (isset($filterData['status_custom']) && $filterData['status_custom'] !== '' && $filterData['status_custom'] !== null) {
+                $status = (int)$filterData['status_custom'];
+                $grid->model()->whereHas('player', function ($query) use ($status) {
+                    $query->where('status', $status);
+                });
+            }
+
+            $grid->column('player.uuid', admin_trans('player_behavior.fields.uuid'))->align('center');
+            $grid->column('player.name', admin_trans('player_behavior.fields.name'))->align('center');
+            $grid->column('player_source', admin_trans('player_behavior.fields.player_source'))
+                ->display(fn($v) => $v == 1 ? admin_trans('player_behavior.source.online') : admin_trans('player_behavior.source.offline'))
+                ->align('center');
+            $grid->column('behavior_tag', admin_trans('player_behavior.fields.behavior_tag'))
+                ->display(fn($v) => $this->tagTag($v))->align('center');
+            $grid->column('last_active_at', admin_trans('player_behavior.fields.last_active_at'))->align('center');
+            $grid->column('inactive_days', admin_trans('player_behavior.fields.inactive_days'))
+                ->display(function ($v) {
+                    $color = $v > 30 ? '#cf1322' : ($v >= 15 ? '#faad14' : '#3f8600');
+                    return Html::create($v)->style(['color' => $color]);
+                })->align('center')->sortable();
+            $grid->column('login_days_30d', admin_trans('player_behavior.fields.login_days_30d'))->align('center');
+            $grid->column('machine_cnt_30d', admin_trans('player_behavior.fields.machine_cnt_30d'))->align('center');
+            $grid->column('game_cnt_30d', admin_trans('player_behavior.fields.game_cnt_30d'))->align('center');
+            $grid->column('top_slot_cnt_machine_name', admin_trans('player_behavior.fields.top_slot'))->align('center');
+            $grid->column('top_steel_cnt_machine_name', admin_trans('player_behavior.fields.top_steel'))->align('center');
+            $grid->column('top_cnt_platform_name', admin_trans('player_behavior.fields.top_platform'))->align('center');
+            $grid->column('player.created_at', admin_trans('player_behavior.fields.register_at'))->align('center');
+
+            $grid->filter(function (Filter $filter) {
+                $filter->like()->text('player.uuid')->placeholder(admin_trans('player_behavior.fields.uuid'));
+                $filter->like()->text('player.name')->placeholder(admin_trans('player_behavior.fields.name'));
+                $filter->like()->text('player.phone')->placeholder(admin_trans('player_behavior.fields.phone'));
+                $filter->eq()->select('player_source')
+                    ->options([
+                        1 => admin_trans('player_behavior.source.online'),
+                        2 => admin_trans('player_behavior.source.offline'),
+                    ])->placeholder(admin_trans('player_behavior.fields.player_source'));
+                $filter->eq()->select('status_custom')
+                    ->options([
+                        1 => admin_trans('player_behavior.status.normal'),
+                        0 => admin_trans('player_behavior.status.disabled'),
+                    ])->placeholder(admin_trans('player_behavior.filter.status'));
+                $filter->eq()->select('behavior_tag')
+                    ->options($this->tagOptions())
+                    ->placeholder(admin_trans('player_behavior.fields.behavior_tag'));
+
+                // 數值區間
+                $filter->between()->numberRange('inactive_days_custom', admin_trans('player_behavior.fields.inactive_days'))
+                    ->placeholder([admin_trans('player_behavior.filter.min'), admin_trans('player_behavior.filter.max')]);
+                $filter->between()->numberRange('login_days_30d_custom', admin_trans('player_behavior.fields.login_days_30d'))
+                    ->placeholder([admin_trans('player_behavior.filter.min'), admin_trans('player_behavior.filter.max')]);
+                $filter->between()->numberRange('machine_cnt_30d_custom', admin_trans('player_behavior.fields.machine_cnt_30d'))
+                    ->placeholder([admin_trans('player_behavior.filter.min'), admin_trans('player_behavior.filter.max')]);
+                $filter->between()->numberRange('game_cnt_30d_custom', admin_trans('player_behavior.fields.game_cnt_30d'))
+                    ->placeholder([admin_trans('player_behavior.filter.min'), admin_trans('player_behavior.filter.max')]);
+
+                // 日期範圍
+                $filter->between()->dateTimeRange('last_active_at_custom', admin_trans('player_behavior.fields.last_active_at'))
+                    ->placeholder([admin_trans('player_behavior.filter.start_time'), admin_trans('player_behavior.filter.end_time')]);
+            });
+
+            $grid->actions(function (Actions $actions, $data) {
+                $actions->prepend(
+                    Button::create(admin_trans('player_behavior.detail'))
+                        ->drawer([$this, 'detail'], ['player_id' => $data['player_id']])
+                        ->width('70%')
+                );
+                $actions->hideDel();
+                $actions->hideEdit();
+            });
+
+            $grid->hideDelete();
+            $grid->hideSelection();
+            $grid->hideTrashed();
+        });
+    }
+
+    private function tagOptions(): array
+    {
+        return [
+            0 => admin_trans('player_behavior.tag.normal'),
+            1 => admin_trans('player_behavior.tag.frequent'),
+            2 => admin_trans('player_behavior.tag.high_value_lost'),
+            3 => admin_trans('player_behavior.tag.dormant'),
+            4 => admin_trans('player_behavior.tag.lost'),
+            5 => admin_trans('player_behavior.tag.new_player'),
+        ];
+    }
+
+    private function tagTag($value)
+    {
+        $map = [
+            1 => ['player_behavior.tag.frequent', '#52c41a'],
+            2 => ['player_behavior.tag.high_value_lost', '#f5222d'],
+            3 => ['player_behavior.tag.dormant', '#fa8c16'],
+            4 => ['player_behavior.tag.lost', '#cf1322'],
+            5 => ['player_behavior.tag.new_player', '#1890ff'],
+            0 => ['player_behavior.tag.normal', 'default'],
+        ];
+        $item = $map[(int)$value] ?? $map[0];
+        return Tag::create(admin_trans($item[0]))->color($item[1]);
+    }
+
+    private function buildMachineHtml($rows): string
+    {
+        $html = '<table style="width:100%;border-collapse:collapse;">';
+        $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.machine_name') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.machine_type') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.use_cnt') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.open_amt') . '</th></tr>';
+        foreach ($rows as $row) {
+            $type = $row->machine_type == 1 ? 'Slot' : '鋼珠';
+            $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->machine_name)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . $type
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . (int)$row->total_cnt
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . number_format((float)$row->total_amt, 2)
+                . '</td></tr>';
+        }
+        return $html . '</table>';
+    }
+
+    private function buildPlatformHtml($rows): string
+    {
+        $html = '<table style="width:100%;border-collapse:collapse;">';
+        $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.platform_name') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.game_cnt') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.bet_amt') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.win_amt') . '</th></tr>';
+        foreach ($rows as $row) {
+            $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->platform_name)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . (int)$row->total_cnt
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . number_format((float)$row->total_bet, 2)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . number_format((float)$row->total_win, 2)
+                . '</td></tr>';
+        }
+        return $html . '</table>';
+    }
+
+    private function buildLoginHtml($rows): string
+    {
+        $html = '<table style="width:100%;border-collapse:collapse;">';
+        $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.login_at') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.ip') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.region') . '</th></tr>';
+        foreach ($rows as $row) {
+            $region = trim(($row->country_name ?? '') . ' ' . ($row->city_name ?? ''));
+            $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->created_at)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->ip)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars($region)
+                . '</td></tr>';
+        }
+        return $html . '</table>';
+    }
+}

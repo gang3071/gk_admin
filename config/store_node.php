@@ -990,4 +990,31 @@ return [
         'url' => 'ex-admin/addons-webman-controller-StoreDishOrderController/reportItem',
         'title' => '訂單明細報表',
     ],
+    [
+        'id' => 'addons\webman\controller\StorePlayerBehaviorController-',
+        'pid' => 0,
+        'url' => '',
+        'group' => 'store',
+        'title' => '玩家行為分析',
+        'children' => [
+            [
+                'id' => 'addons\webman\controller\StorePlayerBehaviorController\index',
+                'pid' => 'addons\webman\controller\StorePlayerBehaviorController-',
+                'action' => 'index',
+                'method' => 'get',
+                'group' => 'store',
+                'url' => 'ex-admin/addons-webman-controller-StorePlayerBehaviorController/index',
+                'title' => '玩家行為分析列表',
+            ],
+            [
+                'id' => 'addons\webman\controller\StorePlayerBehaviorController\detail',
+                'pid' => 'addons\webman\controller\StorePlayerBehaviorController-',
+                'action' => 'detail',
+                'method' => 'get',
+                'group' => 'store',
+                'url' => 'ex-admin/addons-webman-controller-StorePlayerBehaviorController/detail',
+                'title' => '玩家行為詳情',
+            ],
+        ],
+    ],
 ];

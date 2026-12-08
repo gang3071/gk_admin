@@ -325,6 +325,7 @@ return [
         // 廠商數據報表
         'game_vendor_report' => '廠商數據',
     ],
+    'player_behavior' => '玩家行為分析',
     'help' => [
         'controlled_menu' => '此菜單受功能開關控制，名稱不可修改',
         'name_readonly' => '菜單名稱由遷移文件管理，不可通過界面修改',
