@@ -127,7 +127,7 @@ class StorePlayerBehaviorController
         });
     }
 
-    private function list(?int $tag): Grid
+    public function list(?int $tag = null): Grid
     {
         $storeId = (int)Admin::user()->id;
 
