@@ -53,11 +53,10 @@ trait DataPermissions
     public function applyDataAuthTo($query, string $table): void
     {
         $adminId = Admin::id();
-        $request = request();
         if (!$adminId
             || plugin()->webman->config('admin_auth_id') == $adminId
             || count($this->dataAuth) == 0
-            || ($request && $request->app == 'api')) {
+            || request()->app == 'api') {
             return;
         }
 
@@ -102,8 +101,7 @@ trait DataPermissions
 
             static::addGlobalScope('dataAuth', function ($builder) {
                 $adminId = Admin::id();
-                $request = request();
-                if ((!$request || $request->app != 'api') && $adminId && plugin()->webman->config('admin_auth_id') != $adminId && count($this->dataAuth) > 0) {
+                if (request()->app != 'api' && $adminId && plugin()->webman->config('admin_auth_id') != $adminId && count($this->dataAuth) > 0) {
                     // 获取角色信息（带缓存）
                     $role = $this->getUserRole($adminId);
 

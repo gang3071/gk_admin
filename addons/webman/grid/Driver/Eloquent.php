@@ -458,13 +458,6 @@ class Eloquent extends GridAbstract
                 });
             }
         } catch (\Throwable $exception) {
-            // 記錄匯出錯誤，方便排查
-            \support\Log::error('[GridExport] ' . $exception->getMessage(), [
-                'class' => get_class($exception),
-                'file' => $exception->getFile(),
-                'line' => $exception->getLine(),
-                'trace' => substr($exception->getTraceAsString(), 0, 2000),
-            ]);
             // 检查是否有自定义的错误处理方法
             if (method_exists($export, 'exportErrorWithDetails')) {
                 $export->exportErrorWithDetails($exception);

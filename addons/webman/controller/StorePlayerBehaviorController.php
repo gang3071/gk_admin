@@ -192,8 +192,7 @@ class StorePlayerBehaviorController
             $grid->bordered(true);
 
             // 匯出 CSV
-            $grid->export(new StorePlayerBehaviorExporter())->csv();
-            $grid->queueExport();
+            $grid->export(new StorePlayerBehaviorExporter())->filename(date('YmdHis'))->csv();
 
             $grid->model()
                 ->with(['player:id,uuid,name,phone,player_source,created_at'])
@@ -314,7 +313,6 @@ class StorePlayerBehaviorController
             });
 
             $grid->hideDelete();
-            $grid->hideSelection();
             $grid->hideTrashed();
         });
     }
