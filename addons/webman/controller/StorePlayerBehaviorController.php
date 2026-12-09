@@ -166,19 +166,19 @@ class StorePlayerBehaviorController
 
             $detail->item('machine_top3', admin_trans('player_behavior.fields.machine_top3'))
                 ->span(3)
-                ->display(fn() => Html::raw($machineTop3Html));
+                ->display(fn() => Html::raw($machineTop3Html)->tag('div'));
             $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
                 ->span(3)
-                ->display(fn() => Html::raw($machineHtml));
+                ->display(fn() => Html::raw($machineHtml)->tag('div'));
             $detail->item('platform_top3', admin_trans('player_behavior.fields.platform_top3'))
                 ->span(3)
-                ->display(fn() => Html::raw($platformTop3Html));
+                ->display(fn() => Html::raw($platformTop3Html)->tag('div'));
             $detail->item('platform_stats', admin_trans('player_behavior.fields.platform_stats'))
                 ->span(3)
-                ->display(fn() => Html::raw($platformHtml));
+                ->display(fn() => Html::raw($platformHtml)->tag('div'));
             $detail->item('login_records', admin_trans('player_behavior.fields.login_records'))
                 ->span(3)
-                ->display(fn() => Html::raw($loginHtml));
+                ->display(fn() => Html::raw($loginHtml)->tag('div'));
         });
     }
 
@@ -355,13 +355,9 @@ class StorePlayerBehaviorController
             }
         }
 
-        $html = '';
+        $html = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">';
         foreach ([1 => 'Slot', 2 => '鋼珠'] as $type => $label) {
             $items = $byType[$type] ?? [];
-            if (empty($items)) {
-                $html .= '<p style="margin:4px 0;"><b>' . $label . '</b>：' . admin_trans('player_behavior.fields.no_data') . '</p>';
-                continue;
-            }
 
             $byCnt = $items;
             usort($byCnt, function ($a, $b) {
@@ -372,24 +368,37 @@ class StorePlayerBehaviorController
                 return (float)$b->total_amt <=> (float)$a->total_amt;
             });
 
-            $html .= '<h4 style="margin:12px 0 6px;">' . $label . ' — ' . admin_trans('player_behavior.fields.use_cnt') . ' TOP3</h4>';
-            $html .= $this->buildTop3Table(array_slice($byCnt, 0, 3), 'machine_name', 'total_cnt',
-                admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.use_cnt'), false);
-            $html .= '<h4 style="margin:12px 0 6px;">' . $label . ' — ' . admin_trans('player_behavior.fields.open_amt') . ' TOP3</h4>';
-            $html .= $this->buildTop3Table(array_slice($byAmt, 0, 3), 'machine_name', 'total_amt',
-                admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.open_amt'), true);
+            $html .= $this->top3Section($label . ' — ' . admin_trans('player_behavior.fields.use_cnt') . ' TOP3');
+            $html .= $this->top3ColumnRow(admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.use_cnt'));
+            if (empty($byCnt)) {
+                $html .= $this->top3EmptyRow();
+            } else {
+                foreach (array_slice($byCnt, 0, 3) as $row) {
+                    $html .= $this->top3DataRow($row->machine_name, $row->total_cnt, false);
+                }
+            }
+
+            $html .= $this->top3Section($label . ' — ' . admin_trans('player_behavior.fields.open_amt') . ' TOP3');
+            $html .= $this->top3ColumnRow(admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.open_amt'));
+            if (empty($byAmt)) {
+                $html .= $this->top3EmptyRow();
+            } else {
+                foreach (array_slice($byAmt, 0, 3) as $row) {
+                    $html .= $this->top3DataRow($row->machine_name, $row->total_amt, true);
+                }
+            }
         }
 
-        return $html;
+        return $html . '</table>';
     }
 
     private function buildPlatformTop3Html($rows): string
     {
-        if (empty($rows) || count($rows) === 0) {
-            return '<p style="margin:4px 0;">' . admin_trans('player_behavior.fields.no_data') . '</p>';
-        }
-
         $items = $rows instanceof \Illuminate\Support\Collection ? $rows->all() : $rows;
+        if (empty($items)) {
+            return '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">'
+                . $this->top3EmptyRow() . '</table>';
+        }
 
         $byCnt = $items;
         usort($byCnt, function ($a, $b) {
@@ -400,33 +409,47 @@ class StorePlayerBehaviorController
             return (float)$b->total_bet <=> (float)$a->total_bet;
         });
 
-        $html = '<h4 style="margin:0 0 6px;">' . admin_trans('player_behavior.fields.game_cnt') . ' TOP3</h4>';
-        $html .= $this->buildTop3Table(array_slice($byCnt, 0, 3), 'platform_name', 'total_cnt',
-            admin_trans('player_behavior.fields.platform_name'), admin_trans('player_behavior.fields.game_cnt'), false);
-        $html .= '<h4 style="margin:12px 0 6px;">' . admin_trans('player_behavior.fields.bet_amt') . ' TOP3</h4>';
-        $html .= $this->buildTop3Table(array_slice($byBet, 0, 3), 'platform_name', 'total_bet',
-            admin_trans('player_behavior.fields.platform_name'), admin_trans('player_behavior.fields.bet_amt'), true);
+        $html = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">';
+        $html .= $this->top3Section(admin_trans('player_behavior.fields.game_cnt') . ' TOP3');
+        $html .= $this->top3ColumnRow(admin_trans('player_behavior.fields.platform_name'), admin_trans('player_behavior.fields.game_cnt'));
+        foreach (array_slice($byCnt, 0, 3) as $row) {
+            $html .= $this->top3DataRow($row->platform_name, $row->total_cnt, false);
+        }
 
-        return $html;
+        $html .= $this->top3Section(admin_trans('player_behavior.fields.bet_amt') . ' TOP3');
+        $html .= $this->top3ColumnRow(admin_trans('player_behavior.fields.platform_name'), admin_trans('player_behavior.fields.bet_amt'));
+        foreach (array_slice($byBet, 0, 3) as $row) {
+            $html .= $this->top3DataRow($row->platform_name, $row->total_bet, true);
+        }
+
+        return $html . '</table>';
     }
 
-    private function buildTop3Table(array $rows, string $nameKey, string $valueKey, string $nameTitle, string $valueTitle, bool $isMoney): string
+    private function top3Section(string $title): string
     {
-        $html = '<table style="width:100%;border-collapse:collapse;margin-bottom:6px;">';
-        $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">' . $nameTitle
-            . '</th><th style="border:1px solid #ddd;padding:6px;">' . $valueTitle . '</th></tr>';
-        if (empty($rows)) {
-            $html .= '<tr><td colspan="2" style="border:1px solid #ddd;padding:6px;">'
-                . admin_trans('player_behavior.fields.no_data') . '</td></tr>';
-        } else {
-            foreach ($rows as $row) {
-                $value = $isMoney ? number_format((float)$row->{$valueKey}, 2) : (int)$row->{$valueKey};
-                $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">'
-                    . htmlspecialchars((string)$row->{$nameKey})
-                    . '</td><td style="border:1px solid #ddd;padding:6px;">' . $value . '</td></tr>';
-            }
-        }
-        return $html . '</table>';
+        return '<tr><th colspan="2" style="border:1px solid #ddd;padding:6px;background:#e8f4f8;text-align:left;font-weight:600;">'
+            . htmlspecialchars($title) . '</th></tr>';
+    }
+
+    private function top3ColumnRow(string $nameTitle, string $valueTitle): string
+    {
+        return '<tr style="background:#f5f5f5;">'
+            . '<th style="width:70%;border:1px solid #ddd;padding:6px;text-align:left;">' . htmlspecialchars($nameTitle) . '</th>'
+            . '<th style="width:30%;border:1px solid #ddd;padding:6px;text-align:right;">' . htmlspecialchars($valueTitle) . '</th>'
+            . '</tr>';
+    }
+
+    private function top3EmptyRow(): string
+    {
+        return '<tr><td colspan="2" style="border:1px solid #ddd;padding:6px;color:#999;">'
+            . admin_trans('player_behavior.fields.no_data') . '</td></tr>';
+    }
+
+    private function top3DataRow(string $name, $value, bool $isMoney): string
+    {
+        $text = $isMoney ? number_format((float)$value, 2) : (string)(int)$value;
+        return '<tr><td style="border:1px solid #ddd;padding:6px;word-break:break-all;">' . htmlspecialchars((string)$name)
+            . '</td><td style="border:1px solid #ddd;padding:6px;text-align:right;">' . $text . '</td></tr>';
     }
 
     private function buildMachineHtml($rows): string
