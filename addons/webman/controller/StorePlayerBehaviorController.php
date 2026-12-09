@@ -3,6 +3,7 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\grid\StorePlayerBehaviorExporter;
 use addons\webman\model\PlayerBehaviorSummary;
 use addons\webman\model\PlayerGameLog;
 use addons\webman\model\PlayerLoginRecord;
@@ -164,14 +165,19 @@ class StorePlayerBehaviorController
                 ->display(fn() => trim(($lastLogin->country_name ?? '') . ' ' . ($lastLogin->city_name ?? '')));
 
             $detail->item('machine_top3', admin_trans('player_behavior.fields.machine_top3'))
+                ->span(3)
                 ->display(fn() => Html::raw($machineTop3Html));
             $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
+                ->span(3)
                 ->display(fn() => Html::raw($machineHtml));
             $detail->item('platform_top3', admin_trans('player_behavior.fields.platform_top3'))
+                ->span(3)
                 ->display(fn() => Html::raw($platformTop3Html));
             $detail->item('platform_stats', admin_trans('player_behavior.fields.platform_stats'))
+                ->span(3)
                 ->display(fn() => Html::raw($platformHtml));
             $detail->item('login_records', admin_trans('player_behavior.fields.login_records'))
+                ->span(3)
                 ->display(fn() => Html::raw($loginHtml));
         });
     }
@@ -186,7 +192,7 @@ class StorePlayerBehaviorController
             $grid->bordered(true);
 
             // 匯出 CSV
-            $grid->export()->csv();
+            $grid->export(new StorePlayerBehaviorExporter())->csv();
             $grid->queueExport();
 
             $grid->model()
@@ -236,13 +242,17 @@ class StorePlayerBehaviorController
                 ->display(fn($v) => $v == 1 ? admin_trans('player_behavior.source.online') : admin_trans('player_behavior.source.offline'))
                 ->align('center');
             $grid->column('behavior_tag', admin_trans('player_behavior.fields.behavior_tag'))
-                ->display(fn($v) => $this->tagTag($v))->align('center');
+                ->display(fn($v) => $this->tagTag($v))
+                ->export(fn($v) => $this->tagOptions()[(int)$v] ?? (string)$v)
+                ->align('center');
             $grid->column('last_active_at', admin_trans('player_behavior.fields.last_active_at'))->align('center');
             $grid->column('inactive_days', admin_trans('player_behavior.fields.inactive_days'))
                 ->display(function ($v) {
                     $color = $v > 30 ? '#cf1322' : ($v >= 15 ? '#faad14' : '#3f8600');
                     return Html::create($v)->style(['color' => $color]);
-                })->align('center')->sortable();
+                })
+                ->export(fn($v) => (int)$v)
+                ->align('center')->sortable();
             $grid->column('login_days_30d', admin_trans('player_behavior.fields.login_days_30d'))->align('center');
             $grid->column('machine_cnt_30d', admin_trans('player_behavior.fields.machine_cnt_30d'))->align('center');
             $grid->column('game_cnt_30d', admin_trans('player_behavior.fields.game_cnt_30d'))->align('center');
@@ -469,8 +479,8 @@ class StorePlayerBehaviorController
             . admin_trans('player_behavior.fields.region') . '</th></tr>';
         foreach ($rows as $row) {
             $region = trim(($row->country_name ?? '') . ' ' . ($row->city_name ?? ''));
-            $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->created_at)
-                . '</td><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->ip)
+            $html .= '<tr><td style="border:1px solid #ddd;padding:6px;white-space:nowrap;">' . htmlspecialchars((string)$row->created_at)
+                . '</td><td style="border:1px solid #ddd;padding:6px;word-break:break-all;min-width:180px;">' . htmlspecialchars((string)$row->ip)
                 . '</td><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars($region)
                 . '</td></tr>';
         }
