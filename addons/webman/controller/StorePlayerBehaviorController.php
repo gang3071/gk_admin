@@ -119,11 +119,11 @@ class StorePlayerBehaviorController
             $detail->item('game_cnt_30d', admin_trans('player_behavior.fields.game_cnt_30d'));
 
             $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
-                ->display(fn() => Html::create($machineHtml));
+                ->display(fn() => Html::raw($machineHtml));
             $detail->item('platform_stats', admin_trans('player_behavior.fields.platform_stats'))
-                ->display(fn() => Html::create($platformHtml));
+                ->display(fn() => Html::raw($platformHtml));
             $detail->item('login_records', admin_trans('player_behavior.fields.login_records'))
-                ->display(fn() => Html::create($loginHtml));
+                ->display(fn() => Html::raw($loginHtml));
         });
     }
 
