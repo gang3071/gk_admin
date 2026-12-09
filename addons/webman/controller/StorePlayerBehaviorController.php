@@ -140,8 +140,10 @@ class StorePlayerBehaviorController
         $machineHtml = $this->buildMachineHtml($machineStats);
         $platformHtml = $this->buildPlatformHtml($platformStats);
         $loginHtml = $this->buildLoginHtml($loginRecords);
+        $machineTop3Html = $this->buildMachineTop3Html($machineStats);
+        $platformTop3Html = $this->buildPlatformTop3Html($platformStats);
 
-        return Detail::create($summary, function (Detail $detail) use ($machineHtml, $platformHtml, $loginHtml, $loginTotal, $lastLogin) {
+        return Detail::create($summary, function (Detail $detail) use ($machineHtml, $platformHtml, $loginHtml, $machineTop3Html, $platformTop3Html, $loginTotal, $lastLogin) {
             $detail->item('player.uuid', admin_trans('player_behavior.fields.uuid'));
             $detail->item('player.name', admin_trans('player_behavior.fields.name'));
             $detail->item('player_source', admin_trans('player_behavior.fields.player_source'))
@@ -161,8 +163,12 @@ class StorePlayerBehaviorController
             $detail->item('last_login_region', admin_trans('player_behavior.fields.last_login_region'))
                 ->display(fn() => trim(($lastLogin->country_name ?? '') . ' ' . ($lastLogin->city_name ?? '')));
 
+            $detail->item('machine_top3', admin_trans('player_behavior.fields.machine_top3'))
+                ->display(fn() => Html::raw($machineTop3Html));
             $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
                 ->display(fn() => Html::raw($machineHtml));
+            $detail->item('platform_top3', admin_trans('player_behavior.fields.platform_top3'))
+                ->display(fn() => Html::raw($platformTop3Html));
             $detail->item('platform_stats', admin_trans('player_behavior.fields.platform_stats'))
                 ->display(fn() => Html::raw($platformHtml));
             $detail->item('login_records', admin_trans('player_behavior.fields.login_records'))
@@ -179,8 +185,9 @@ class StorePlayerBehaviorController
             $grid->autoHeight();
             $grid->bordered(true);
 
-            // 匯出 CSV（走既有非同步佇列）
+            // 匯出 CSV
             $grid->export()->csv();
+            $grid->queueExport();
 
             $grid->model()
                 ->with(['player:id,uuid,name,phone,player_source,created_at'])
@@ -326,6 +333,90 @@ class StorePlayerBehaviorController
         ];
         $item = $map[(int)$value] ?? $map[0];
         return Tag::create(admin_trans($item[0]))->color($item[1]);
+    }
+
+    private function buildMachineTop3Html($rows): string
+    {
+        $byType = [1 => [], 2 => []];
+        foreach ($rows as $row) {
+            $type = (int)$row->machine_type;
+            if (isset($byType[$type])) {
+                $byType[$type][] = $row;
+            }
+        }
+
+        $html = '';
+        foreach ([1 => 'Slot', 2 => '鋼珠'] as $type => $label) {
+            $items = $byType[$type] ?? [];
+            if (empty($items)) {
+                $html .= '<p style="margin:4px 0;"><b>' . $label . '</b>：' . admin_trans('player_behavior.fields.no_data') . '</p>';
+                continue;
+            }
+
+            $byCnt = $items;
+            usort($byCnt, function ($a, $b) {
+                return [(int)$b->total_cnt, (int)$a->machine_id] <=> [(int)$a->total_cnt, (int)$b->machine_id];
+            });
+            $byAmt = $items;
+            usort($byAmt, function ($a, $b) {
+                return (float)$b->total_amt <=> (float)$a->total_amt;
+            });
+
+            $html .= '<h4 style="margin:12px 0 6px;">' . $label . ' — ' . admin_trans('player_behavior.fields.use_cnt') . ' TOP3</h4>';
+            $html .= $this->buildTop3Table(array_slice($byCnt, 0, 3), 'machine_name', 'total_cnt',
+                admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.use_cnt'), false);
+            $html .= '<h4 style="margin:12px 0 6px;">' . $label . ' — ' . admin_trans('player_behavior.fields.open_amt') . ' TOP3</h4>';
+            $html .= $this->buildTop3Table(array_slice($byAmt, 0, 3), 'machine_name', 'total_amt',
+                admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.open_amt'), true);
+        }
+
+        return $html;
+    }
+
+    private function buildPlatformTop3Html($rows): string
+    {
+        if (empty($rows) || count($rows) === 0) {
+            return '<p style="margin:4px 0;">' . admin_trans('player_behavior.fields.no_data') . '</p>';
+        }
+
+        $items = $rows instanceof \Illuminate\Support\Collection ? $rows->all() : $rows;
+
+        $byCnt = $items;
+        usort($byCnt, function ($a, $b) {
+            return (int)$b->total_cnt <=> (int)$a->total_cnt;
+        });
+        $byBet = $items;
+        usort($byBet, function ($a, $b) {
+            return (float)$b->total_bet <=> (float)$a->total_bet;
+        });
+
+        $html = '<h4 style="margin:0 0 6px;">' . admin_trans('player_behavior.fields.game_cnt') . ' TOP3</h4>';
+        $html .= $this->buildTop3Table(array_slice($byCnt, 0, 3), 'platform_name', 'total_cnt',
+            admin_trans('player_behavior.fields.platform_name'), admin_trans('player_behavior.fields.game_cnt'), false);
+        $html .= '<h4 style="margin:12px 0 6px;">' . admin_trans('player_behavior.fields.bet_amt') . ' TOP3</h4>';
+        $html .= $this->buildTop3Table(array_slice($byBet, 0, 3), 'platform_name', 'total_bet',
+            admin_trans('player_behavior.fields.platform_name'), admin_trans('player_behavior.fields.bet_amt'), true);
+
+        return $html;
+    }
+
+    private function buildTop3Table(array $rows, string $nameKey, string $valueKey, string $nameTitle, string $valueTitle, bool $isMoney): string
+    {
+        $html = '<table style="width:100%;border-collapse:collapse;margin-bottom:6px;">';
+        $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">' . $nameTitle
+            . '</th><th style="border:1px solid #ddd;padding:6px;">' . $valueTitle . '</th></tr>';
+        if (empty($rows)) {
+            $html .= '<tr><td colspan="2" style="border:1px solid #ddd;padding:6px;">'
+                . admin_trans('player_behavior.fields.no_data') . '</td></tr>';
+        } else {
+            foreach ($rows as $row) {
+                $value = $isMoney ? number_format((float)$row->{$valueKey}, 2) : (int)$row->{$valueKey};
+                $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">'
+                    . htmlspecialchars((string)$row->{$nameKey})
+                    . '</td><td style="border:1px solid #ddd;padding:6px;">' . $value . '</td></tr>';
+            }
+        }
+        return $html . '</table>';
     }
 
     private function buildMachineHtml($rows): string
