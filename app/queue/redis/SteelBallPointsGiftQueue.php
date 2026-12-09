@@ -87,7 +87,7 @@ class SteelBallPointsGiftQueue implements Consumer
                     'points'           => $points,
                     'available_points' => (float)($result['available_points'] ?? 0),
                     'total_points'     => (float)($result['total_points'] ?? 0),
-                    'remark'           => '鋼珠下珠贈送積分',
+                    'remark'           => '下珠贈送積分',
                     'timestamp'        => time(),
                 ]);
             } catch (\Throwable $pushError) {
