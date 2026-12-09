@@ -59,7 +59,7 @@ class SteelBallPointsGiftQueue implements Consumer
         $points = (int)floor($basePoints * $oddsX / $oddsY);
 
         try {
-            PlayerPointsService::addPoints(
+            $result = PlayerPointsService::addPoints(
                 $playerId,
                 $points,
                 '鋼珠下珠贈送積分',
@@ -76,6 +76,26 @@ class SteelBallPointsGiftQueue implements Consumer
                 'odds'          => "{$oddsX}:{$oddsY}",
                 'points'        => $points,
             ]);
+
+            // 推送积分弹窗（ws，与 gk_api 积分转赠同消息结构）
+            // 推送失败不影响业务
+            try {
+                sendSocketMessage('player-' . $playerId, [
+                    'msg_type'         => 'player_points',
+                    'player_id'        => $playerId,
+                    'source'           => 'steel_ball_gift',
+                    'points'           => $points,
+                    'available_points' => (float)($result['available_points'] ?? 0),
+                    'total_points'     => (float)($result['total_points'] ?? 0),
+                    'remark'           => '鋼珠下珠贈送積分',
+                    'timestamp'        => time(),
+                ]);
+            } catch (\Throwable $pushError) {
+                Log::warning('SteelBallPointsGiftQueue: 积分弹窗推送失败', [
+                    'player_id' => $playerId,
+                    'error'     => $pushError->getMessage(),
+                ]);
+            }
         } catch (\Throwable $e) {
             Log::error('SteelBallPointsGiftQueue: 积分赠送失败', [
                 'player_id' => $playerId,
