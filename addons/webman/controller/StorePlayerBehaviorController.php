@@ -4,6 +4,7 @@ namespace addons\webman\controller;
 
 use addons\webman\Admin;
 use addons\webman\model\PlayerBehaviorSummary;
+use addons\webman\model\PlayerGameLog;
 use addons\webman\model\PlayerLoginRecord;
 use addons\webman\model\PlayerMachineDaily;
 use addons\webman\model\PlayerPlatformDaily;
@@ -38,13 +39,22 @@ class StorePlayerBehaviorController
      */
     public function index(): Card
     {
+        $storeId = (int)Admin::user()->id;
+        $counts = $this->model::query()
+            ->where('store_admin_id', $storeId)
+            ->selectRaw('behavior_tag, COUNT(*) as c')
+            ->groupBy('behavior_tag')
+            ->pluck('c', 'behavior_tag')
+            ->all();
+        $total = array_sum($counts);
+
         $tabs = Tabs::create()->destroyInactiveTabPane();
-        $tabs->pane(admin_trans('player_behavior.tag.all'), $this->list(null));
-        $tabs->pane(admin_trans('player_behavior.tag.frequent'), $this->list(1));
-        $tabs->pane(admin_trans('player_behavior.tag.high_value_lost'), $this->list(2));
-        $tabs->pane(admin_trans('player_behavior.tag.dormant'), $this->list(3));
-        $tabs->pane(admin_trans('player_behavior.tag.lost'), $this->list(4));
-        $tabs->pane(admin_trans('player_behavior.tag.new_player'), $this->list(5));
+        $tabs->pane(admin_trans('player_behavior.tag.all') . ' (' . $total . ')', $this->list(null));
+        $tabs->pane(admin_trans('player_behavior.tag.frequent') . ' (' . ($counts[1] ?? 0) . ')', $this->list(1));
+        $tabs->pane(admin_trans('player_behavior.tag.high_value_lost') . ' (' . ($counts[2] ?? 0) . ')', $this->list(2));
+        $tabs->pane(admin_trans('player_behavior.tag.dormant') . ' (' . ($counts[3] ?? 0) . ')', $this->list(3));
+        $tabs->pane(admin_trans('player_behavior.tag.lost') . ' (' . ($counts[4] ?? 0) . ')', $this->list(4));
+        $tabs->pane(admin_trans('player_behavior.tag.new_player') . ' (' . ($counts[5] ?? 0) . ')', $this->list(5));
 
         return Card::create($tabs);
     }
@@ -100,11 +110,38 @@ class StorePlayerBehaviorController
             ->limit(20)
             ->get(['created_at', 'ip', 'country_name', 'city_name']);
 
+        $loginTotal = PlayerLoginRecord::query()->where('player_id', $playerId)->count();
+        $lastLogin = PlayerLoginRecord::query()
+            ->where('player_id', $playerId)
+            ->orderByDesc('created_at')
+            ->first(['ip', 'country_name', 'city_name']);
+
+        // 機台累計（全部時間），併到近30天清單
+        $machineAll = PlayerGameLog::query()
+            ->join('machine', 'machine.id', '=', 'player_game_log.machine_id')
+            ->join('machine_category', 'machine_category.id', '=', 'machine.cate_id')
+            ->join('game_type', 'game_type.id', '=', 'machine_category.game_id')
+            ->where('player_game_log.player_id', $playerId)
+            ->where('player_game_log.open_point', '>', 0)
+            ->where('player_game_log.is_system', 0)
+            ->whereIn('game_type.type', [1, 2])
+            ->groupBy('player_game_log.machine_id', 'game_type.type')
+            ->selectRaw('player_game_log.machine_id, game_type.type as machine_type,
+                COUNT(*) as total_cnt_all, SUM(player_game_log.open_point) as total_amt_all')
+            ->get()
+            ->keyBy(fn($row) => $row->machine_id . '|' . $row->machine_type);
+
+        foreach ($machineStats as $stat) {
+            $key = $stat->machine_id . '|' . $stat->machine_type;
+            $stat->total_cnt_all = (int)($machineAll[$key]->total_cnt_all ?? 0);
+            $stat->total_amt_all = (float)($machineAll[$key]->total_amt_all ?? 0);
+        }
+
         $machineHtml = $this->buildMachineHtml($machineStats);
         $platformHtml = $this->buildPlatformHtml($platformStats);
         $loginHtml = $this->buildLoginHtml($loginRecords);
 
-        return Detail::create($summary, function (Detail $detail) use ($machineHtml, $platformHtml, $loginHtml) {
+        return Detail::create($summary, function (Detail $detail) use ($machineHtml, $platformHtml, $loginHtml, $loginTotal, $lastLogin) {
             $detail->item('player.uuid', admin_trans('player_behavior.fields.uuid'));
             $detail->item('player.name', admin_trans('player_behavior.fields.name'));
             $detail->item('player_source', admin_trans('player_behavior.fields.player_source'))
@@ -117,6 +154,12 @@ class StorePlayerBehaviorController
             $detail->item('login_days_30d', admin_trans('player_behavior.fields.login_days_30d'));
             $detail->item('machine_cnt_30d', admin_trans('player_behavior.fields.machine_cnt_30d'));
             $detail->item('game_cnt_30d', admin_trans('player_behavior.fields.game_cnt_30d'));
+            $detail->item('login_total', admin_trans('player_behavior.fields.login_total'))
+                ->display(fn() => $loginTotal);
+            $detail->item('last_login_ip', admin_trans('player_behavior.fields.last_login_ip'))
+                ->display(fn() => $lastLogin->ip ?? '');
+            $detail->item('last_login_region', admin_trans('player_behavior.fields.last_login_region'))
+                ->display(fn() => trim(($lastLogin->country_name ?? '') . ' ' . ($lastLogin->city_name ?? '')));
 
             $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
                 ->display(fn() => Html::raw($machineHtml));
@@ -196,8 +239,17 @@ class StorePlayerBehaviorController
             $grid->column('login_days_30d', admin_trans('player_behavior.fields.login_days_30d'))->align('center');
             $grid->column('machine_cnt_30d', admin_trans('player_behavior.fields.machine_cnt_30d'))->align('center');
             $grid->column('game_cnt_30d', admin_trans('player_behavior.fields.game_cnt_30d'))->align('center');
-            $grid->column('top_slot_cnt_machine_name', admin_trans('player_behavior.fields.top_slot'))->align('center');
-            $grid->column('top_steel_cnt_machine_name', admin_trans('player_behavior.fields.top_steel'))->align('center');
+            $grid->column('top_slot_cnt_machine_name', admin_trans('player_behavior.fields.preferred_machine'))
+                ->display(function ($value, $data) {
+                    $slot = (int)($data['top_slot_cnt'] ?? 0);
+                    $steel = (int)($data['top_steel_cnt'] ?? 0);
+                    if ($slot === 0 && $steel === 0) {
+                        return '-';
+                    }
+                    return $slot >= $steel
+                        ? 'Slot（' . (($data['top_slot_cnt_machine_name'] ?? '') ?: '-') . '）'
+                        : '鋼珠（' . (($data['top_steel_cnt_machine_name'] ?? '') ?: '-') . '）';
+                })->align('center');
             $grid->column('top_cnt_platform_name', admin_trans('player_behavior.fields.top_platform'))->align('center');
             $grid->column('player.created_at', admin_trans('player_behavior.fields.register_at'))->align('center');
 
@@ -283,13 +335,17 @@ class StorePlayerBehaviorController
             . admin_trans('player_behavior.fields.machine_name') . '</th><th style="border:1px solid #ddd;padding:6px;">'
             . admin_trans('player_behavior.fields.machine_type') . '</th><th style="border:1px solid #ddd;padding:6px;">'
             . admin_trans('player_behavior.fields.use_cnt') . '</th><th style="border:1px solid #ddd;padding:6px;">'
-            . admin_trans('player_behavior.fields.open_amt') . '</th></tr>';
+            . admin_trans('player_behavior.fields.open_amt') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.total_cnt_all') . '</th><th style="border:1px solid #ddd;padding:6px;">'
+            . admin_trans('player_behavior.fields.total_amt_all') . '</th></tr>';
         foreach ($rows as $row) {
             $type = $row->machine_type == 1 ? 'Slot' : '鋼珠';
             $html .= '<tr><td style="border:1px solid #ddd;padding:6px;">' . htmlspecialchars((string)$row->machine_name)
                 . '</td><td style="border:1px solid #ddd;padding:6px;">' . $type
                 . '</td><td style="border:1px solid #ddd;padding:6px;">' . (int)$row->total_cnt
                 . '</td><td style="border:1px solid #ddd;padding:6px;">' . number_format((float)$row->total_amt, 2)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . (int)($row->total_cnt_all ?? 0)
+                . '</td><td style="border:1px solid #ddd;padding:6px;">' . number_format((float)($row->total_amt_all ?? 0), 2)
                 . '</td></tr>';
         }
         return $html . '</table>';
