@@ -152,6 +152,7 @@ class PlatformLimitGroupConfigController
             $atgPlatform = GamePlatform::query()->where('code', 'ATG')->where('status', 1)->first();
             $rsgPlatform = GamePlatform::query()->where('code', 'RSG')->where('status', 1)->first();
             $dgPlatform = GamePlatform::query()->where('code', 'DG')->where('status', 1)->first();
+            $gwPlatform = GamePlatform::query()->where('code', 'GW')->where('status', 1)->first();
 
             // 编辑时获取config_data（已经是数组类型，无需json_decode）
             $configData = [];
@@ -248,6 +249,29 @@ class PlatformLimitGroupConfigController
                 });
             }
 
+            // GW 平台配置（当选择GW时显示）
+            if ($gwPlatform) {
+                $platformSelect->when($gwPlatform->id, function (Form $form) use ($configData) {
+                    $form->divider('GW 平台配置');
+
+                    $form->number('config_data.min_bet_amount', '最小下注金额')
+                        ->required()
+                        ->precision(2)
+                        ->min(0)
+                        ->value($configData['min_bet_amount'] ?? '')
+                        ->help('GW 平台最小下注金额')
+                        ->placeholder('例如：1.00');
+
+                    $form->number('config_data.max_bet_amount', '最大下注金额')
+                        ->required()
+                        ->precision(2)
+                        ->min(0)
+                        ->value($configData['max_bet_amount'] ?? '')
+                        ->help('GW 平台最大下注金额')
+                        ->placeholder('例如：10000.00');
+                });
+            }
+
             $form->radio('status', '状态')
                 ->options([
                     1 => '启用',
@@ -317,7 +341,26 @@ class PlatformLimitGroupConfigController
                     unset($configData['limit_description']);
                     unset($configData['min']);
                     unset($configData['max']);
+                } elseif ($platform->code === 'GW') {
+                    // 验证GW平台必填字段
+                    if (!isset($configData['min_bet_amount']) || $configData['min_bet_amount'] === '') {
+                        return message_error('GW 平台必须填写最小下注金额');
+                    }
+                    if (!isset($configData['max_bet_amount']) || $configData['max_bet_amount'] === '') {
+                        return message_error('GW 平台必须填写最大下注金额');
+                    }
+                    if ($configData['max_bet_amount'] <= $configData['min_bet_amount']) {
+                        return message_error('最大下注金额必须大于最小下注金额');
+                    }
 
+                    // 清空ATG和DG字段
+                    unset($configData['operator']);
+                    unset($configData['operator_key']);
+                    unset($configData['provider_id']);
+                    unset($configData['api_domain']);
+                    unset($configData['limit_description']);
+                    unset($configData['min']);
+                    unset($configData['max']);
                 } elseif ($platform->code === 'DG') {
                     // 验证DG平台必填字段
                     if (!isset($configData['min']) || $configData['min'] === '') {
@@ -448,7 +491,7 @@ class PlatformLimitGroupConfigController
         $request = Request::input();
         $query = GamePlatform::query()
             ->where('status', 1)
-            ->whereIn('code', ['ATG', 'RSG', 'DG']) // 只显示 ATG、RSG 和 DG
+            ->whereIn('code', ['ATG', 'RSG', 'DG', 'GW']) // 只显示 ATG、RSG 和 DG
             ->orderBy('sort', 'desc')
             ->orderBy('id', 'desc');
 
@@ -478,7 +521,7 @@ class PlatformLimitGroupConfigController
         $data = [];
         $list = GamePlatform::query()
             ->where('status', 1)
-            ->whereIn('code', ['ATG', 'RSG', 'DG']) // 只显示 ATG、RSG 和 DG
+            ->whereIn('code', ['ATG', 'RSG', 'DG', 'GW']) // 只显示 ATG、RSG、DG 和 GW
             ->orderBy('sort', 'desc')
             ->orderBy('id', 'desc')
             ->get();
