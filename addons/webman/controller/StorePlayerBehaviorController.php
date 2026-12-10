@@ -18,6 +18,7 @@ use ExAdmin\ui\component\grid\grid\Actions;
 use ExAdmin\ui\component\grid\grid\Filter;
 use ExAdmin\ui\component\grid\grid\Grid;
 use ExAdmin\ui\component\grid\tabs\Tabs;
+use ExAdmin\ui\component\grid\ToolTip;
 use ExAdmin\ui\component\grid\tag\Tag;
 use ExAdmin\ui\support\Request;
 
@@ -188,6 +189,38 @@ class StorePlayerBehaviorController
         });
     }
 
+    /**
+     * 分群規則說明
+     * @auth true
+     * @group store
+     */
+    public function tagRule(): Detail
+    {
+        return Detail::create([], function (Detail $detail) {
+            $detail->item('intro', admin_trans('player_behavior.tag_rule.intro_label'))
+                ->display(fn() => admin_trans('player_behavior.tag_rule.intro'));
+
+            // 依實際判斷順序排列
+            $rules = [
+                2 => 'high_value_lost',
+                1 => 'frequent',
+                3 => 'dormant',
+                4 => 'lost',
+                5 => 'new_player',
+                0 => 'normal',
+            ];
+            $order = 0;
+            foreach ($rules as $tag => $tagKey) {
+                $order++;
+                $detail->item('rule_' . $tag, $order . '. ' . admin_trans('player_behavior.tag.' . $tagKey))
+                    ->display(fn() => admin_trans('player_behavior.tag_rule.rule_' . $tag));
+            }
+
+            $detail->item('thresholds', admin_trans('player_behavior.tag_rule.thresholds_label'))
+                ->display(fn() => admin_trans('player_behavior.tag_rule.thresholds'));
+        });
+    }
+
     public function list(?int $tag = null): Grid
     {
         $storeId = (int)Admin::user()->id;
@@ -196,6 +229,15 @@ class StorePlayerBehaviorController
             $grid->title(admin_trans('player_behavior.title'));
             $grid->autoHeight();
             $grid->bordered(true);
+
+            // 分群規則說明
+            $grid->tools([
+                Button::create(admin_trans('player_behavior.tag_rule.title'))
+                    ->icon('QuestionCircleOutlined')
+                    ->drawer([$this, 'tagRule'], [], 'get')
+                    ->width('60%')
+                    ->title(admin_trans('player_behavior.tag_rule.title')),
+            ]);
 
             // 匯出 CSV
             $grid->export(new StorePlayerBehaviorExporter())->filename(date('YmdHis'))->csv();
@@ -356,8 +398,13 @@ class StorePlayerBehaviorController
             5 => ['player_behavior.tag.new_player', '#1890ff'],
             0 => ['player_behavior.tag.normal', 'default'],
         ];
-        $item = $map[(int)$value] ?? $map[0];
-        return Tag::create(admin_trans($item[0]))->color($item[1]);
+        $tagId = isset($map[(int)$value]) ? (int)$value : 0;
+        $item = $map[$tagId];
+        $tag = Tag::create(admin_trans($item[0]))->color($item[1]);
+
+        return ToolTip::create($tag)
+            ->title(admin_trans('player_behavior.tag_rule.quick_' . $tagId))
+            ->placement('top');
     }
 
     private function buildMachineTop3Html($rows): string

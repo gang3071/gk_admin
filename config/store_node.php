@@ -1007,6 +1007,15 @@ return [
                 'title' => '玩家行為分析列表',
             ],
             [
+                'id' => 'addons\webman\controller\StorePlayerBehaviorController\tagRule',
+                'pid' => 'addons\webman\controller\StorePlayerBehaviorController-',
+                'action' => 'tagRule',
+                'method' => 'get',
+                'group' => 'store',
+                'url' => 'ex-admin/addons-webman-controller-StorePlayerBehaviorController/tagRule',
+                'title' => '分群說明',
+            ],
+            [
                 'id' => 'addons\webman\controller\StorePlayerBehaviorController\detail',
                 'pid' => 'addons\webman\controller\StorePlayerBehaviorController-',
                 'action' => 'detail',
