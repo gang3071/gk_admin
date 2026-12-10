@@ -4,6 +4,7 @@ namespace addons\webman\controller;
 
 use addons\webman\Admin;
 use addons\webman\grid\StorePlayerBehaviorExporter;
+use addons\webman\model\GameType;
 use addons\webman\model\PlayerBehaviorSummary;
 use addons\webman\model\PlayerGameLog;
 use addons\webman\model\PlayerLoginRecord;
@@ -80,7 +81,7 @@ class StorePlayerBehaviorController
             throw new \Exception(admin_trans('player_behavior.not_found'));
         }
 
-        $since30 = date('Y-m-d', strtotime('-30 days'));
+        $since30 = date('Y-m-d', strtotime('-29 days'));
 
         $machineStats = PlayerMachineDaily::query()
             ->leftJoin('machine as m', 'm.id', '=', 'player_machine_daily.machine_id')
@@ -117,20 +118,25 @@ class StorePlayerBehaviorController
             ->orderByDesc('created_at')
             ->first(['ip', 'country_name', 'city_name']);
 
-        // 機台累計（全部時間），併到近30天清單
-        $machineAll = PlayerGameLog::query()
-            ->join('machine', 'machine.id', '=', 'player_game_log.machine_id')
-            ->join('machine_category', 'machine_category.id', '=', 'machine.cate_id')
-            ->join('game_type', 'game_type.id', '=', 'machine_category.game_id')
-            ->where('player_game_log.player_id', $playerId)
-            ->where('player_game_log.open_point', '>', 0)
-            ->where('player_game_log.is_system', 0)
-            ->whereIn('game_type.type', [1, 2])
-            ->groupBy('player_game_log.machine_id', 'game_type.type')
-            ->selectRaw('player_game_log.machine_id, game_type.type as machine_type,
-                COUNT(*) as total_cnt_all, SUM(player_game_log.open_point) as total_amt_all')
-            ->get()
-            ->keyBy(fn($row) => $row->machine_id . '|' . $row->machine_type);
+        // 機台累計（全部時間），只查近30天有出現的機台，併到近30天清單
+        $machineIds = $machineStats->pluck('machine_id')->unique()->filter()->values()->all();
+        $machineAll = [];
+        if (!empty($machineIds)) {
+            $machineAll = PlayerGameLog::query()
+                ->join('machine', 'machine.id', '=', 'player_game_log.machine_id')
+                ->join('machine_category', 'machine_category.id', '=', 'machine.cate_id')
+                ->join('game_type', 'game_type.id', '=', 'machine_category.game_id')
+                ->where('player_game_log.player_id', $playerId)
+                ->where('player_game_log.open_point', '>', 0)
+                ->where('player_game_log.is_system', 0)
+                ->whereIn('player_game_log.machine_id', $machineIds)
+                ->whereIn('game_type.type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
+                ->groupBy('player_game_log.machine_id', 'game_type.type')
+                ->selectRaw('player_game_log.machine_id, game_type.type as machine_type,
+                    COUNT(*) as total_cnt_all, SUM(player_game_log.open_point) as total_amt_all')
+                ->get()
+                ->keyBy(fn($row) => $row->machine_id . '|' . $row->machine_type);
+        }
 
         foreach ($machineStats as $stat) {
             $key = $stat->machine_id . '|' . $stat->machine_type;
@@ -148,7 +154,7 @@ class StorePlayerBehaviorController
             $detail->item('player.uuid', admin_trans('player_behavior.fields.uuid'));
             $detail->item('player.name', admin_trans('player_behavior.fields.name'));
             $detail->item('player_source', admin_trans('player_behavior.fields.player_source'))
-                ->display(fn($v) => $v == 1 ? admin_trans('player_behavior.source.online') : admin_trans('player_behavior.source.offline'));
+                ->display(fn($v) => $this->sourceText($v));
             $detail->item('behavior_tag', admin_trans('player_behavior.fields.behavior_tag'))
                 ->display(fn($v) => $this->tagTag($v));
             $detail->item('player_created_at', admin_trans('player_behavior.fields.register_at'));
@@ -238,7 +244,7 @@ class StorePlayerBehaviorController
             $grid->column('player.uuid', admin_trans('player_behavior.fields.uuid'))->align('center');
             $grid->column('player.name', admin_trans('player_behavior.fields.name'))->align('center');
             $grid->column('player_source', admin_trans('player_behavior.fields.player_source'))
-                ->display(fn($v) => $v == 1 ? admin_trans('player_behavior.source.online') : admin_trans('player_behavior.source.offline'))
+                ->display(fn($v) => $this->sourceText($v))
                 ->align('center');
             $grid->column('behavior_tag', admin_trans('player_behavior.fields.behavior_tag'))
                 ->display(fn($v) => $this->tagTag($v))
@@ -315,6 +321,17 @@ class StorePlayerBehaviorController
             $grid->hideDelete();
             $grid->hideTrashed();
         });
+    }
+
+    private function sourceText($value): string
+    {
+        if ((int)$value === 1) {
+            return admin_trans('player_behavior.source.online');
+        }
+        if ((int)$value === 2) {
+            return admin_trans('player_behavior.source.offline');
+        }
+        return '-';
     }
 
     private function tagOptions(): array
