@@ -108,7 +108,7 @@ class GamePlatformController
             // 默认限红组列
             $grid->column('default_limit_group', '默认限红组')->display(function ($value, GamePlatform $data) {
                 // 只有ATG、ATG2、ATG3、RSG和DG平台显示默认限红组
-                if (!in_array($data->code, ['ATG', 'ATG2', 'ATG3', 'RSG', 'DG'])) {
+                if (!in_array($data->code, ['ATG', 'ATG2', 'ATG3', 'RSG', 'DG', 'GW'])) {
                     return '-';
                 }
 
