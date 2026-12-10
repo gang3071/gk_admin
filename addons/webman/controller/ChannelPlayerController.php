@@ -41,6 +41,7 @@ use addons\webman\model\PlayerWithdrawRecord;
 use addons\webman\model\PlayGameRecord;
 use addons\webman\model\StoreAutoShiftConfig;
 use addons\webman\model\StoreSetting;
+use addons\webman\model\TicketRecord;
 use addons\webman\model\VipLevel;
 use addons\webman\service\ImportService;
 use addons\webman\service\WalletService;
@@ -424,6 +425,10 @@ class ChannelPlayerController
                 ->get(['player_id', 'vip_level_id', 'period_bet_amount'])
                 ->keyBy(fn ($row) => $row->player_id . '_' . $row->vip_level_id);
 
+            // 体验券：已领取/已使用（仅当前页批量补齐）
+            $experienceByPlayer = TicketRecord::experienceStatsByPlayer($playerIds);
+            $experienceTotalLimit = (int)(config('voucher.experience.total_limit') ?? 5);
+
             foreach ($list as &$item) {
                 // 🔧 修复精度问题：格式化为保留2位小数
                 $item['money'] = number_format($balances[$item['id']] ?? 0.0, 2, '.', '');
@@ -470,6 +475,12 @@ class ChannelPlayerController
                 // 存储纯开分金额（扣除投钞后），用于展示
                 $machinePutPoint = floatval($item['machine_put_point'] ?? 0);
                 $item['pure_recharge_amount'] = bcsub($rechargeAmount, $machinePutPoint, 2);
+
+                // 体验券：已领取 / 已使用 / 总可领取
+                $experienceStats = $experienceByPlayer[$item['id']] ?? ['claimed' => 0, 'used' => 0];
+                $item['experience_claimed_count'] = $experienceStats['claimed'];
+                $item['experience_used_count'] = $experienceStats['used'];
+                $item['experience_total_count'] = $experienceTotalLimit;
             }
             unset($item);
         }
@@ -787,6 +798,12 @@ class ChannelPlayerController
             $grid->column('total_points', admin_trans('player_points.fields.total_points'))->display(function ($val) {
                 return Tag::create($val ?? 0)->color('blue');
             })->align('center')->width(100)->sortable();
+            // 体验券：已领取 / 已使用 / 总可领取
+            $grid->column('experience_claimed_count', admin_trans('player.fields.experience_ticket'))->display(function ($val, $data) {
+                return admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0)
+                    . ' ｜ ' . admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0)
+                    . ' ｜ ' . admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0);
+            })->align('center')->width(190);
             $grid->column('remark', admin_trans('player_extend.fields.remark'))->display(function ($value) {
                 return ToolTip::create(Str::of($value)->limit(30, ' (...)'))->title($value);
             })->editable(

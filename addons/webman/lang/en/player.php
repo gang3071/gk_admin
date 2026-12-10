@@ -101,6 +101,10 @@ return [
         'agent_admin_id' => 'Agent',
         'store_admin_id' => 'Store',
         'store' => 'Store',
+        'experience_ticket' => 'Experience Voucher',
+        'experience_ticket_claimed' => 'Claimed',
+        'experience_ticket_used' => 'Used',
+        'experience_ticket_total' => 'Claimable',
         'audit_status' => 'Audit',
     ],
     'audit' => [

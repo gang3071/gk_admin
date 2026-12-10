@@ -101,6 +101,10 @@ return [
         'agent_admin_id' => '所屬代理商',
         'store_admin_id' => '所屬店家',
         'store' => '所屬店家',
+        'experience_ticket' => '體驗券',
+        'experience_ticket_claimed' => '領取',
+        'experience_ticket_used' => '使用',
+        'experience_ticket_total' => '可領',
         'audit_status' => '審核',
     ],
     'audit' => [

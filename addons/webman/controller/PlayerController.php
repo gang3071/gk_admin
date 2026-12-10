@@ -42,6 +42,7 @@ use addons\webman\model\PlayGameRecord;
 use addons\webman\model\PromoterProfitGameRecord;
 use addons\webman\model\PromoterProfitRecord;
 use addons\webman\model\SystemSetting;
+use addons\webman\model\TicketRecord;
 use addons\webman\model\VipLevel;
 use addons\webman\service\WalletService;
 use app\exception\GameException;
@@ -408,6 +409,10 @@ class PlayerController
                 ->selectRaw('player_id, COALESCE(SUM(chip_amount), 0) as total_chip')
                 ->pluck('total_chip', 'player_id');
 
+            // 体验券：已领取/已使用（仅当前页批量补齐）
+            $experienceByPlayer = TicketRecord::experienceStatsByPlayer($playerIds);
+            $experienceTotalLimit = (int)(config('voucher.experience.total_limit') ?? 5);
+
             // 将 Redis 缓存余额合并到列表数据中（覆盖数据库余额）
             foreach ($list as &$item) {
                 // 🔧 修复精度问题：格式化为保留2位小数
@@ -418,6 +423,11 @@ class PlayerController
                 $item['electronic_bet_amount'] = floatval($electronicBetByPlayer[$item['id']] ?? 0);
                 $item['machine_bet_amount'] = floatval($machineBetByPlayer[$item['id']] ?? 0);
                 $item['total_bet_amount'] = $item['electronic_bet_amount'] + $item['machine_bet_amount'];
+                // 体验券：已领取 / 已使用 / 总可领取
+                $experienceStats = $experienceByPlayer[$item['id']] ?? ['claimed' => 0, 'used' => 0];
+                $item['experience_claimed_count'] = $experienceStats['claimed'];
+                $item['experience_used_count'] = $experienceStats['used'];
+                $item['experience_total_count'] = $experienceTotalLimit;
             }
             unset($item);
         }
@@ -575,6 +585,12 @@ class PlayerController
             $grid->column('total_points', admin_trans('player_points.fields.total_points'))->display(function ($val) {
                 return Tag::create($val ?? 0)->color('blue');
             })->align('center')->width(100)->sortable();
+            // 体验券：已领取 / 已使用 / 总可领取
+            $grid->column('experience_claimed_count', admin_trans('player.fields.experience_ticket'))->display(function ($val, $data) {
+                return admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0)
+                    . ' ｜ ' . admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0)
+                    . ' ｜ ' . admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0);
+            })->align('center')->width(190);
             $grid->column('recharge_amount',
                 admin_trans('player_extend.fields.recharge_amount'))->ellipsis(true)->sortable()->align('center');
             $grid->column('withdraw_amount',

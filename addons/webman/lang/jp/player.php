@@ -100,6 +100,10 @@ return [
         'agent_admin_id' => '所属エージェント',
         'store_admin_id' => '所属店舗',
         'store' => '所属店舗',
+        'experience_ticket' => '体験券',
+        'experience_ticket_claimed' => '受取',
+        'experience_ticket_used' => '使用',
+        'experience_ticket_total' => '上限',
         'audit_status' => '審査',
     ],
     'audit' => [
