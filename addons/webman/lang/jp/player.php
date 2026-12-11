@@ -103,7 +103,7 @@ return [
         'experience_ticket' => '体験券',
         'experience_ticket_claimed' => '受取',
         'experience_ticket_used' => '使用',
-        'experience_ticket_total' => '上限',
+        'experience_ticket_remain' => '残数',
         'audit_status' => '審査',
     ],
     'audit' => [

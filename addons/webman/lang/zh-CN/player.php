@@ -104,7 +104,7 @@ return [
         'experience_ticket' => '体验券',
         'experience_ticket_claimed' => '领取',
         'experience_ticket_used' => '使用',
-        'experience_ticket_total' => '可领',
+        'experience_ticket_remain' => '可领',
         'audit_status' => '审核',
     ],
     'audit' => [
