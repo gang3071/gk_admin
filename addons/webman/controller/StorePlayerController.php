@@ -673,12 +673,18 @@ class StorePlayerController
                 }
             })->width(90)->align('center');
 
-            // 体验券：已领取 / 已使用 / 总可领取
+            // 体验券：已领取 / 已使用 / 总可领取（标签卡片；导出时输出纯文本）
             $grid->column('experience_claimed_count', admin_trans('player.fields.experience_ticket'))->display(function ($val, $data) {
+                return Html::create()->content([
+                    Tag::create(admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0))->color('green'),
+                    Tag::create(admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0))->color('orange'),
+                    Tag::create(admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0))->color('blue'),
+                ])->style(['display' => 'inline-flex', 'gap' => '4px']);
+            })->export(function ($val, $data) {
                 return admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0)
-                    . ' ｜ ' . admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0)
-                    . ' ｜ ' . admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0);
-            })->align('center')->width(190);
+                    . ' / ' . admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0)
+                    . ' / ' . admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0);
+            })->align('center')->width(230);
 
             $grid->column('recharge_amount', admin_trans('player.total_recharge_amount'))->display(function ($value, $data) {
                 // 累计开分需要扣除投钞金额（因为开分字段已包含投钞）

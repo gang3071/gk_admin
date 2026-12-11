@@ -117,6 +117,15 @@ class GameController
                         'addons-webman-controller-GamePlatformController',
                         'getGamePlatformOptions'
                     ]));
+                $filter->eq()->select('status')
+                    ->showSearch()
+                    ->style(['width' => '200px'])
+                    ->dropdownMatchSelectWidth()
+                    ->placeholder(admin_trans('game.fields.status'))
+                    ->options([
+                        1 => admin_trans('game.normal'),
+                        0 => admin_trans('game.disable'),
+                    ]);
             });
             $grid->expandFilter(false);
             $grid->actions(function (Actions $actions, $data) {

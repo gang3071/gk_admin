@@ -19,6 +19,7 @@ use addons\webman\model\PlayerMoneyEditLog;
 use addons\webman\model\PlayerPlatformCash;
 use addons\webman\model\PlayerRechargeRecord;
 use addons\webman\model\PlayerWalletTransfer;
+use addons\webman\model\TicketRecord;
 use addons\webman\model\VipLevel;
 use addons\webman\service\WalletService;
 use ExAdmin\ui\component\common\Button;
@@ -428,6 +429,10 @@ class ChannelAgentController
                 ->selectRaw('player_id, COALESCE(SUM(chip_amount), 0) as total_chip')
                 ->pluck('total_chip', 'player_id');
 
+            // 体验券：已领取/已使用（仅当前页批量补齐）
+            $experienceByPlayer = TicketRecord::experienceStatsByPlayer($playerIds);
+            $experienceTotalLimit = (int)(config('voucher.experience.total_limit') ?? 5);
+
             // 将 Redis 缓存余额合并到列表数据中，并修正精度
             foreach ($list as &$item) {
                 $item['money'] = number_format($balances[$item['id']] ?? 0.0, 2, '.', '');
@@ -435,6 +440,11 @@ class ChannelAgentController
                 $item['electronic_bet_amount'] = floatval($electronicBetByPlayer[$item['id']] ?? 0);
                 $item['machine_bet_amount'] = floatval($machineBetByPlayer[$item['id']] ?? 0);
                 $item['total_bet_amount'] = $item['electronic_bet_amount'] + $item['machine_bet_amount'];
+                // 体验券：已领取 / 已使用 / 总可领取
+                $experienceStats = $experienceByPlayer[$item['id']] ?? ['claimed' => 0, 'used' => 0];
+                $item['experience_claimed_count'] = $experienceStats['claimed'];
+                $item['experience_used_count'] = $experienceStats['used'];
+                $item['experience_total_count'] = $experienceTotalLimit;
             }
             unset($item);
         }
@@ -568,6 +578,18 @@ class ChannelAgentController
                     Tag::create(admin_trans('admin.unassigned'))->color('default')
                 ]);
             })->ellipsis(true)->align('center');
+            // 体验券：已领取 / 已使用 / 总可领取（标签卡片；导出时输出纯文本）
+            $grid->column('experience_claimed_count', admin_trans('player.fields.experience_ticket'))->display(function ($val, $data) {
+                return Html::create()->content([
+                    Tag::create(admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0))->color('green'),
+                    Tag::create(admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0))->color('orange'),
+                    Tag::create(admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0))->color('blue'),
+                ])->style(['display' => 'inline-flex', 'gap' => '4px']);
+            })->export(function ($val, $data) {
+                return admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0)
+                    . ' / ' . admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0)
+                    . ' / ' . admin_trans('player.fields.experience_ticket_total') . ' ' . (int)($data['experience_total_count'] ?? 0);
+            })->align('center')->width(230);
             $grid->column('recharge_amount', admin_trans('channel_agent.fields.recharge_amount'))->display(function ($value, $data) {
                 // 累计开分需要扣除投钞金额（因为开分字段已包含投钞）
                 $pureRecharge = $data['pure_recharge_amount'] ?? 0;
