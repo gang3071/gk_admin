@@ -31,7 +31,11 @@ class SliderController
     {
         return Grid::create(new $this->model(), function (Grid $grid) {
             $grid->title(admin_trans('slider.title'));
-            $grid->model()->orderBy('status', 'desc')->orderBy('sort', 'desc');
+            // sortDrag 以「展示行号」作为排序目标值（置顶=0、置底=末位），
+            // 展示顺序必须与 sort 字段严格同向且唯一，不能再叠加 status 等优先排序，
+            // 否则行号与 sort 名次错位，操作后刷新顺序会乱。
+            // sort 保持倒序（值越大越靠前），与玩家端 homePageAds 的 orderBy('sort','desc') 一致。
+            $grid->model()->orderBy('sort', 'desc')->orderBy('id', 'desc');
             $grid->sortDrag();
             $grid->column('picture_url', admin_trans('slider.fields.picture_url'))->display(function ($val, $data) {
                 $image = Image::create()

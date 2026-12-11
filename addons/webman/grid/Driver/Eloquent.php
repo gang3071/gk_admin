@@ -99,8 +99,14 @@ class Eloquent extends GridAbstract
 
     /**
      * 拖拽排序
+     *
+     * 前端传入的 $sort 是「展示下标」（置顶=0、置底=总数-1、拖动=全局行号），
+     * 而重排始终按 $field 升序名次写入 0..n-1，因此展示顺序必须与 $field 同向：
+     * 展示为升序时下标即名次；展示为倒序时需换算为 总数-1-下标，
+     * 否则刷新后顺序整体颠倒（置顶写入最小值反而排到末尾）。
+     *
      * @param int $id 排序id
-     * @param int $sort 排序位置
+     * @param int $sort 目标展示下标
      * @param string $field 字段
      * @return Message
      */
@@ -111,11 +117,19 @@ class Eloquent extends GridAbstract
             return $result;
         }
         $pk = $this->getPk();
+        // 参与重排的总行数（含被移动行），与前端列表 total 一致
+        $total = (clone $this->builder)->count();
+        if ($this->sortFieldIsDesc($field)) {
+            $sort = $total - 1 - $sort;
+        }
+        $sort = max(0, min($sort, $total - 1));
+
         $selectRaw = "{$pk},(@rownum := @rownum+1),case when @rownum = {$sort} then @rownum := @rownum+1 else @rownum := @rownum end AS rownum";
 
         $sortSql = $this->builder->from(Db::raw("(SELECT @rownum := -1) r," . $this->repository->getTable()))
             ->selectRaw($selectRaw)
             ->reorder($field)
+            ->orderBy($pk)
             ->where($pk, '<>', $id)
             ->toSql();
         $this->repository->where($pk, $id)->update([$field => $sort]);
@@ -123,6 +137,21 @@ class Eloquent extends GridAbstract
         Db::connection($this->repository->getConnectionName())->statement("update {$this->repository->getTable()} inner join ({$sortSql}) a on a.{$pk}={$this->repository->getTable()}.{$pk} set `{$field}`=a.rownum", $this->builder->getBindings());
 
         return message_success(admin_trans('grid.sort_success'));
+    }
+
+    /**
+     * 判断排序字段在当前列表的展示方向是否为倒序
+     * @param string $field 排序字段
+     * @return bool
+     */
+    protected function sortFieldIsDesc(string $field): bool
+    {
+        foreach ($this->builder->getQuery()->orders ?? [] as $order) {
+            if (($order['column'] ?? null) === $field) {
+                return strtolower((string)($order['direction'] ?? 'asc')) === 'desc';
+            }
+        }
+        return false;
     }
 
     /**
