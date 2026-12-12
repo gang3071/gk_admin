@@ -274,5 +274,6 @@ return [
         'limit_group_management' => '限红组管理',
         'platform_config' => '平台配置',
         'agent_sub_account' => '子账号管理',
+        'game_vendor_report' => '厂商数据',
     ]
 ];

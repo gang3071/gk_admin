@@ -466,6 +466,7 @@ class GamePlatformController
                 case GamePlatform::TYPE_O8:
                 case GamePlatform::TYPE_O8_STM:
                 case GamePlatform::TYPE_O8_HS:
+                case GamePlatform::TYPE_O8_GAS:
                 case GamePlatform::TYPE_KT:
                 case GamePlatform::TYPE_QT:
                 case GamePlatform::TYPE_TNINE_SLOT:
