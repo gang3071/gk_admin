@@ -398,10 +398,11 @@
       :confirmLoading="prizeSaving"
       @ok="submitPrize"
       @cancel="prizeModalVisible = false"
-      width="480px"
+      width="520px"
       destroyOnClose
     >
-      <a-form :model="prizeForm" :label-col="{span:8}" :wrapper-col="{span:15}">
+      <a-form :model="prizeForm" layout="vertical">
+        <!-- 類型 -->
         <a-form-item label="獎品類型" required>
           <a-select v-model:value="prizeForm.prize_type" style="width:100%">
             <a-select-option value="balance">{{ trans.prizeTypeBalance }}</a-select-option>
@@ -411,18 +412,41 @@
             <a-select-option value="empty">{{ trans.prizeTypeEmpty }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item v-if="prizeForm.prize_type !== 'empty'" label="獎品數值" required>
-          <a-input-number
-            v-model:value="prizeForm.prize_value"
-            :min="0"
-            :precision="2"
-            style="width:100%"
-            :addon-after="prizeValueUnit"
-          />
-        </a-form-item>
-        <a-form-item label="獎品名稱">
-          <a-input v-model:value="prizeForm.prize_name" placeholder="選填，實體獎品才需要填寫" />
-        </a-form-item>
+
+        <!-- 數值 & 數量（並排） -->
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item v-if="prizeForm.prize_type !== 'empty'" label="獎品數值" required>
+              <a-input-number
+                v-model:value="prizeForm.prize_value"
+                :min="0"
+                :precision="2"
+                style="width:100%"
+                :addon-after="prizeValueUnit"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="數量" required>
+              <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%" addon-after="個" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <!-- 名稱 & 排序（並排） -->
+        <a-row :gutter="16">
+          <a-col :span="16">
+            <a-form-item label="獎品名稱">
+              <a-input v-model:value="prizeForm.prize_name" placeholder="選填，實體獎品建議填寫" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item label="排序">
+              <a-input-number v-model:value="prizeForm.sort" :min="0" style="width:100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
         <!-- 實物禮品圖片 -->
         <a-form-item v-if="prizeForm.prize_type === 'physical'" label="禮品圖片">
           <a-upload
@@ -431,10 +455,11 @@
             :show-upload-list="false"
             accept="image/jpeg,image/png,image/jpg"
           >
-            <a-button type="dashed">
+            <a-button type="dashed" block>
               <upload-outlined /> 選擇禮品圖片
             </a-button>
           </a-upload>
+          <div class="field-hint">支援 JPG / PNG，5MB 以內</div>
           <a-spin :spinning="prizeUploading" style="display:block;margin-top:8px">
             <div v-if="prizeForm.prize_image" class="rpw-preview-wrap">
               <img :src="prizeForm.prize_image" class="rpw-prize-preview-img" />
@@ -447,12 +472,6 @@
               ><delete-outlined /></a-button>
             </div>
           </a-spin>
-        </a-form-item>
-        <a-form-item label="數量" required>
-          <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%" addon-after="個" />
-        </a-form-item>
-        <a-form-item label="排序">
-          <a-input-number v-model:value="prizeForm.sort" :min="0" style="width:100%" />
         </a-form-item>
       </a-form>
     </a-modal>
