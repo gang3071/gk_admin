@@ -9,8 +9,20 @@
           <a-select-option value="active">{{ trans.statusActive }}</a-select-option>
           <a-select-option value="ended">{{ trans.statusEnded }}</a-select-option>
         </a-select>
-        <a-button @click="loadActivities"><reload-outlined /> {{ trans.refresh }}</a-button>
-        <a-button type="primary" @click="showActivityModal()"><plus-outlined /> {{ trans.createActivity }}</a-button>
+        <a-button :loading="activityLoading" @click="loadActivities">
+          <reload-outlined /> {{ trans.refresh }}
+        </a-button>
+        <a-button type="primary" @click="showActivityModal()">
+          <plus-outlined /> {{ trans.createActivity }}
+        </a-button>
+      </a-space>
+      <!-- 活動統計 -->
+      <a-space class="stats-bar" v-if="activities.length">
+        <a-statistic-countdown v-if="false" />
+        <span class="stat-chip total">共 {{ activities.length }} 個</span>
+        <span class="stat-chip active" v-if="activeCount">進行中 {{ activeCount }}</span>
+        <span class="stat-chip draft" v-if="draftCount">草稿 {{ draftCount }}</span>
+        <span class="stat-chip ended" v-if="endedCount">已結束 {{ endedCount }}</span>
       </a-space>
     </div>
 
@@ -26,63 +38,103 @@
       size="small"
       bordered
       style="margin-top:12px"
-      :scroll="{ x: 1200 }"
+      :scroll="{ x: 1500 }"
     >
       <template #bodyCell="{ column, record }">
+        <!-- 狀態 -->
         <template v-if="column.key === 'status'">
-          <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+          <a-badge :status="statusBadge(record.status)" :text="statusText(record.status)" />
         </template>
+        <!-- 是否已生成 -->
         <template v-if="column.key === 'generated'">
-          <a-tag v-if="record.generated_at" color="green">已生成</a-tag>
-          <a-tag v-else color="default">未生成</a-tag>
+          <check-circle-two-tone v-if="record.generated_at" two-tone-color="#52c41a" style="font-size:16px" />
+          <clock-circle-outlined v-else style="font-size:16px;color:#bfbfbf" />
         </template>
+        <!-- 領取進度 -->
         <template v-if="column.key === 'progress'">
-          {{ record.real_claimed_count || 0 }} / {{ record.total_slots }}
+          <div class="progress-cell">
+            <div class="progress-text">
+              <span class="claimed">{{ record.real_claimed_count || 0 }}</span>
+              <span class="separator"> / </span>
+              <span class="total">{{ record.total_slots }}</span>
+            </div>
+            <a-progress
+              :percent="record.total_slots ? Math.round((record.real_claimed_count || 0) / record.total_slots * 100) : 0"
+              :show-info="false"
+              size="small"
+              status="active"
+              :stroke-color="{ from: '#ff7a45', to: '#ff4d4f' }"
+              style="margin-top:2px"
+            />
+          </div>
         </template>
+        <!-- 操作 -->
         <template v-if="column.key === 'actions'">
-          <a-space wrap>
-            <a-button size="small" @click="showActivityModal(record)">{{ trans.edit }}</a-button>
-            <a-button
-              size="small"
-              type="primary"
-              ghost
-              @click="showPrizeModal(record)"
-              :disabled="!!record.generated_at"
-            >{{ trans.addPrize }}</a-button>
-            <a-popconfirm
-              :title="trans.confirmGenerate"
-              :disabled="!!record.generated_at || record.prize_total_qty !== record.total_slots"
-              @confirm="doGenerate(record)"
-            >
-              <a-button
-                size="small"
-                type="primary"
-                :disabled="!!record.generated_at || record.prize_total_qty !== record.total_slots"
-              >{{ trans.generate }}</a-button>
-            </a-popconfirm>
-            <a-button size="small" @click="showScopeModal(record)">打碼範圍</a-button>
-            <a-button
-              size="small"
-              :disabled="record.status !== 'active'"
-              @click="showIssueChanceModal(record)"
-            >{{ trans.issueChance }}</a-button>
-            <a-popconfirm
-              :title="trans.confirmEnd"
-              :disabled="record.status === 'ended' || record.status === 'draft'"
-              @confirm="doEndActivity(record)"
-            >
-              <a-button size="small" danger :disabled="record.status === 'ended' || record.status === 'draft'">
-                {{ trans.end }}
+          <div class="action-block">
+            <!-- 配置操作 -->
+            <a-space size="small">
+              <a-button size="small" @click="showActivityModal(record)">
+                <edit-outlined /> {{ trans.edit }}
               </a-button>
-            </a-popconfirm>
-            <a-popconfirm
-              :title="trans.confirmDelete"
-              :disabled="record.status === 'active'"
-              @confirm="doDeleteActivity(record)"
-            >
-              <a-button size="small" danger :disabled="record.status === 'active'">{{ trans.delete }}</a-button>
-            </a-popconfirm>
-          </a-space>
+              <a-tooltip :title="record.generated_at ? '已生成，不可再新增獎品' : ''">
+                <a-button
+                  size="small"
+                  type="primary"
+                  ghost
+                  :disabled="!!record.generated_at"
+                  @click="showPrizeModal(record)"
+                ><gift-outlined /> {{ trans.addPrize }}</a-button>
+              </a-tooltip>
+              <a-tooltip :title="generateTooltip(record)">
+                <a-popconfirm
+                  :title="trans.confirmGenerate"
+                  :disabled="!!record.generated_at || record.prize_total_qty !== record.total_slots"
+                  @confirm="doGenerate(record)"
+                >
+                  <a-button
+                    size="small"
+                    type="primary"
+                    :disabled="!!record.generated_at || record.prize_total_qty !== record.total_slots"
+                  ><thunderbolt-outlined /> {{ trans.generate }}</a-button>
+                </a-popconfirm>
+              </a-tooltip>
+            </a-space>
+            <!-- 運營操作 -->
+            <a-space size="small" style="margin-top:5px">
+              <a-button size="small" @click="showScopeModal(record)">
+                <control-outlined /> 打碼範圍
+              </a-button>
+              <a-tooltip :title="record.status !== 'active' ? '活動進行中才可補發機會' : ''">
+                <a-button
+                  size="small"
+                  :disabled="record.status !== 'active'"
+                  @click="showIssueChanceModal(record)"
+                ><send-outlined /> {{ trans.issueChance }}</a-button>
+              </a-tooltip>
+              <a-popconfirm
+                :title="trans.confirmEnd"
+                :disabled="record.status === 'ended' || record.status === 'draft'"
+                @confirm="doEndActivity(record)"
+              >
+                <a-tooltip :title="record.status === 'draft' ? '草稿狀態無法結束' : record.status === 'ended' ? '活動已結束' : ''">
+                  <a-button size="small" danger :disabled="record.status === 'ended' || record.status === 'draft'">
+                    <stop-outlined /> {{ trans.end }}
+                  </a-button>
+                </a-tooltip>
+              </a-popconfirm>
+              <a-popconfirm
+                :title="trans.confirmDelete"
+                :disabled="record.status === 'active'"
+                @confirm="doDeleteActivity(record)"
+              >
+                <a-tooltip :title="record.status === 'active' ? '進行中活動不可刪除' : ''">
+                  <a-button size="small" danger :disabled="record.status === 'active'">
+                    <delete-outlined /> {{ trans.delete }}
+                  </a-button>
+                </a-tooltip>
+              </a-popconfirm>
+            </a-space>
+          </div>
         </template>
       </template>
 
@@ -90,15 +142,25 @@
       <template #expandedRowRender="{ record }">
         <div class="prize-config-panel">
           <div class="panel-header">
-            <span style="font-weight:600">
-              獎品配置 — 合計 {{ getPrizeTotalQty(record.id) }} / {{ record.total_slots }} 個
-              <a-tag v-if="getPrizeTotalQty(record.id) === record.total_slots" color="green" style="margin-left:4px">數量符合</a-tag>
-              <a-tag v-else color="orange" style="margin-left:4px">尚差 {{ record.total_slots - getPrizeTotalQty(record.id) }} 個</a-tag>
+            <span class="panel-title">
+              <gift-outlined style="margin-right:6px;color:#fa8c16" />
+              獎品配置
+              <a-divider type="vertical" />
+              <span :class="getPrizeTotalQty(record.id) === record.total_slots ? 'qty-ok' : 'qty-warn'">
+                {{ getPrizeTotalQty(record.id) }} / {{ record.total_slots }} 個
+              </span>
+              <a-tag v-if="getPrizeTotalQty(record.id) === record.total_slots" color="success" style="margin-left:6px">
+                <check-outlined /> 數量符合
+              </a-tag>
+              <a-tag v-else color="warning" style="margin-left:6px">
+                尚差 {{ record.total_slots - getPrizeTotalQty(record.id) }} 個
+              </a-tag>
             </span>
             <a-button
               v-if="!record.generated_at"
-              type="dashed"
+              type="primary"
               size="small"
+              ghost
               @click="showPrizeModal(record)"
             ><plus-outlined /> {{ trans.addPrize }}</a-button>
           </div>
@@ -117,12 +179,16 @@
               </template>
               <template v-if="column.key === 'prize_actions'">
                 <a-space v-if="!getActivity(cfg.activity_id)?.generated_at">
-                  <a-button size="small" @click="showPrizeModal(getActivity(cfg.activity_id), cfg)">{{ trans.edit }}</a-button>
+                  <a-button size="small" @click="showPrizeModal(getActivity(cfg.activity_id), cfg)">
+                    <edit-outlined /> {{ trans.edit }}
+                  </a-button>
                   <a-popconfirm title="確定刪除此獎品配置？" @confirm="doDeletePrizeConfig(cfg, getActivity(cfg.activity_id))">
-                    <a-button size="small" danger>{{ trans.delete }}</a-button>
+                    <a-button size="small" danger>
+                      <delete-outlined /> {{ trans.delete }}
+                    </a-button>
                   </a-popconfirm>
                 </a-space>
-                <span v-else style="color:#999">已鎖定</span>
+                <a-tag v-else color="default"><lock-outlined /> 已鎖定</a-tag>
               </template>
             </template>
           </a-table>
@@ -375,14 +441,14 @@ export default {
   computed: {
     activityColumns() {
       return [
-        { title: 'ID',    dataIndex: 'id',    key: 'id',     width: 70 },
-        { title: '活動名稱', dataIndex: 'name', key: 'name',  ellipsis: true },
-        { title: '狀態',  key: 'status',  width: 90 },
-        { title: '進度',  key: 'progress', width: 100 },
-        { title: '已生成', key: 'generated', width: 85 },
+        { title: 'ID',    dataIndex: 'id',    key: 'id',     width: 60 },
+        { title: '活動名稱', dataIndex: 'name', key: 'name',  ellipsis: true, minWidth: 140 },
+        { title: '狀態',  key: 'status',  width: 100 },
+        { title: '領取進度',  key: 'progress', width: 130 },
+        { title: '已生成', key: 'generated', width: 70, align: 'center' },
         { title: '開始時間', dataIndex: 'start_at', key: 'start_at', width: 155 },
         { title: '結束時間', dataIndex: 'end_at',   key: 'end_at',   width: 155 },
-        { title: '操作',  key: 'actions', width: 420, fixed: 'right' },
+        { title: '操作',  key: 'actions', width: 460, fixed: 'right' },
       ];
     },
     machineCategoriesOptions() { return this.machine_categories || []; },
@@ -390,6 +456,9 @@ export default {
     prizeValueUnit() {
       return { balance: '元', points: '分', lottery_ticket: '張' }[this.prizeForm.prize_type] || '';
     },
+    activeCount() { return this.activities.filter(a => a.status === 'active').length; },
+    draftCount()  { return this.activities.filter(a => a.status === 'draft').length; },
+    endedCount()  { return this.activities.filter(a => a.status === 'ended').length; },
   },
 
   mounted() {
@@ -484,6 +553,14 @@ export default {
 
     statusText(s)  { return { draft:'草稿', active:'進行中', ended:'已結束' }[s] || s; },
     statusColor(s) { return { draft:'default', active:'green', ended:'red' }[s] || 'default'; },
+    statusBadge(s) { return { draft:'default', active:'processing', ended:'error' }[s] || 'default'; },
+    generateTooltip(record) {
+      if (record.generated_at) return '紅包已生成，無法重複操作';
+      if (record.prize_total_qty !== record.total_slots) {
+        return `獎品總數 ${record.prize_total_qty} 與機位數 ${record.total_slots} 不符，請先補齊獎品配置`;
+      }
+      return '';
+    },
 
     // ── 獎品配置 ─────────────────────────────────────────────────────────────
 
@@ -715,9 +792,47 @@ export default {
 </script>
 
 <style scoped>
-.red-packet-wall-page  { padding: 0; }
-.toolbar               { display: flex; align-items: center; }
-.prize-config-panel    { background: #fafafa; padding: 12px; border-radius: 4px; }
-.panel-header          { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.scope-title           { font-weight: 600; margin-bottom: 8px; color: #444; font-size: 13px; }
+.red-packet-wall-page { padding: 0; }
+
+/* 工具列 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stats-bar { margin-left: auto; }
+.stat-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.stat-chip.total   { background: #f0f0f0; color: #595959; }
+.stat-chip.active  { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.stat-chip.draft   { background: #fafafa; color: #8c8c8c; border: 1px solid #d9d9d9; }
+.stat-chip.ended   { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+
+/* 進度欄 */
+.progress-cell { min-width: 110px; }
+.progress-text { display: flex; align-items: baseline; gap: 2px; line-height: 1.4; }
+.progress-text .claimed { font-weight: 600; font-size: 13px; color: #262626; }
+.progress-text .separator { color: #bfbfbf; font-size: 11px; }
+.progress-text .total { font-size: 11px; color: #8c8c8c; }
+
+/* 操作欄 */
+.action-block { display: flex; flex-direction: column; padding: 2px 0; }
+
+/* 展開：獎品配置 */
+.prize-config-panel { background: #fafafa; padding: 12px 16px; border-radius: 6px; }
+.panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.panel-title  { font-size: 13px; color: #262626; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.qty-ok   { font-weight: 600; color: #52c41a; }
+.qty-warn { font-weight: 600; color: #fa8c16; }
+
+/* 打碼範圍 Modal */
+.scope-title { font-weight: 600; margin-bottom: 8px; color: #444; font-size: 13px; }
 </style>
