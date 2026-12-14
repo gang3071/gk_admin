@@ -764,25 +764,28 @@ ${wagerLine}
     beforeBannerUpload(file) { return this.beforeImageUpload(file); },
     beforePrizeImageUpload(file) { return this.beforeImageUpload(file); },
 
-    async handleBannerUpload({ file }) {
-      this.bannerUploading = true;
+    async doImageUpload(file) {
       const form = new FormData();
       form.append('file', file);
+      const res = await this.$request({
+        url: 'ex-admin/addons-webman-controller-ChannelLotteryTicketActivityController/uploadCover',
+        method: 'post',
+        data: form,
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      if (res.code === 200 && res.data && res.data.url) {
+        return res.data.url;
+      }
+      throw new Error(res.message || res.msg || '上傳失敗');
+    },
+
+    async handleBannerUpload({ file }) {
+      this.bannerUploading = true;
       try {
-        const res = await this.$request({
-          url: 'ex-admin/addons-webman-controller-IndexController/activityUpload',
-          method: 'post',
-          data: form,
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        if (res.code === 200 && res.data && res.data[0]) {
-          this.activityForm.banner_url = res.data[0];
-          this.$message.success('宣傳圖上傳成功');
-        } else {
-          this.$message.error(res.message || '上傳失敗');
-        }
-      } catch {
-        this.$message.error('上傳失敗');
+        this.activityForm.banner_url = await this.doImageUpload(file);
+        this.$message.success('宣傳圖上傳成功');
+      } catch (e) {
+        this.$message.error(e.message || '上傳失敗');
       } finally {
         this.bannerUploading = false;
       }
@@ -790,23 +793,11 @@ ${wagerLine}
 
     async handlePrizeImageUpload({ file }) {
       this.prizeUploading = true;
-      const form = new FormData();
-      form.append('file', file);
       try {
-        const res = await this.$request({
-          url: 'ex-admin/addons-webman-controller-IndexController/activityUpload',
-          method: 'post',
-          data: form,
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        if (res.code === 200 && res.data && res.data[0]) {
-          this.prizeForm.prize_image = res.data[0];
-          this.$message.success('禮品圖片上傳成功');
-        } else {
-          this.$message.error(res.message || '上傳失敗');
-        }
-      } catch {
-        this.$message.error('上傳失敗');
+        this.prizeForm.prize_image = await this.doImageUpload(file);
+        this.$message.success('禮品圖片上傳成功');
+      } catch (e) {
+        this.$message.error(e.message || '上傳失敗');
       } finally {
         this.prizeUploading = false;
       }
