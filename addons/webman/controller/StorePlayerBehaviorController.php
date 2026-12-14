@@ -197,6 +197,9 @@ class StorePlayerBehaviorController
     public function tagRule(): Detail
     {
         return Detail::create([], function (Detail $detail) {
+            // 規則文字較長，改成單欄、上下排列，避免多欄擠在一起
+            $detail->column(1)->layout('vertical')->bordered(true)->size('middle');
+
             $detail->item('intro', admin_trans('player_behavior.tag_rule.intro_label'))
                 ->display(fn() => admin_trans('player_behavior.tag_rule.intro'));
 
@@ -233,7 +236,6 @@ class StorePlayerBehaviorController
             // 分群規則說明
             $grid->tools([
                 Button::create(admin_trans('player_behavior.tag_rule.title'))
-                    ->icon('QuestionCircleOutlined')
                     ->drawer([$this, 'tagRule'], [], 'get')
                     ->width('60%')
                     ->title(admin_trans('player_behavior.tag_rule.title')),
