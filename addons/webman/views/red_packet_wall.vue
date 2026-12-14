@@ -224,9 +224,8 @@
                 :precision="2"
                 style="width:100%"
                 :disabled="!!editingActivity && !!editingActivity.generated_at"
-              >
-                <template #addonAfter>元/次</template>
-              </a-input-number>
+                addon-after="元/次"
+              />
               <div class="field-hint">0 表示不透過打碼觸發</div>
             </a-form-item>
           </a-col>
@@ -238,9 +237,8 @@
                 :placeholder="trans.phTotalSlots"
                 style="width:100%"
                 :disabled="!!editingActivity && !!editingActivity.generated_at"
-              >
-                <template #addonAfter>格</template>
-              </a-input-number>
+                addon-after="格"
+              />
             </a-form-item>
           </a-col>
         </a-row>
@@ -329,17 +327,14 @@
             :min="0"
             :precision="2"
             style="width:100%"
-          >
-            <template #addonAfter>{{ prizeValueUnit }}</template>
-          </a-input-number>
+            :addon-after="prizeValueUnit"
+          />
         </a-form-item>
         <a-form-item label="獎品名稱">
           <a-input v-model:value="prizeForm.prize_name" placeholder="選填，實體獎品才需要填寫" />
         </a-form-item>
         <a-form-item label="數量" required>
-          <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%">
-            <template #addonAfter>個</template>
-          </a-input-number>
+          <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%" addon-after="個" />
         </a-form-item>
         <a-form-item label="排序">
           <a-input-number v-model:value="prizeForm.sort" :min="0" style="width:100%" />
@@ -412,9 +407,8 @@
             :min="1"
             :max="100"
             style="width:100%"
-          >
-            <template #addonAfter>次</template>
-          </a-input-number>
+            addon-after="次"
+          />
         </a-form-item>
       </a-form>
     </a-modal>
