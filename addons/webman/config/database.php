@@ -206,6 +206,9 @@ return [
         //电子游戏平台
         'game_platform_table' => 'game_platform',
         'game_platform_model' => \addons\webman\model\GamePlatform::class,
+        // 玩家行為彙總
+        'player_behavior_summary_table' => 'player_behavior_summary',
+        'player_behavior_summary_model' => \addons\webman\model\PlayerBehaviorSummary::class,
         //玩家游戏平台账号
         'player_game_platform_table' => 'player_game_platform',
         'player_game_platform_model' => \addons\webman\model\PlayerGamePlatform::class,
