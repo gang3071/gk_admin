@@ -987,7 +987,12 @@ ${wagerLine}
     },
 
     getPrizeTotalQty(activityId) {
-      return (this.prizeConfigs[activityId] || []).reduce((s, c) => s + (c.quantity || 0), 0);
+      // 若已展開載入過，用即時計算值；否則用列表返回的 prize_total_qty 避免必須點開才能生成
+      if (this.prizeConfigs[activityId]) {
+        return this.prizeConfigs[activityId].reduce((s, c) => s + (c.quantity || 0), 0);
+      }
+      const activity = this.getActivity(activityId);
+      return activity ? (activity.prize_total_qty || 0) : 0;
     },
 
     showPrizeModal(activity, cfg = null) {
