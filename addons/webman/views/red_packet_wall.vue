@@ -402,14 +402,15 @@ export default {
     async loadActivities() {
       this.activityLoading = true;
       try {
-        const res = await this.$http.get(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getActivities',
-          { params: { status: this.filterStatus } }
-        );
-        if (res.data.code === 0) {
-          this.activities = res.data.data || [];
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getActivities',
+          method: 'get',
+          params: { status: this.filterStatus },
+        });
+        if (res.code === 200) {
+          this.activities = res.data || [];
         } else {
-          this.$message.error(res.data.msg || '載入失敗');
+          this.$message.error(res.message || '載入失敗');
         }
       } catch {
         this.$message.error('載入失敗');
@@ -439,16 +440,17 @@ export default {
       }
       this.activitySaving = true;
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/saveActivity',
-          { ...this.activityForm, id: this.editingActivity?.id }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/saveActivity',
+          method: 'post',
+          data:   { ...this.activityForm, id: this.editingActivity?.id },
+        });
+        if (res.code === 200) {
           this.$message.success('儲存成功');
           this.activityModalVisible = false;
           this.loadActivities();
         } else {
-          this.$message.error(res.data.msg || '儲存失敗');
+          this.$message.error(res.message || '儲存失敗');
         }
       } catch {
         this.$message.error('操作失敗');
@@ -459,16 +461,17 @@ export default {
 
     async doDeleteActivity(record) {
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/deleteActivity',
-          { id: record.id }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/deleteActivity',
+          method: 'post',
+          data:   { id: record.id },
+        });
+        if (res.code === 200) {
           this.$message.success(this.trans.msgDeleteSuccess || '刪除成功');
           this.expandedKeys = this.expandedKeys.filter(k => k !== record.id);
           this.loadActivities();
         } else {
-          this.$message.error(res.data.msg || '刪除失敗');
+          this.$message.error(res.message || '刪除失敗');
         }
       } catch {
         this.$message.error('操作失敗');
@@ -496,12 +499,13 @@ export default {
     async loadPrizeConfigs(activityId) {
       this.prizeLoading = { ...this.prizeLoading, [activityId]: true };
       try {
-        const res = await this.$http.get(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getPrizeConfigs',
-          { params: { activity_id: activityId } }
-        );
-        if (res.data.code === 0) {
-          this.prizeConfigs = { ...this.prizeConfigs, [activityId]: res.data.data.configs || [] };
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getPrizeConfigs',
+          method: 'get',
+          params: { activity_id: activityId },
+        });
+        if (res.code === 200) {
+          this.prizeConfigs = { ...this.prizeConfigs, [activityId]: res.data.configs || [] };
         }
       } catch {
         // 載入失敗時保留空陣列，讓展開列顯示空狀態
@@ -532,17 +536,18 @@ export default {
     async submitPrize() {
       this.prizeSaving = true;
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/savePrizeConfig',
-          { ...this.prizeForm, activity_id: this.currentActivity.id, id: this.editingPrize?.id }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/savePrizeConfig',
+          method: 'post',
+          data:   { ...this.prizeForm, activity_id: this.currentActivity.id, id: this.editingPrize?.id },
+        });
+        if (res.code === 200) {
           this.$message.success('儲存成功');
           this.prizeModalVisible = false;
           await this.loadPrizeConfigs(this.currentActivity.id);
           await this.loadActivities();
         } else {
-          this.$message.error(res.data.msg || '儲存失敗');
+          this.$message.error(res.message || '儲存失敗');
         }
       } catch {
         this.$message.error('操作失敗');
@@ -553,16 +558,17 @@ export default {
 
     async doDeletePrizeConfig(cfg, activity) {
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/deletePrizeConfig',
-          { id: cfg.id }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/deletePrizeConfig',
+          method: 'post',
+          data:   { id: cfg.id },
+        });
+        if (res.code === 200) {
           this.$message.success('刪除成功');
           await this.loadPrizeConfigs(activity.id);
           await this.loadActivities();
         } else {
-          this.$message.error(res.data.msg);
+          this.$message.error(res.message);
         }
       } catch {
         this.$message.error('操作失敗');
@@ -583,15 +589,16 @@ export default {
 
     async doGenerate(record) {
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/generateSlots',
-          { activity_id: record.id }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/generateSlots',
+          method: 'post',
+          data:   { activity_id: record.id },
+        });
+        if (res.code === 200) {
           this.$message.success(this.trans.msgGenerateSuccess || '生成成功');
           this.loadActivities();
         } else {
-          this.$message.error(res.data.msg);
+          this.$message.error(res.message);
         }
       } catch {
         this.$message.error('操作失敗');
@@ -602,15 +609,16 @@ export default {
 
     async doEndActivity(record) {
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/endActivity',
-          { activity_id: record.id }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/endActivity',
+          method: 'post',
+          data:   { activity_id: record.id },
+        });
+        if (res.code === 200) {
           this.$message.success(this.trans.msgEndSuccess || '活動已結束');
           this.loadActivities();
         } else {
-          this.$message.error(res.data.msg);
+          this.$message.error(res.message);
         }
       } catch {
         this.$message.error('操作失敗');
@@ -624,12 +632,13 @@ export default {
       this.scopeMachineIds  = [];
       this.scopePlatformIds = [];
       try {
-        const res = await this.$http.get(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getWagerScopes',
-          { params: { activity_id: record.id } }
-        );
-        if (res.data.code === 0) {
-          (res.data.data || []).forEach(scope => {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getWagerScopes',
+          method: 'get',
+          params: { activity_id: record.id },
+        });
+        if (res.code === 200) {
+          (res.data || []).forEach(scope => {
             if (scope.scope_type === 'machine_category') this.scopeMachineIds.push(Number(scope.ref_id));
             else if (scope.scope_type === 'game_platform') this.scopePlatformIds.push(Number(scope.ref_id));
           });
@@ -647,15 +656,16 @@ export default {
           ...this.scopeMachineIds.map(id  => ({ scope_type: 'machine_category', ref_id: id, game_ids: null })),
           ...this.scopePlatformIds.map(id => ({ scope_type: 'game_platform',    ref_id: id, game_ids: null })),
         ];
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/saveWagerScopes',
-          { activity_id: this.scopeActivityId, scopes }
-        );
-        if (res.data.code === 0) {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/saveWagerScopes',
+          method: 'post',
+          data:   { activity_id: this.scopeActivityId, scopes },
+        });
+        if (res.code === 200) {
           this.$message.success(this.trans.msgSaveScopeSuccess || '打碼範圍設定成功');
           this.scopeModalVisible = false;
         } else {
-          this.$message.error(res.data.msg);
+          this.$message.error(res.message);
         }
       } catch {
         this.$message.error('操作失敗');
@@ -679,19 +689,20 @@ export default {
       }
       this.issueChanceSaving = true;
       try {
-        const res = await this.$http.post(
-          '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/issueChance',
-          {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/issueChance',
+          method: 'post',
+          data:   {
             activity_id: this.issueChanceActivityId,
             player_uuid: this.issueChanceForm.player_uuid,
             count:       this.issueChanceForm.count,
-          }
-        );
-        if (res.data.code === 0) {
+          },
+        });
+        if (res.code === 200) {
           this.$message.success(this.trans.msgIssueChanceSuccess || '機會補發成功');
           this.issueChanceModalVisible = false;
         } else {
-          this.$message.error(res.data.msg);
+          this.$message.error(res.message);
         }
       } catch {
         this.$message.error('操作失敗');
