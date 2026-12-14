@@ -18,7 +18,6 @@
       </a-space>
       <!-- 活動統計 -->
       <a-space class="stats-bar" v-if="activities.length">
-        <a-statistic-countdown v-if="false" />
         <span class="stat-chip total">共 {{ activities.length }} 個</span>
         <span class="stat-chip active" v-if="activeCount">進行中 {{ activeCount }}</span>
         <span class="stat-chip draft" v-if="draftCount">草稿 {{ draftCount }}</span>
@@ -47,7 +46,7 @@
         </template>
         <!-- 是否已生成 -->
         <template v-if="column.key === 'generated'">
-          <check-circle-two-tone v-if="record.generated_at" two-tone-color="#52c41a" style="font-size:16px" />
+          <check-circle-outlined v-if="record.generated_at" style="font-size:16px;color:#52c41a" />
           <clock-circle-outlined v-else style="font-size:16px;color:#bfbfbf" />
         </template>
         <!-- 領取進度 -->
@@ -62,8 +61,7 @@
               :percent="record.total_slots ? Math.round((record.real_claimed_count || 0) / record.total_slots * 100) : 0"
               :show-info="false"
               size="small"
-              status="active"
-              :stroke-color="{ from: '#ff7a45', to: '#ff4d4f' }"
+              stroke-color="#ff4d4f"
               style="margin-top:2px"
             />
           </div>
