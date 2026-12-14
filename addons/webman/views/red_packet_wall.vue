@@ -178,6 +178,7 @@
                   class="rpw-prize-item"
                 >
                   <span class="rpw-prize-lft">
+                    <img v-if="cfg.prize_image" :src="cfg.prize_image" class="rpw-prize-thumb" />
                     <a-tag :color="prizeTypeColor(cfg.prize_type)" style="margin-right:4px;font-size:11px">
                       {{ prizeTypeText(cfg.prize_type) }}
                     </a-tag>
@@ -270,20 +271,28 @@
         <!-- 宣傳圖 -->
         <a-form-item label="活動宣傳圖">
           <a-upload
-            :action="uploadAction"
-            :headers="uploadHeaders"
-            list-type="picture-card"
-            :max-count="1"
-            v-model:file-list="bannerFileList"
             :before-upload="beforeBannerUpload"
-            @change="handleBannerChange"
+            :custom-request="handleBannerUpload"
+            :show-upload-list="false"
+            accept="image/jpeg,image/png,image/jpg"
           >
-            <div v-if="!bannerFileList.length">
-              <plus-outlined />
-              <div style="margin-top:6px;font-size:12px">上傳宣傳圖</div>
-            </div>
+            <a-button type="dashed" block>
+              <upload-outlined /> 選擇宣傳圖
+            </a-button>
           </a-upload>
           <div class="field-hint">建議尺寸 750×400，支援 JPG / PNG，5MB 以內</div>
+          <a-spin :spinning="bannerUploading" style="display:block;margin-top:10px">
+            <div v-if="activityForm.banner_url" class="rpw-preview-wrap">
+              <img :src="activityForm.banner_url" class="rpw-preview-img" />
+              <a-button
+                type="text"
+                danger
+                size="small"
+                class="rpw-preview-del"
+                @click="activityForm.banner_url = ''"
+              ><delete-outlined /></a-button>
+            </div>
+          </a-spin>
         </a-form-item>
 
         <!-- 活動名稱 -->
@@ -414,6 +423,31 @@
         <a-form-item label="獎品名稱">
           <a-input v-model:value="prizeForm.prize_name" placeholder="選填，實體獎品才需要填寫" />
         </a-form-item>
+        <!-- 實物禮品圖片 -->
+        <a-form-item v-if="prizeForm.prize_type === 'physical'" label="禮品圖片">
+          <a-upload
+            :before-upload="beforePrizeImageUpload"
+            :custom-request="handlePrizeImageUpload"
+            :show-upload-list="false"
+            accept="image/jpeg,image/png,image/jpg"
+          >
+            <a-button type="dashed">
+              <upload-outlined /> 選擇禮品圖片
+            </a-button>
+          </a-upload>
+          <a-spin :spinning="prizeUploading" style="display:block;margin-top:8px">
+            <div v-if="prizeForm.prize_image" class="rpw-preview-wrap">
+              <img :src="prizeForm.prize_image" class="rpw-prize-preview-img" />
+              <a-button
+                type="text"
+                danger
+                size="small"
+                class="rpw-preview-del"
+                @click="prizeForm.prize_image = ''"
+              ><delete-outlined /></a-button>
+            </div>
+          </a-spin>
+        </a-form-item>
         <a-form-item label="數量" required>
           <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%" addon-after="個" />
         </a-form-item>
@@ -523,7 +557,7 @@ export default {
       activityModalVisible: false,
       activitySaving:       false,
       editingActivity:      null,
-      bannerFileList:       [],
+      bannerUploading:      false,
       activityForm: {
         name:             '',
         description:      '',
@@ -537,12 +571,14 @@ export default {
       // 獎品 Modal
       prizeModalVisible: false,
       prizeSaving:       false,
+      prizeUploading:    false,
       editingPrize:      null,
       currentActivity:   null,
       prizeForm: {
         prize_type:  'balance',
         prize_value: 0,
         prize_name:  '',
+        prize_image: '',
         quantity:    1,
         sort:        0,
       },
@@ -573,12 +609,6 @@ export default {
   },
 
   computed: {
-    uploadAction() {
-      return '/ex-admin/addons-webman-controller-IndexController/activityUpload';
-    },
-    uploadHeaders() {
-      return { authorization: localStorage.getItem('/admin_ex-admin-token') };
-    },
     machineCategoriesOptions() { return this.machine_categories || []; },
     gamePlatformsOptions()     { return this.game_platforms    || []; },
     prizeValueUnit() {
@@ -629,9 +659,6 @@ export default {
             end_at:           record.end_at,
           }
         : { name: '', description: '', banner_url: '', wager_per_chance: 100, total_slots: 1000, start_at: null, end_at: null };
-      this.bannerFileList = record && record.banner_url
-        ? [{ uid: '-1', name: 'banner', status: 'done', url: record.banner_url }]
-        : [];
       this.activityModalVisible = true;
     },
 
@@ -726,21 +753,62 @@ ${wagerLine}
       return '';
     },
 
-    beforeBannerUpload(file) {
+    beforeImageUpload(file) {
       const ok = ['image/jpeg', 'image/jpg', 'image/png'].includes(file.type);
-      if (!ok) this.$message.error('僅支援 JPG / PNG 格式');
+      if (!ok) { this.$message.error('僅支援 JPG / PNG 格式'); return false; }
       const sizeOk = file.size / 1024 / 1024 < 5;
-      if (!sizeOk) this.$message.error('圖片大小不得超過 5MB');
-      return ok && sizeOk;
+      if (!sizeOk) { this.$message.error('圖片大小不得超過 5MB'); return false; }
+      return true;
     },
 
-    handleBannerChange({ file, fileList }) {
-      this.bannerFileList = fileList;
-      if (file.status === 'done') {
-        const url = file.response && file.response.data && file.response.data[0];
-        if (url) this.activityForm.banner_url = url;
-      } else if (file.status === 'removed') {
-        this.activityForm.banner_url = '';
+    beforeBannerUpload(file) { return this.beforeImageUpload(file); },
+    beforePrizeImageUpload(file) { return this.beforeImageUpload(file); },
+
+    async handleBannerUpload({ file }) {
+      this.bannerUploading = true;
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const res = await this.$request({
+          url: 'ex-admin/addons-webman-controller-IndexController/activityUpload',
+          method: 'post',
+          data: form,
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        if (res.code === 200 && res.data && res.data[0]) {
+          this.activityForm.banner_url = res.data[0];
+          this.$message.success('宣傳圖上傳成功');
+        } else {
+          this.$message.error(res.message || '上傳失敗');
+        }
+      } catch {
+        this.$message.error('上傳失敗');
+      } finally {
+        this.bannerUploading = false;
+      }
+    },
+
+    async handlePrizeImageUpload({ file }) {
+      this.prizeUploading = true;
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const res = await this.$request({
+          url: 'ex-admin/addons-webman-controller-IndexController/activityUpload',
+          method: 'post',
+          data: form,
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        if (res.code === 200 && res.data && res.data[0]) {
+          this.prizeForm.prize_image = res.data[0];
+          this.$message.success('禮品圖片上傳成功');
+        } else {
+          this.$message.error(res.message || '上傳失敗');
+        }
+      } catch {
+        this.$message.error('上傳失敗');
+      } finally {
+        this.prizeUploading = false;
       }
     },
 
@@ -791,10 +859,11 @@ ${wagerLine}
             prize_type:  cfg.prize_type,
             prize_value: parseFloat(cfg.prize_value),
             prize_name:  cfg.prize_name || '',
+            prize_image: cfg.prize_image || '',
             quantity:    cfg.quantity,
             sort:        cfg.sort || 0,
           }
-        : { prize_type: 'balance', prize_value: 0, prize_name: '', quantity: 1, sort: 0 };
+        : { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1, sort: 0 };
       this.prizeModalVisible = true;
     },
 
@@ -1065,6 +1134,13 @@ ${wagerLine}
 .rpw-prize-rgt { display: flex; align-items: center; flex-shrink: 0; margin-left: 8px; }
 .rpw-prize-qt  { color: #595959; font-size: 13px; font-weight: 600; min-width: 32px; text-align: right; }
 .rpw-prize-empty { color: #bfbfbf; font-size: 13px; padding: 10px 0; text-align: center; }
+
+/* 圖片預覽 */
+.rpw-preview-wrap { position: relative; display: inline-block; }
+.rpw-preview-img  { max-width: 100%; max-height: 180px; border: 1px solid #d9d9d9; border-radius: 6px; display: block; }
+.rpw-prize-preview-img { max-width: 160px; max-height: 120px; border: 1px solid #d9d9d9; border-radius: 4px; display: block; }
+.rpw-preview-del  { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.45); border-radius: 4px; }
+.rpw-prize-thumb  { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; margin-right: 6px; flex-shrink: 0; }
 
 /* 活動 Drawer */
 .field-hint   { font-size: 11px; color: #8c8c8c; margin-top: 3px; }
