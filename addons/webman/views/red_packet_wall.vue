@@ -1,7 +1,7 @@
 <template>
-  <div class="red-packet-wall-page">
+  <div class="rpw-page">
     <!-- 工具列 -->
-    <div class="toolbar">
+    <div class="rpw-toolbar">
       <a-space>
         <a-select v-model:value="filterStatus" style="width:110px" @change="loadActivities">
           <a-select-option value="all">全部</a-select-option>
@@ -16,183 +16,235 @@
           <plus-outlined /> {{ trans.createActivity }}
         </a-button>
       </a-space>
-      <!-- 活動統計 -->
-      <a-space class="stats-bar" v-if="activities.length">
-        <span class="stat-chip total">共 {{ activities.length }} 個</span>
-        <span class="stat-chip active" v-if="activeCount">進行中 {{ activeCount }}</span>
-        <span class="stat-chip draft" v-if="draftCount">草稿 {{ draftCount }}</span>
-        <span class="stat-chip ended" v-if="endedCount">已結束 {{ endedCount }}</span>
+      <a-space class="rpw-stats" v-if="activities.length">
+        <span class="rpw-chip rpw-chip-all">共 {{ activities.length }} 個</span>
+        <span class="rpw-chip rpw-chip-on" v-if="activeCount">進行中 {{ activeCount }}</span>
+        <span class="rpw-chip rpw-chip-dr" v-if="draftCount">草稿 {{ draftCount }}</span>
+        <span class="rpw-chip rpw-chip-ed" v-if="endedCount">已結束 {{ endedCount }}</span>
       </a-space>
     </div>
 
     <!-- 活動列表 -->
-    <a-table
-      :dataSource="activities"
-      :columns="activityColumns"
-      :loading="activityLoading"
-      :pagination="false"
-      rowKey="id"
-      :expandedRowKeys="expandedKeys"
-      @expand="onExpand"
-      size="small"
-      bordered
-      style="margin-top:12px"
-      :scroll="{ x: 1500 }"
+    <!-- 空狀態 -->
+    <a-empty
+      v-if="!activityLoading && !activities.length"
+      description="暫無活動，請新增第一個紅包牆活動"
+      style="margin-top:60px"
     >
-      <template #bodyCell="{ column, record }">
-        <!-- 狀態 -->
-        <template v-if="column.key === 'status'">
-          <a-badge :status="statusBadge(record.status)" :text="statusText(record.status)" />
-        </template>
-        <!-- 是否已生成 -->
-        <template v-if="column.key === 'generated'">
-          <check-circle-outlined v-if="record.generated_at" style="font-size:16px;color:#52c41a" />
-          <clock-circle-outlined v-else style="font-size:16px;color:#bfbfbf" />
-        </template>
-        <!-- 領取進度 -->
-        <template v-if="column.key === 'progress'">
-          <div class="progress-cell">
-            <div class="progress-text">
-              <span class="p-claimed">{{ record.real_claimed_count || 0 }}</span>
-              <span class="p-sep"> / </span>
-              <span class="p-total">{{ record.total_slots }}</span>
+      <a-button type="primary" @click="showActivityModal()">
+        <plus-outlined /> 建立活動
+      </a-button>
+    </a-empty>
+
+    <!-- 卡片列表 -->
+    <a-row v-else :gutter="[16, 16]" style="margin-top:16px">
+      <a-col
+        v-for="activity in activities"
+        :key="activity.id"
+        :xs="24"
+        :sm="24"
+        :md="12"
+        :lg="12"
+        :xl="8"
+        :xxl="6"
+      >
+        <a-card
+          hoverable
+          class="rpw-card"
+          :body-style="{ padding: '16px' }"
+        >
+          <!-- 卡片標題 -->
+          <template #title>
+            <div class="rpw-card-head">
+              <a-tag :color="statusColor(activity.status)" style="margin-right:6px">
+                {{ statusText(activity.status) }}
+              </a-tag>
+              <span class="rpw-card-name">{{ activity.name }}</span>
+              <check-circle-outlined
+                v-if="activity.generated_at"
+                style="margin-left:6px;color:#52c41a;font-size:14px"
+                title="紅包已生成"
+              />
+            </div>
+          </template>
+
+          <!-- 下拉選單（非破壞性操作） -->
+          <template #extra>
+            <a-dropdown :trigger="['click']" @click.stop>
+              <a-button type="text" size="small"><ellipsis-outlined /></a-button>
+              <template #overlay>
+                <a-menu @click="(e) => handleCardMenu(e, activity)">
+                  <a-menu-item key="edit">
+                    <edit-outlined /> {{ trans.edit }}
+                  </a-menu-item>
+                  <a-menu-item key="scope">
+                    <control-outlined /> 打碼範圍
+                  </a-menu-item>
+                  <a-menu-item key="issue" :disabled="activity.status !== 'active'">
+                    <send-outlined /> {{ trans.issueChance }}
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </template>
+
+          <!-- 卡片主體 -->
+          <div class="rpw-card-body">
+            <!-- 領取進度 -->
+            <div class="rpw-progress-row">
+              <span class="rpw-progress-label">領取進度</span>
+              <span class="rpw-progress-nums">
+                <strong style="color:#262626">{{ activity.real_claimed_count || 0 }}</strong>
+                <span style="color:#bfbfbf;margin:0 2px"> / </span>
+                <span style="color:#8c8c8c">{{ activity.total_slots }}</span>
+                <span style="color:#8c8c8c;font-size:11px"> 格</span>
+              </span>
             </div>
             <a-progress
-              :percent="record.total_slots ? Math.round((record.real_claimed_count || 0) / record.total_slots * 100) : 0"
+              :percent="activity.total_slots ? Math.round((activity.real_claimed_count || 0) / activity.total_slots * 100) : 0"
               :show-info="false"
               size="small"
               stroke-color="#ff4d4f"
-              style="margin-top:2px"
+              style="margin-bottom:8px"
             />
-          </div>
-        </template>
-        <!-- 操作 -->
-        <template v-if="column.key === 'actions'">
-          <div class="action-block">
-            <!-- 配置操作 -->
-            <a-space size="small">
-              <a-button size="small" @click="showActivityModal(record)">
-                <edit-outlined /> {{ trans.edit }}
+
+            <!-- 打碼門檻 -->
+            <div class="rpw-info-row">
+              <span class="rpw-info-label">打碼門檻</span>
+              <span class="rpw-info-val">
+                {{ parseFloat(activity.wager_per_chance) > 0 ? parseFloat(activity.wager_per_chance) + ' 元/次' : '手動發放' }}
+              </span>
+            </div>
+
+            <!-- 活動時間 -->
+            <div class="rpw-info-row">
+              <clock-circle-outlined style="color:#52c41a;margin-right:4px;font-size:11px" />
+              <span class="rpw-info-label">開始</span>
+              <span class="rpw-info-val">{{ activity.start_at || '立即生效' }}</span>
+            </div>
+            <div class="rpw-info-row">
+              <clock-circle-outlined style="color:#ff4d4f;margin-right:4px;font-size:11px" />
+              <span class="rpw-info-label">結束</span>
+              <span class="rpw-info-val">{{ activity.end_at || '長期有效' }}</span>
+            </div>
+
+            <a-divider style="margin:10px 0" />
+
+            <!-- 獎品配置摘要 + 展開按鈕 -->
+            <div class="rpw-prize-summary">
+              <span>
+                <gift-outlined style="color:#fa8c16;margin-right:4px" />
+                獎品
+                <strong :style="{ color: getPrizeTotalQty(activity.id) === activity.total_slots ? '#52c41a' : '#fa8c16' }">
+                  {{ getPrizeTotalQty(activity.id) }}
+                </strong>
+                <span style="color:#8c8c8c"> / {{ activity.total_slots }}</span>
+              </span>
+              <a-button size="small" type="link" style="padding:0" @click.stop="togglePrizeCard(activity)">
+                {{ expandedCardId === activity.id ? '收起' : '配置獎品' }}
               </a-button>
-              <a-tooltip :title="record.generated_at ? '已生成，不可再新增獎品' : ''">
+            </div>
+
+            <!-- 展開：獎品列表 -->
+            <div v-if="expandedCardId === activity.id" class="rpw-prize-panel">
+              <a-spin :spinning="!!prizeLoading[activity.id]">
+                <div class="rpw-prize-panel-head">
+                  <span>
+                    <a-tag v-if="getPrizeTotalQty(activity.id) === activity.total_slots" color="success">
+                      <check-outlined /> 數量符合
+                    </a-tag>
+                    <a-tag v-else color="warning">
+                      尚差 {{ activity.total_slots - getPrizeTotalQty(activity.id) }} 個
+                    </a-tag>
+                  </span>
+                  <a-button
+                    v-if="!activity.generated_at"
+                    size="small"
+                    type="primary"
+                    ghost
+                    @click.stop="showPrizeModal(activity)"
+                  >
+                    <plus-outlined /> 新增
+                  </a-button>
+                </div>
+                <a-table
+                  :dataSource="prizeConfigs[activity.id] || []"
+                  :columns="prizeColumns"
+                  rowKey="id"
+                  size="small"
+                  :pagination="false"
+                  style="margin-top:6px"
+                >
+                  <template #bodyCell="{ column, record: cfg }">
+                    <template v-if="column.key === 'prize_type'">
+                      <a-tag :color="prizeTypeColor(cfg.prize_type)">{{ prizeTypeText(cfg.prize_type) }}</a-tag>
+                    </template>
+                    <template v-if="column.key === 'prize_actions'">
+                      <a-space v-if="!getActivity(cfg.activity_id)?.generated_at">
+                        <a-button size="small" @click.stop="showPrizeModal(getActivity(cfg.activity_id), cfg)">
+                          <edit-outlined />
+                        </a-button>
+                        <a-popconfirm title="確定刪除此獎品配置？" @confirm="doDeletePrizeConfig(cfg, getActivity(cfg.activity_id))">
+                          <a-button size="small" danger><delete-outlined /></a-button>
+                        </a-popconfirm>
+                      </a-space>
+                      <a-tag v-else color="default"><lock-outlined /> 已鎖定</a-tag>
+                    </template>
+                  </template>
+                </a-table>
+              </a-spin>
+            </div>
+
+            <!-- 操作按鈕 -->
+            <a-divider style="margin:10px 0" />
+            <a-space wrap>
+              <a-tooltip :title="activity.generated_at ? '已生成，不可再新增' : ''">
                 <a-button
                   size="small"
-                  type="primary"
-                  ghost
-                  :disabled="!!record.generated_at"
-                  @click="showPrizeModal(record)"
-                ><gift-outlined /> {{ trans.addPrize }}</a-button>
+                  :disabled="!!activity.generated_at"
+                  @click.stop="showPrizeModal(activity)"
+                >
+                  <gift-outlined /> {{ trans.addPrize }}
+                </a-button>
               </a-tooltip>
-              <a-tooltip :title="generateTooltip(record)">
+              <a-tooltip :title="generateTooltip(activity)">
                 <a-popconfirm
                   :title="trans.confirmGenerate"
-                  :disabled="!!record.generated_at || record.prize_total_qty !== record.total_slots"
-                  @confirm="doGenerate(record)"
+                  :disabled="!!activity.generated_at || getPrizeTotalQty(activity.id) !== activity.total_slots"
+                  @confirm="doGenerate(activity)"
                 >
                   <a-button
                     size="small"
                     type="primary"
-                    :disabled="!!record.generated_at || record.prize_total_qty !== record.total_slots"
-                  ><thunderbolt-outlined /> {{ trans.generate }}</a-button>
+                    :disabled="!!activity.generated_at || getPrizeTotalQty(activity.id) !== activity.total_slots"
+                  >
+                    <thunderbolt-outlined /> {{ trans.generate }}
+                  </a-button>
                 </a-popconfirm>
               </a-tooltip>
-            </a-space>
-            <!-- 運營操作 -->
-            <a-space size="small" style="margin-top:5px">
-              <a-button size="small" @click="showScopeModal(record)">
-                <control-outlined /> 打碼範圍
-              </a-button>
-              <a-tooltip :title="record.status !== 'active' ? '活動進行中才可補發機會' : ''">
-                <a-button
-                  size="small"
-                  :disabled="record.status !== 'active'"
-                  @click="showIssueChanceModal(record)"
-                ><send-outlined /> {{ trans.issueChance }}</a-button>
-              </a-tooltip>
               <a-popconfirm
+                v-if="activity.status === 'active'"
                 :title="trans.confirmEnd"
-                :disabled="record.status === 'ended' || record.status === 'draft'"
-                @confirm="doEndActivity(record)"
+                @confirm="doEndActivity(activity)"
               >
-                <a-tooltip :title="record.status === 'draft' ? '草稿狀態無法結束' : record.status === 'ended' ? '活動已結束' : ''">
-                  <a-button size="small" danger :disabled="record.status === 'ended' || record.status === 'draft'">
-                    <stop-outlined /> {{ trans.end }}
-                  </a-button>
-                </a-tooltip>
+                <a-button size="small" danger>
+                  <stop-outlined /> {{ trans.end }}
+                </a-button>
               </a-popconfirm>
               <a-popconfirm
+                v-if="activity.status !== 'active'"
                 :title="trans.confirmDelete"
-                :disabled="record.status === 'active'"
-                @confirm="doDeleteActivity(record)"
+                @confirm="doDeleteActivity(activity)"
               >
-                <a-tooltip :title="record.status === 'active' ? '進行中活動不可刪除' : ''">
-                  <a-button size="small" danger :disabled="record.status === 'active'">
-                    <delete-outlined /> {{ trans.delete }}
-                  </a-button>
-                </a-tooltip>
+                <a-button size="small" danger>
+                  <delete-outlined /> {{ trans.delete }}
+                </a-button>
               </a-popconfirm>
             </a-space>
           </div>
-        </template>
-      </template>
-
-      <!-- 展開：獎品配置 -->
-      <template #expandedRowRender="{ record }">
-        <div class="prize-config-panel">
-          <div class="panel-header">
-            <span class="panel-title">
-              <gift-outlined style="margin-right:6px;color:#fa8c16" />
-              獎品配置
-              <a-divider type="vertical" />
-              <span :class="getPrizeTotalQty(record.id) === record.total_slots ? 'qty-ok' : 'qty-warn'">
-                {{ getPrizeTotalQty(record.id) }} / {{ record.total_slots }} 個
-              </span>
-              <a-tag v-if="getPrizeTotalQty(record.id) === record.total_slots" color="success" style="margin-left:6px">
-                <check-outlined /> 數量符合
-              </a-tag>
-              <a-tag v-else color="warning" style="margin-left:6px">
-                尚差 {{ record.total_slots - getPrizeTotalQty(record.id) }} 個
-              </a-tag>
-            </span>
-            <a-button
-              v-if="!record.generated_at"
-              type="primary"
-              size="small"
-              ghost
-              @click="showPrizeModal(record)"
-            ><plus-outlined /> {{ trans.addPrize }}</a-button>
-          </div>
-          <a-table
-            :dataSource="prizeConfigs[record.id] || []"
-            :columns="prizeColumns"
-            :loading="!!prizeLoading[record.id]"
-            rowKey="id"
-            size="small"
-            :pagination="false"
-            style="margin-top:8px"
-          >
-            <template #bodyCell="{ column, record: cfg }">
-              <template v-if="column.key === 'prize_type'">
-                <a-tag :color="prizeTypeColor(cfg.prize_type)">{{ prizeTypeText(cfg.prize_type) }}</a-tag>
-              </template>
-              <template v-if="column.key === 'prize_actions'">
-                <a-space v-if="!getActivity(cfg.activity_id)?.generated_at">
-                  <a-button size="small" @click="showPrizeModal(getActivity(cfg.activity_id), cfg)">
-                    <edit-outlined /> {{ trans.edit }}
-                  </a-button>
-                  <a-popconfirm title="確定刪除此獎品配置？" @confirm="doDeletePrizeConfig(cfg, getActivity(cfg.activity_id))">
-                    <a-button size="small" danger>
-                      <delete-outlined /> {{ trans.delete }}
-                    </a-button>
-                  </a-popconfirm>
-                </a-space>
-                <a-tag v-else color="default"><lock-outlined /> 已鎖定</a-tag>
-              </template>
-            </template>
-          </a-table>
-        </div>
-      </template>
-    </a-table>
+        </a-card>
+      </a-col>
+    </a-row>
 
     <!-- ── 活動 Drawer ──────────────────────────────────────────────────────── -->
     <a-drawer
@@ -432,7 +484,7 @@ export default {
       activities:     [],
       activityLoading:false,
       filterStatus:   'all',
-      expandedKeys:   [],
+      expandedCardId: null,
 
       // 獎品配置（按 activity_id 存）
       prizeConfigs:   {},
@@ -490,18 +542,6 @@ export default {
   },
 
   computed: {
-    activityColumns() {
-      return [
-        { title: 'ID',    dataIndex: 'id',    key: 'id',     width: 60 },
-        { title: '活動名稱', dataIndex: 'name', key: 'name',  ellipsis: true, minWidth: 140 },
-        { title: '狀態',  key: 'status',  width: 100 },
-        { title: '領取進度',  key: 'progress', width: 130 },
-        { title: '已生成', key: 'generated', width: 70, align: 'center' },
-        { title: '開始時間', dataIndex: 'start_at', key: 'start_at', width: 155 },
-        { title: '結束時間', dataIndex: 'end_at',   key: 'end_at',   width: 155 },
-        { title: '操作',  key: 'actions', width: 460, fixed: 'right' },
-      ];
-    },
     machineCategoriesOptions() { return this.machine_categories || []; },
     gamePlatformsOptions()     { return this.game_platforms    || []; },
     prizeValueUnit() {
@@ -589,7 +629,7 @@ export default {
         });
         if (res.code === 200) {
           this.$message.success(this.trans.msgDeleteSuccess || '刪除成功');
-          this.expandedKeys = this.expandedKeys.filter(k => k !== record.id);
+          if (this.expandedCardId === record.id) this.expandedCardId = null;
           this.loadActivities();
         } else {
           this.$message.error(res.message || '刪除失敗');
@@ -605,7 +645,6 @@ export default {
 
     statusText(s)  { return { draft:'草稿', active:'進行中', ended:'已結束' }[s] || s; },
     statusColor(s) { return { draft:'default', active:'green', ended:'red' }[s] || 'default'; },
-    statusBadge(s) { return { draft:'default', active:'processing', ended:'error' }[s] || 'default'; },
 
     getDefaultDescription() {
       const wager = parseFloat(this.activityForm.wager_per_chance) || 0;
@@ -639,22 +678,29 @@ ${wagerLine}
 
     generateTooltip(record) {
       if (record.generated_at) return '紅包已生成，無法重複操作';
-      if (record.prize_total_qty !== record.total_slots) {
-        return `獎品總數 ${record.prize_total_qty} 與機位數 ${record.total_slots} 不符，請先補齊獎品配置`;
+      const prizeQty = this.getPrizeTotalQty(record.id);
+      if (prizeQty !== record.total_slots) {
+        return `獎品總數 ${prizeQty} 與機位數 ${record.total_slots} 不符，請先補齊獎品配置`;
       }
       return '';
     },
 
-    // ── 獎品配置 ─────────────────────────────────────────────────────────────
+    handleCardMenu({ key }, activity) {
+      if (key === 'edit')   this.showActivityModal(activity);
+      if (key === 'scope')  this.showScopeModal(activity);
+      if (key === 'issue')  this.showIssueChanceModal(activity);
+    },
 
-    async onExpand(expanded, record) {
-      if (expanded) {
-        this.expandedKeys = [...new Set([...this.expandedKeys, record.id])];
-        await this.loadPrizeConfigs(record.id);
+    async togglePrizeCard(activity) {
+      if (this.expandedCardId === activity.id) {
+        this.expandedCardId = null;
       } else {
-        this.expandedKeys = this.expandedKeys.filter(k => k !== record.id);
+        this.expandedCardId = activity.id;
+        await this.loadPrizeConfigs(activity.id);
       }
     },
+
+    // ── 獎品配置 ─────────────────────────────────────────────────────────────
 
     async loadPrizeConfigs(activityId) {
       this.prizeLoading = { ...this.prizeLoading, [activityId]: true };
@@ -875,18 +921,19 @@ ${wagerLine}
 </script>
 
 <style scoped>
-.red-packet-wall-page { padding: 0; }
+/* 頁面 */
+.rpw-page { padding: 0; }
 
 /* 工具列 */
-.toolbar {
+.rpw-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
 }
-.stats-bar { margin-left: auto; }
-.stat-chip {
+.rpw-stats { margin-left: auto; }
+.rpw-chip {
   display: inline-block;
   padding: 2px 10px;
   border-radius: 10px;
@@ -894,27 +941,54 @@ ${wagerLine}
   font-weight: 500;
   line-height: 20px;
 }
-.stat-chip.total   { background: #f0f0f0; color: #595959; }
-.stat-chip.active  { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
-.stat-chip.draft   { background: #fafafa; color: #8c8c8c; border: 1px solid #d9d9d9; }
-.stat-chip.ended   { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+.rpw-chip-all { background: #f0f0f0; color: #595959; }
+.rpw-chip-on  { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.rpw-chip-dr  { background: #fafafa; color: #8c8c8c; border: 1px solid #d9d9d9; }
+.rpw-chip-ed  { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
 
-/* 進度欄 */
-.progress-cell { min-width: 110px; }
-.progress-text { display: flex; align-items: baseline; gap: 2px; line-height: 1.4; }
-.progress-text .p-claimed { font-weight: 600; font-size: 13px; color: #262626; }
-.progress-text .p-sep { color: #bfbfbf; font-size: 11px; }
-.progress-text .p-total { font-size: 11px; color: #8c8c8c; }
+/* 卡片 */
+.rpw-card { border-radius: 8px; }
+.rpw-card-head { display: flex; align-items: center; overflow: hidden; }
+.rpw-card-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpw-card-body { font-size: 13px; }
 
-/* 操作欄 */
-.action-block { display: flex; flex-direction: column; padding: 2px 0; }
+/* 進度列 */
+.rpw-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+.rpw-progress-label { color: #8c8c8c; font-size: 12px; }
+.rpw-progress-nums  { font-size: 13px; }
 
-/* 展開：獎品配置 */
-.prize-config-panel { background: #fafafa; padding: 12px 16px; border-radius: 6px; }
-.panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.panel-title  { font-size: 13px; color: #262626; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.qty-ok   { font-weight: 600; color: #52c41a; }
-.qty-warn { font-weight: 600; color: #fa8c16; }
+/* 資訊列 */
+.rpw-info-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #595959;
+}
+.rpw-info-label { color: #8c8c8c; min-width: 42px; }
+.rpw-info-val   { color: #262626; }
+
+/* 獎品摘要列 */
+.rpw-prize-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+/* 展開：獎品面板 */
+.rpw-prize-panel { margin-top: 10px; padding: 10px 12px; background: #fafafa; border-radius: 6px; }
+.rpw-prize-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
 
 /* 活動 Drawer */
 .field-hint   { font-size: 11px; color: #8c8c8c; margin-top: 3px; }
