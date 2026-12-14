@@ -53,9 +53,9 @@
         <template v-if="column.key === 'progress'">
           <div class="progress-cell">
             <div class="progress-text">
-              <span class="claimed">{{ record.real_claimed_count || 0 }}</span>
-              <span class="separator"> / </span>
-              <span class="total">{{ record.total_slots }}</span>
+              <span class="p-claimed">{{ record.real_claimed_count || 0 }}</span>
+              <span class="p-sep"> / </span>
+              <span class="p-total">{{ record.total_slots }}</span>
             </div>
             <a-progress
               :percent="record.total_slots ? Math.round((record.real_claimed_count || 0) / record.total_slots * 100) : 0"
@@ -902,9 +902,9 @@ ${wagerLine}
 /* 進度欄 */
 .progress-cell { min-width: 110px; }
 .progress-text { display: flex; align-items: baseline; gap: 2px; line-height: 1.4; }
-.progress-text .claimed { font-weight: 600; font-size: 13px; color: #262626; }
-.progress-text .separator { color: #bfbfbf; font-size: 11px; }
-.progress-text .total { font-size: 11px; color: #8c8c8c; }
+.progress-text .p-claimed { font-weight: 600; font-size: 13px; color: #262626; }
+.progress-text .p-sep { color: #bfbfbf; font-size: 11px; }
+.progress-text .p-total { font-size: 11px; color: #8c8c8c; }
 
 /* 操作欄 */
 .action-block { display: flex; flex-direction: column; padding: 2px 0; }
