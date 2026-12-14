@@ -17,7 +17,7 @@ class RedPacketActivity extends Model
     protected $table = 'red_packet_activity';
 
     protected $fillable = [
-        'department_id', 'name', 'wager_per_chance', 'total_slots',
+        'department_id', 'name', 'description', 'wager_per_chance', 'total_slots',
         'claimed_count', 'chance_issued_count', 'start_at', 'end_at',
         'status', 'generated_at',
     ];

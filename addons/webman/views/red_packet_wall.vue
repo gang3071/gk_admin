@@ -196,60 +196,111 @@
       </template>
     </a-table>
 
-    <!-- ── 活動 Modal ───────────────────────────────────────────────────────── -->
-    <a-modal
+    <!-- ── 活動 Drawer ──────────────────────────────────────────────────────── -->
+    <a-drawer
       v-model:visible="activityModalVisible"
       :title="editingActivity ? trans.edit : trans.createActivity"
-      :confirmLoading="activitySaving"
-      @ok="submitActivity"
-      @cancel="activityModalVisible = false"
-      width="520px"
+      :width="600"
+      placement="right"
       destroyOnClose
     >
-      <a-form :model="activityForm" :label-col="{span:8}" :wrapper-col="{span:15}">
+      <a-form :model="activityForm" layout="vertical">
+        <!-- 活動名稱 -->
         <a-form-item :label="trans.fieldName" required>
-          <a-input v-model:value="activityForm.name" :placeholder="trans.phName" />
-        </a-form-item>
-        <a-form-item :label="trans.fieldWagerPerChance">
-          <a-input-number
-            v-model:value="activityForm.wager_per_chance"
-            :min="0"
-            :precision="2"
-            style="width:100%"
-            :disabled="!!editingActivity && !!editingActivity.generated_at"
-            addon-after="元/次"
-          />
-          <div style="font-size:12px;color:#999;margin-top:2px">設為 0 表示不透過打碼觸發</div>
-        </a-form-item>
-        <a-form-item :label="trans.fieldTotalSlots" required>
-          <a-input-number
-            v-model:value="activityForm.total_slots"
-            :min="1"
-            :placeholder="trans.phTotalSlots"
-            style="width:100%"
-            :disabled="!!editingActivity && !!editingActivity.generated_at"
+          <a-input
+            v-model:value="activityForm.name"
+            :placeholder="trans.phName"
+            size="large"
           />
         </a-form-item>
-        <a-form-item :label="trans.fieldStartAt">
-          <a-date-picker
-            v-model:value="activityForm.start_at"
-            showTime
-            format="YYYY-MM-DD HH:mm:ss"
-            valueFormat="YYYY-MM-DD HH:mm:ss"
-            style="width:100%"
-          />
-        </a-form-item>
-        <a-form-item :label="trans.fieldEndAt">
-          <a-date-picker
-            v-model:value="activityForm.end_at"
-            showTime
-            format="YYYY-MM-DD HH:mm:ss"
-            valueFormat="YYYY-MM-DD HH:mm:ss"
-            style="width:100%"
+
+        <!-- 打碼門檻 & 格子總數（並排） -->
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item :label="trans.fieldWagerPerChance">
+              <a-input-number
+                v-model:value="activityForm.wager_per_chance"
+                :min="0"
+                :precision="2"
+                style="width:100%"
+                :disabled="!!editingActivity && !!editingActivity.generated_at"
+                addon-after="元/次"
+              />
+              <div class="field-hint">0 表示不透過打碼觸發</div>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item :label="trans.fieldTotalSlots" required>
+              <a-input-number
+                v-model:value="activityForm.total_slots"
+                :min="1"
+                :placeholder="trans.phTotalSlots"
+                style="width:100%"
+                :disabled="!!editingActivity && !!editingActivity.generated_at"
+                addon-after="格"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <!-- 開始 & 結束時間（並排） -->
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item :label="trans.fieldStartAt">
+              <a-date-picker
+                v-model:value="activityForm.start_at"
+                showTime
+                format="YYYY-MM-DD HH:mm:ss"
+                valueFormat="YYYY-MM-DD HH:mm:ss"
+                style="width:100%"
+                placeholder="不填則立即生效"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item :label="trans.fieldEndAt">
+              <a-date-picker
+                v-model:value="activityForm.end_at"
+                showTime
+                format="YYYY-MM-DD HH:mm:ss"
+                valueFormat="YYYY-MM-DD HH:mm:ss"
+                style="width:100%"
+                placeholder="不填則長期有效"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <!-- 玩法說明 -->
+        <a-form-item label="玩法說明">
+          <div class="desc-toolbar">
+            <span class="desc-hint">展示於玩家端，說明活動規則與獎品種類</span>
+            <a-button size="small" type="dashed" @click="fillDefaultDescription">
+              <file-text-outlined /> 填入預設說明
+            </a-button>
+          </div>
+          <a-textarea
+            v-model:value="activityForm.description"
+            :rows="12"
+            placeholder="請輸入活動玩法說明（選填）"
+            :maxlength="2000"
+            show-count
+            style="margin-top:6px;font-size:13px;line-height:1.7"
           />
         </a-form-item>
       </a-form>
-    </a-modal>
+
+      <template #footer>
+        <div style="text-align:right">
+          <a-space>
+            <a-button @click="activityModalVisible = false">{{ trans.cancel }}</a-button>
+            <a-button type="primary" :loading="activitySaving" @click="submitActivity">
+              {{ trans.save }}
+            </a-button>
+          </a-space>
+        </div>
+      </template>
+    </a-drawer>
 
     <!-- ── 獎品配置 Modal ────────────────────────────────────────────────────── -->
     <a-modal
@@ -388,12 +439,13 @@ export default {
       prizeConfigs:   {},
       prizeLoading:   {},
 
-      // 活動 Modal
+      // 活動 Drawer
       activityModalVisible: false,
       activitySaving:       false,
       editingActivity:      null,
       activityForm: {
         name:             '',
+        description:      '',
         wager_per_chance: 100,
         total_slots:      1000,
         start_at:         null,
@@ -493,12 +545,13 @@ export default {
       this.activityForm = record
         ? {
             name:             record.name,
+            description:      record.description || '',
             wager_per_chance: parseFloat(record.wager_per_chance),
             total_slots:      record.total_slots,
             start_at:         record.start_at,
             end_at:           record.end_at,
           }
-        : { name: '', wager_per_chance: 100, total_slots: 1000, start_at: null, end_at: null };
+        : { name: '', description: '', wager_per_chance: 100, total_slots: 1000, start_at: null, end_at: null };
       this.activityModalVisible = true;
     },
 
@@ -554,6 +607,37 @@ export default {
     statusText(s)  { return { draft:'草稿', active:'進行中', ended:'已結束' }[s] || s; },
     statusColor(s) { return { draft:'default', active:'green', ended:'red' }[s] || 'default'; },
     statusBadge(s) { return { draft:'default', active:'processing', ended:'error' }[s] || 'default'; },
+
+    getDefaultDescription() {
+      const wager = parseFloat(this.activityForm.wager_per_chance) || 0;
+      const wagerLine = wager > 0
+        ? `活動期間，每消費滿 ${wager} 元打碼，即可獲得 1 次抽取紅包的機會，機會累積不清零。`
+        : '活動期間，由工作人員依活動規則手動發放抽取紅包的機會。';
+      return `🧧 紅包牆活動玩法說明
+
+【參與方式】
+${wagerLine}
+
+【領取流程】
+獲得機會後，前往紅包牆點擊任意紅包格即可領取，每格先到先得。機會有效期至活動結束為止。
+
+【獎品種類】
+• 🎮 遊戲餘額 — 立即入帳，可繼續暢玩使用
+• ⭐ 積分 — 累積可至積分商城兌換獎品或優惠
+• 🎟 摸獎券 — 可參與定期大型摸獎活動抽好禮
+• 🎁 實體獎品 — 請出示憑證至指定地點或聯繫客服安排領取
+• 🧧 感謝參與 — 感謝您的熱情，請繼續努力加油！
+
+【溫馨提示】
+1. 活動期間如有任何疑問，請聯繫客服人員。
+2. 嚴禁任何作弊或不正當行為，一經查獲將取消參與資格。
+3. 本活動最終解釋權歸平台所有。`;
+    },
+
+    fillDefaultDescription() {
+      this.activityForm.description = this.getDefaultDescription();
+    },
+
     generateTooltip(record) {
       if (record.generated_at) return '紅包已生成，無法重複操作';
       if (record.prize_total_qty !== record.total_slots) {
@@ -832,6 +916,11 @@ export default {
 .panel-title  { font-size: 13px; color: #262626; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .qty-ok   { font-weight: 600; color: #52c41a; }
 .qty-warn { font-weight: 600; color: #fa8c16; }
+
+/* 活動 Drawer */
+.field-hint   { font-size: 11px; color: #8c8c8c; margin-top: 3px; }
+.desc-toolbar { display: flex; justify-content: space-between; align-items: center; }
+.desc-hint    { font-size: 12px; color: #8c8c8c; }
 
 /* 打碼範圍 Modal */
 .scope-title { font-weight: 600; margin-bottom: 8px; color: #444; font-size: 13px; }
