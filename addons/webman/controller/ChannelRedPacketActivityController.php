@@ -36,7 +36,8 @@ class ChannelRedPacketActivityController
         $departmentId = Admin::user()->department_id;
 
         // 機台類別（供打碼範圍設定使用）
-        $machineCategories = MachineCategory::where('department_id', $departmentId)
+        $machineCategories = MachineCategory::where('status', 1)
+            ->whereNull('deleted_at')
             ->get(['id', 'name'])
             ->toArray();
 
