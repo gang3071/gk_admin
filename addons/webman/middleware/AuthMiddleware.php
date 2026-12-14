@@ -17,6 +17,10 @@ class AuthMiddleware implements MiddlewareInterface
 {
     public function process(Request $request, callable $handler): Response
     {
+        // 每次請求強制建立新的 Msg 實例，防止 Webman 常駐記憶體模式下
+        // 上一個請求呼叫 refreshMenu() 後殘留的 menu/clear_storage 數據汙染後續請求
+        \ExAdmin\ui\support\Container::getInstance()->make(\ExAdmin\ui\response\Msg::class, [], true);
+
         list($class, $function) = Admin::getDispatch();
         if ($class != 'system' && $class != 'login') {
             try {
