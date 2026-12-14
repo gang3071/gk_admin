@@ -657,6 +657,8 @@ class ChannelMachineController
                 });
             });
         $total = $model->count();
+        // 游戏中的玩家数量（同一玩家可能同时占多台机台，按 gaming_user_id 去重）
+        $playerTotal = (clone $model)->distinct()->count('gaming_user_id');
         $queryModel = clone $model;
         $data = $queryModel
             ->when(!empty($sort), function ($query) use ($sort) {
@@ -804,7 +806,8 @@ class ChannelMachineController
         }
         return Response::success([
             'data' => $list,
-            'total' => $total
+            'total' => $total,
+            'player_total' => $playerTotal,
         ]);
     }
 
