@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'title' => '开增详情',
+    'title' => '开赠详情',
     'player_name' => '玩家名字',
     'machine_name' => '机台名称',
     'machine_type' => '机台类别',
