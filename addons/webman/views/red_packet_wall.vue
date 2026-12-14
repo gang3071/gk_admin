@@ -483,40 +483,65 @@
       :confirmLoading="scopeSaving"
       @ok="submitScopes"
       @cancel="scopeModalVisible = false"
-      width="640px"
+      width="720px"
       destroyOnClose
     >
       <a-alert
-        message="不勾選任何選項，表示所有打碼來源均計算。勾選後只有符合條件的打碼才會累積紅包機會。"
+        message="不勾選任何選項，表示該維度不限制。勾選後只有符合條件的打碼才會累積紅包機會。"
         type="info"
         show-icon
         style="margin-bottom:16px"
       />
 
+      <!-- 門店 -->
+      <div class="scope-title" style="margin-bottom:8px">
+        <home-outlined style="margin-right:6px" /> 參與門店
+        <span class="scope-hint">（不勾選 = 所有門店均可參與）</span>
+      </div>
+      <div v-if="departmentsOptions.length" class="scope-check-wrap">
+        <a-checkbox-group v-model:value="scopeDepartmentIds" style="display:flex;flex-wrap:wrap;gap:8px">
+          <a-checkbox v-for="d in departmentsOptions" :key="d.id" :value="d.id">
+            {{ d.name }}
+          </a-checkbox>
+        </a-checkbox-group>
+      </div>
+      <a-empty v-else description="無可用門店" :image-size="40" style="margin-bottom:8px" />
+
+      <a-divider style="margin:14px 0" />
+
+      <!-- 打碼來源 -->
+      <div class="scope-title" style="margin-bottom:12px">
+        <control-outlined style="margin-right:6px" /> 打碼來源
+        <span class="scope-hint">（不勾選 = 所有來源均計算）</span>
+      </div>
       <a-row :gutter="24">
         <a-col :span="12">
-          <div class="scope-title"><shop-outlined /> 實體機台類別</div>
-          <a-checkbox-group
-            v-model:value="scopeMachineIds"
-            style="display:flex;flex-direction:column;gap:6px;margin-top:8px"
-          >
-            <a-checkbox v-for="cat in machineCategoriesOptions" :key="cat.id" :value="cat.id">
-              {{ cat.name }}
-            </a-checkbox>
-          </a-checkbox-group>
-          <a-empty v-if="!machineCategoriesOptions.length" description="無機台類別" :image-size="40" />
+          <div class="scope-sub-title"><shop-outlined /> 實體機台類別</div>
+          <div v-if="machineCategoriesOptions.length" class="scope-check-wrap">
+            <a-checkbox-group
+              v-model:value="scopeMachineIds"
+              style="display:flex;flex-direction:column;gap:6px;margin-top:8px"
+            >
+              <a-checkbox v-for="cat in machineCategoriesOptions" :key="cat.id" :value="cat.id">
+                {{ cat.name }}
+              </a-checkbox>
+            </a-checkbox-group>
+          </div>
+          <a-empty v-else description="無機台類別" :image-size="40" />
         </a-col>
         <a-col :span="12">
-          <div class="scope-title"><desktop-outlined /> 電子遊戲平台</div>
-          <a-checkbox-group
-            v-model:value="scopePlatformIds"
-            style="display:flex;flex-direction:column;gap:6px;margin-top:8px"
-          >
-            <a-checkbox v-for="p in gamePlatformsOptions" :key="p.id" :value="p.id">
-              {{ p.name }}
-            </a-checkbox>
-          </a-checkbox-group>
-          <a-empty v-if="!gamePlatformsOptions.length" description="無遊戲平台" :image-size="40" />
+          <div class="scope-sub-title"><desktop-outlined /> 電子遊戲平台</div>
+          <div v-if="gamePlatformsOptions.length" class="scope-check-wrap">
+            <a-checkbox-group
+              v-model:value="scopePlatformIds"
+              style="display:flex;flex-direction:column;gap:6px;margin-top:8px"
+            >
+              <a-checkbox v-for="p in gamePlatformsOptions" :key="p.id" :value="p.id">
+                {{ p.name }}
+              </a-checkbox>
+            </a-checkbox-group>
+          </div>
+          <a-empty v-else description="無遊戲平台" :image-size="40" />
         </a-col>
       </a-row>
     </a-modal>
@@ -557,6 +582,7 @@ export default {
     department_id:     { type: [Number, String], default: 0 },
     machine_categories:{ type: Array, default: () => [] },
     game_platforms:    { type: Array, default: () => [] },
+    departments:       { type: Array, default: () => [] },
     trans:             { type: Object, default: () => ({}) },
   },
 
@@ -603,11 +629,12 @@ export default {
       },
 
       // 打碼範圍 Modal
-      scopeModalVisible:  false,
-      scopeSaving:        false,
-      scopeActivityId:    null,
-      scopeMachineIds:    [],
-      scopePlatformIds:   [],
+      scopeModalVisible:    false,
+      scopeSaving:          false,
+      scopeActivityId:      null,
+      scopeDepartmentIds:   [],
+      scopeMachineIds:      [],
+      scopePlatformIds:     [],
 
       // 補發機會 Modal
       issueChanceModalVisible: false,
@@ -630,6 +657,7 @@ export default {
   computed: {
     machineCategoriesOptions() { return this.machine_categories || []; },
     gamePlatformsOptions()     { return this.game_platforms    || []; },
+    departmentsOptions()       { return this.departments       || []; },
     prizeValueUnit() {
       return { balance: '元', points: '分', lottery_ticket: '張' }[this.prizeForm.prize_type] || '';
     },
@@ -972,9 +1000,10 @@ ${wagerLine}
     // ── 打碼範圍 ─────────────────────────────────────────────────────────────
 
     async showScopeModal(record) {
-      this.scopeActivityId  = record.id;
-      this.scopeMachineIds  = [];
-      this.scopePlatformIds = [];
+      this.scopeActivityId    = record.id;
+      this.scopeDepartmentIds = [];
+      this.scopeMachineIds    = [];
+      this.scopePlatformIds   = [];
       try {
         const res = await this.$request({
           url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getWagerScopes',
@@ -985,10 +1014,11 @@ ${wagerLine}
           (res.data || []).forEach(scope => {
             if (scope.scope_type === 'machine_category') this.scopeMachineIds.push(Number(scope.ref_id));
             else if (scope.scope_type === 'game_platform') this.scopePlatformIds.push(Number(scope.ref_id));
+            else if (scope.scope_type === 'department')    this.scopeDepartmentIds.push(Number(scope.ref_id));
           });
         }
       } catch {
-        this.$message.error('載入打碼範圍失敗');
+        this.$message.error('載入範圍設定失敗');
       }
       this.scopeModalVisible = true;
     },
@@ -997,8 +1027,9 @@ ${wagerLine}
       this.scopeSaving = true;
       try {
         const scopes = [
-          ...this.scopeMachineIds.map(id  => ({ scope_type: 'machine_category', ref_id: id, game_ids: null })),
-          ...this.scopePlatformIds.map(id => ({ scope_type: 'game_platform',    ref_id: id, game_ids: null })),
+          ...this.scopeDepartmentIds.map(id => ({ scope_type: 'department',       ref_id: id, game_ids: null })),
+          ...this.scopeMachineIds.map(id    => ({ scope_type: 'machine_category', ref_id: id, game_ids: null })),
+          ...this.scopePlatformIds.map(id   => ({ scope_type: 'game_platform',    ref_id: id, game_ids: null })),
         ];
         const res = await this.$request({
           url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/saveWagerScopes',
@@ -1168,5 +1199,8 @@ ${wagerLine}
 }
 
 /* 打碼範圍 Modal */
-.scope-title { font-weight: 600; margin-bottom: 8px; color: #444; font-size: 13px; }
+.scope-title     { font-weight: 600; color: #262626; font-size: 13px; }
+.scope-sub-title { font-weight: 600; color: #595959; font-size: 12px; margin-bottom: 6px; }
+.scope-hint      { font-weight: 400; color: #8c8c8c; font-size: 12px; margin-left: 4px; }
+.scope-check-wrap { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 10px 12px; }
 </style>

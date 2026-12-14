@@ -12,6 +12,7 @@ class RedPacketWagerScope extends Model
 
     const TYPE_MACHINE_CATEGORY = 'machine_category';
     const TYPE_GAME_PLATFORM    = 'game_platform';
+    const TYPE_DEPARTMENT       = 'department';
 
     protected $table = 'red_packet_wager_scope';
 

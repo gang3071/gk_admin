@@ -3,6 +3,7 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\model\AdminDepartment;
 use addons\webman\model\GamePlatform;
 use addons\webman\model\MachineCategory;
 use addons\webman\model\Player;
@@ -44,6 +45,14 @@ class ChannelRedPacketActivityController
         // 電子遊戲平台（排除停用與軟刪除）
         $gamePlatforms = GamePlatform::where('status', 1)
             ->whereNull('deleted_at')
+            ->get(['id', 'name'])
+            ->toArray();
+
+        // 門店清單（TYPE_STORE=4，排除停用與軟刪除）
+        $departments = AdminDepartment::where('type', AdminDepartment::TYPE_STORE)
+            ->where('status', 1)
+            ->whereNull('deleted_at')
+            ->orderBy('sort')
             ->get(['id', 'name'])
             ->toArray();
 
@@ -127,10 +136,11 @@ class ChannelRedPacketActivityController
             ->attr('ex_admin_title', admin_trans('red_packet.title.main'))
             ->attr('ex_admin_description', admin_trans('red_packet.title.activity'))
             ->attrs([
-                'department_id'     => $departmentId,
+                'department_id'      => $departmentId,
                 'machine_categories' => $machineCategories,
-                'game_platforms'    => $gamePlatforms,
-                'trans'             => $trans,
+                'game_platforms'     => $gamePlatforms,
+                'departments'        => $departments,
+                'trans'              => $trans,
             ]);
     }
 
