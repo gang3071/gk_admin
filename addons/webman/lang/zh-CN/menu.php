@@ -323,12 +323,6 @@ return [
         'dish' => '餐点列表',
         'dish_order' => '餐点订单',
         'dish_order_report_item' => '订单明细报表',
-        // 红包墙管理
-        'red_packet_manage' => '红包墙管理',
-        'red_packet_activity_list' => '活动管理',
-        'red_packet_winning_records' => '中奖记录',
-        // 店家后台红包墙
-        'store_red_packet_records' => '中奖记录',
         // 排行榜
         'leaderboard' => '排行榜',
         // 厂商数据报表

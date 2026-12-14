@@ -315,12 +315,6 @@ return [
         'dish' => 'Dish List',
         'dish_order' => 'Dish Orders',
         'dish_order_report_item' => 'Order Detail Report',
-        // Red Packet Wall
-        'red_packet_manage' => 'Red Packet Wall',
-        'red_packet_activity_list' => 'Activity Management',
-        'red_packet_winning_records' => 'Winning Records',
-        // Store Red Packet Wall
-        'store_red_packet_records' => 'Winning Records',
         // Leaderboard
         'leaderboard' => 'Leaderboard',
         // Vendor Report
