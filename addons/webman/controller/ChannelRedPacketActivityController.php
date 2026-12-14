@@ -202,9 +202,10 @@ class ChannelRedPacketActivityController
             if (!$activity) {
                 return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
             }
-            // 已生成的活動只能改名稱、時間、玩法說明
+            // 已生成的活動只能改名稱、時間、玩法說明、宣傳圖
             $activity->name        = $data['name'];
             $activity->description = $data['description'] ?? $activity->description;
+            $activity->banner_url  = $data['banner_url']  ?? $activity->banner_url;
             $activity->start_at    = $data['start_at'] ?? $activity->start_at;
             $activity->end_at      = $data['end_at']   ?? $activity->end_at;
             if (!$activity->isGenerated()) {
@@ -217,6 +218,7 @@ class ChannelRedPacketActivityController
                 'department_id'   => $departmentId,
                 'name'            => $data['name'],
                 'description'     => $data['description'] ?? '',
+                'banner_url'      => $data['banner_url'] ?? null,
                 'wager_per_chance'=> $data['wager_per_chance'] ?? 0,
                 'total_slots'     => (int)$data['total_slots'],
                 'start_at'        => $data['start_at'] ?? null,

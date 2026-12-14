@@ -53,6 +53,11 @@
           class="rpw-card"
           :body-style="{ padding: '16px' }"
         >
+          <!-- 宣傳圖 -->
+          <template v-if="activity.banner_url" #cover>
+            <img :src="activity.banner_url" class="rpw-card-cover" />
+          </template>
+
           <!-- 卡片標題 -->
           <template #title>
             <div class="rpw-card-head">
@@ -167,31 +172,38 @@
                     <plus-outlined /> 新增
                   </a-button>
                 </div>
-                <a-table
-                  :dataSource="prizeConfigs[activity.id] || []"
-                  :columns="prizeColumns"
-                  rowKey="id"
-                  size="small"
-                  :pagination="false"
-                  style="margin-top:6px"
+                <div
+                  v-for="cfg in (prizeConfigs[activity.id] || [])"
+                  :key="cfg.id"
+                  class="rpw-prize-item"
                 >
-                  <template #bodyCell="{ column, record: cfg }">
-                    <template v-if="column.key === 'prize_type'">
-                      <a-tag :color="prizeTypeColor(cfg.prize_type)">{{ prizeTypeText(cfg.prize_type) }}</a-tag>
-                    </template>
-                    <template v-if="column.key === 'prize_actions'">
-                      <a-space v-if="!getActivity(cfg.activity_id)?.generated_at">
-                        <a-button size="small" @click.stop="showPrizeModal(getActivity(cfg.activity_id), cfg)">
-                          <edit-outlined />
-                        </a-button>
-                        <a-popconfirm title="確定刪除此獎品配置？" @confirm="doDeletePrizeConfig(cfg, getActivity(cfg.activity_id))">
-                          <a-button size="small" danger><delete-outlined /></a-button>
-                        </a-popconfirm>
-                      </a-space>
-                      <a-tag v-else color="default"><lock-outlined /> 已鎖定</a-tag>
-                    </template>
-                  </template>
-                </a-table>
+                  <span class="rpw-prize-lft">
+                    <a-tag :color="prizeTypeColor(cfg.prize_type)" style="margin-right:4px;font-size:11px">
+                      {{ prizeTypeText(cfg.prize_type) }}
+                    </a-tag>
+                    <span class="rpw-prize-nm">
+                      {{ cfg.prize_name || prizeTypeText(cfg.prize_type) }}
+                      <span v-if="cfg.prize_value > 0" class="rpw-prize-vl">{{ cfg.prize_value }}</span>
+                    </span>
+                  </span>
+                  <span class="rpw-prize-rgt">
+                    <span class="rpw-prize-qt">×{{ cfg.quantity }}</span>
+                    <a-space v-if="!activity.generated_at" size="small" style="margin-left:4px">
+                      <a-button size="small" type="text" @click.stop="showPrizeModal(activity, cfg)">
+                        <edit-outlined />
+                      </a-button>
+                      <a-popconfirm title="確定刪除此獎品配置？" @confirm="doDeletePrizeConfig(cfg, activity)">
+                        <a-button size="small" type="text" danger><delete-outlined /></a-button>
+                      </a-popconfirm>
+                    </a-space>
+                    <a-tag v-else color="default" style="margin-left:4px;font-size:11px">
+                      <lock-outlined />
+                    </a-tag>
+                  </span>
+                </div>
+                <div v-if="!(prizeConfigs[activity.id] || []).length" class="rpw-prize-empty">
+                  尚無獎品配置
+                </div>
               </a-spin>
             </div>
 
@@ -257,6 +269,25 @@
       @close="activityModalVisible = false"
     >
       <a-form :model="activityForm" layout="vertical">
+        <!-- 宣傳圖 -->
+        <a-form-item label="活動宣傳圖">
+          <a-upload
+            :action="uploadAction"
+            :headers="uploadHeaders"
+            list-type="picture-card"
+            :max-count="1"
+            v-model:file-list="bannerFileList"
+            :before-upload="beforeBannerUpload"
+            @change="handleBannerChange"
+          >
+            <div v-if="!bannerFileList.length">
+              <plus-outlined />
+              <div style="margin-top:6px;font-size:12px">上傳宣傳圖</div>
+            </div>
+          </a-upload>
+          <div class="field-hint">建議尺寸 750×400，支援 JPG / PNG，5MB 以內</div>
+        </a-form-item>
+
         <!-- 活動名稱 -->
         <a-form-item :label="trans.fieldName" required>
           <a-input
@@ -494,9 +525,11 @@ export default {
       activityModalVisible: false,
       activitySaving:       false,
       editingActivity:      null,
+      bannerFileList:       [],
       activityForm: {
         name:             '',
         description:      '',
+        banner_url:       '',
         wager_per_chance: 100,
         total_slots:      1000,
         start_at:         null,
@@ -542,6 +575,12 @@ export default {
   },
 
   computed: {
+    uploadAction() {
+      return '/ex-admin/addons-webman-controller-IndexController/activityUpload';
+    },
+    uploadHeaders() {
+      return { authorization: localStorage.getItem('/admin_ex-admin-token') };
+    },
     machineCategoriesOptions() { return this.machine_categories || []; },
     gamePlatformsOptions()     { return this.game_platforms    || []; },
     prizeValueUnit() {
@@ -585,12 +624,16 @@ export default {
         ? {
             name:             record.name,
             description:      record.description || '',
+            banner_url:       record.banner_url || '',
             wager_per_chance: parseFloat(record.wager_per_chance),
             total_slots:      record.total_slots,
             start_at:         record.start_at,
             end_at:           record.end_at,
           }
-        : { name: '', description: '', wager_per_chance: 100, total_slots: 1000, start_at: null, end_at: null };
+        : { name: '', description: '', banner_url: '', wager_per_chance: 100, total_slots: 1000, start_at: null, end_at: null };
+      this.bannerFileList = record && record.banner_url
+        ? [{ uid: '-1', name: 'banner', status: 'done', url: record.banner_url }]
+        : [];
       this.activityModalVisible = true;
     },
 
@@ -683,6 +726,24 @@ ${wagerLine}
         return `獎品總數 ${prizeQty} 與機位數 ${record.total_slots} 不符，請先補齊獎品配置`;
       }
       return '';
+    },
+
+    beforeBannerUpload(file) {
+      const ok = ['image/jpeg', 'image/jpg', 'image/png'].includes(file.type);
+      if (!ok) this.$message.error('僅支援 JPG / PNG 格式');
+      const sizeOk = file.size / 1024 / 1024 < 5;
+      if (!sizeOk) this.$message.error('圖片大小不得超過 5MB');
+      return ok && sizeOk;
+    },
+
+    handleBannerChange({ file, fileList }) {
+      this.bannerFileList = fileList;
+      if (file.status === 'done') {
+        const url = file.response && file.response.data && file.response.data[0];
+        if (url) this.activityForm.banner_url = url;
+      } else if (file.status === 'removed') {
+        this.activityForm.banner_url = '';
+      }
     },
 
     handleCardMenu({ key }, activity) {
@@ -948,6 +1009,7 @@ ${wagerLine}
 
 /* 卡片 */
 .rpw-card { border-radius: 8px; }
+.rpw-card-cover { width: 100%; height: 140px; object-fit: cover; display: block; }
 .rpw-card-head { display: flex; align-items: center; overflow: hidden; }
 .rpw-card-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rpw-card-body { font-size: 13px; }
@@ -989,6 +1051,22 @@ ${wagerLine}
   align-items: center;
   margin-bottom: 6px;
 }
+
+/* 獎品列表項目 */
+.rpw-prize-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 12px;
+}
+.rpw-prize-lft { display: flex; align-items: center; overflow: hidden; flex: 1; min-width: 0; }
+.rpw-prize-nm  { color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpw-prize-vl  { color: #8c8c8c; margin-left: 3px; font-size: 11px; }
+.rpw-prize-rgt { display: flex; align-items: center; flex-shrink: 0; margin-left: 6px; }
+.rpw-prize-qt  { color: #595959; font-size: 12px; font-weight: 600; min-width: 28px; text-align: right; }
+.rpw-prize-empty { color: #bfbfbf; font-size: 12px; padding: 8px 0; text-align: center; }
 
 /* 活動 Drawer */
 .field-hint   { font-size: 11px; color: #8c8c8c; margin-top: 3px; }
