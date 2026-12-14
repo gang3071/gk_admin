@@ -801,6 +801,64 @@ class ChannelRedPacketActivityController
     }
 
     /**
+     * 取得指定活動的中獎記錄（分頁）
+     * @auth true
+     * @group channel
+     */
+    public function getActivityRecords()
+    {
+        $activityId   = Request::input('activity_id');
+        $page         = max(1, (int)Request::input('page', 1));
+        $pageSize     = min(50, max(10, (int)Request::input('page_size', 20)));
+        $playerUuid   = Request::input('player_uuid', '');
+        $prizeType    = Request::input('prize_type', '');
+        $departmentId = Admin::user()->department_id;
+
+        $activity = RedPacketActivity::where('id', $activityId)
+            ->where('department_id', $departmentId)
+            ->first();
+        if (!$activity) {
+            return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+        }
+
+        $query = RedPacketSlot::with('player')
+            ->where('activity_id', $activityId)
+            ->where('status', RedPacketSlot::STATUS_CLAIMED);
+
+        if ($playerUuid) {
+            $query->whereHas('player', fn($q) => $q->where('uuid', 'like', '%' . $playerUuid . '%'));
+        }
+        if ($prizeType) {
+            $query->where('prize_type', $prizeType);
+        }
+
+        $total   = $query->count();
+        $records = $query->orderBy('claimed_at', 'desc')
+            ->offset(($page - 1) * $pageSize)
+            ->limit($pageSize)
+            ->get();
+
+        $list = $records->map(fn($slot) => [
+            'id'                 => $slot->id,
+            'slot_index'         => $slot->slot_index,
+            'player_uuid'        => $slot->player->uuid ?? '-',
+            'player_name'        => $slot->player->name ?? '-',
+            'prize_type'         => $slot->prize_type,
+            'prize_value'        => $slot->prize_value,
+            'prize_name'         => $slot->prize_name ?? '',
+            'claimed_at'         => $slot->claimed_at,
+            'physical_delivered' => (bool)$slot->physical_delivered,
+        ]);
+
+        return Response::success([
+            'list'      => $list,
+            'total'     => $total,
+            'page'      => $page,
+            'page_size' => $pageSize,
+        ]);
+    }
+
+    /**
      * 取得紅包牆格子概覽（slot 狀態分佈）
      * @auth true
      * @group channel

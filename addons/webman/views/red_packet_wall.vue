@@ -90,6 +90,9 @@
                   <a-menu-item key="issue" :disabled="activity.status !== 'active'">
                     <send-outlined /> {{ trans.issueChance }}
                   </a-menu-item>
+                  <a-menu-item key="records">
+                    <file-text-outlined /> 中獎記錄
+                  </a-menu-item>
                 </a-menu>
               </template>
             </a-dropdown>
@@ -573,6 +576,81 @@
         </a-form-item>
       </a-form>
     </a-modal>
+    <!-- ── 中獎記錄 Drawer ──────────────────────────────────────────────────── -->
+    <a-drawer
+      v-model:visible="recordDrawerVisible"
+      :title="'中獎記錄 — ' + (recordActivity ? recordActivity.name : '')"
+      width="900"
+      placement="right"
+      destroyOnClose
+      @close="recordDrawerVisible = false"
+    >
+      <!-- 篩選列 -->
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px">
+        <a-input
+          v-model:value="recordFilter.player_uuid"
+          placeholder="玩家 UUID"
+          style="width:200px"
+          allow-clear
+          @pressEnter="() => { recordPage = 1; loadRecords(); }"
+        />
+        <a-select
+          v-model:value="recordFilter.prize_type"
+          placeholder="獎品類型"
+          style="width:130px"
+          allow-clear
+          @change="() => { recordPage = 1; loadRecords(); }"
+        >
+          <a-select-option value="balance">遊戲餘額</a-select-option>
+          <a-select-option value="points">積分</a-select-option>
+          <a-select-option value="lottery_ticket">摸獎券</a-select-option>
+          <a-select-option value="physical">實體獎品</a-select-option>
+          <a-select-option value="empty">空紅包</a-select-option>
+        </a-select>
+        <a-button type="primary" @click="() => { recordPage = 1; loadRecords(); }">搜尋</a-button>
+        <a-button @click="resetRecordFilter">重置</a-button>
+        <span style="color:#8c8c8c;font-size:13px;margin-left:4px">共 {{ recordTotal }} 筆記錄</span>
+      </div>
+
+      <a-table
+        :loading="recordLoading"
+        :data-source="recordList"
+        :columns="recordColumns"
+        :pagination="{
+          current: recordPage,
+          pageSize: recordPageSize,
+          total: recordTotal,
+          showSizeChanger: false,
+          size: 'small',
+        }"
+        @change="onRecordTableChange"
+        row-key="id"
+        size="small"
+        :scroll="{ x: 800 }"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'prize_type'">
+            <a-tag :color="prizeTypeColor(record.prize_type)">{{ prizeTypeText(record.prize_type) }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'prize_value'">
+            {{ record.prize_value > 0 ? record.prize_value : '-' }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <span v-if="record.prize_type !== 'physical'">-</span>
+            <a-tag v-else-if="record.physical_delivered" color="success">已寄出</a-tag>
+            <a-popconfirm
+              v-else
+              title="確定標記已寄出？"
+              @confirm="doMarkDelivered(record)"
+            >
+              <a-button type="link" size="small" :loading="!!markDelivering[record.id]">
+                標記已寄出
+              </a-button>
+            </a-popconfirm>
+          </template>
+        </template>
+      </a-table>
+    </a-drawer>
   </div>
 </template>
 
@@ -643,6 +721,26 @@ export default {
       issueChanceSaving:       false,
       issueChanceActivityId:   null,
       issueChanceForm: { player_uuid: '', count: 1 },
+
+      // 中獎記錄 Drawer
+      recordDrawerVisible: false,
+      recordActivity:      null,
+      recordLoading:       false,
+      recordList:          [],
+      recordTotal:         0,
+      recordPage:          1,
+      recordPageSize:      20,
+      recordFilter:        { player_uuid: '', prize_type: '' },
+      markDelivering:      {},
+      recordColumns: [
+        { title: '玩家 UUID', dataIndex: 'player_uuid', key: 'player_uuid', width: 160, ellipsis: true },
+        { title: '玩家名稱',  dataIndex: 'player_name',  key: 'player_name',  width: 110 },
+        { title: '獎品類型',  dataIndex: 'prize_type',   key: 'prize_type',   width: 110, align: 'center' },
+        { title: '獎品數值',  dataIndex: 'prize_value',  key: 'prize_value',  width: 90,  align: 'right' },
+        { title: '獎品名稱',  dataIndex: 'prize_name',   key: 'prize_name' },
+        { title: '領取時間',  dataIndex: 'claimed_at',   key: 'claimed_at',   width: 160 },
+        { title: '操作',      key: 'action',             width: 100, align: 'center' },
+      ],
 
       // 獎品欄定義（固定，不依賴 trans）
       prizeColumns: [
@@ -853,9 +951,10 @@ ${wagerLine}
     },
 
     handleCardMenu({ key }, activity) {
-      if (key === 'edit')   this.showActivityModal(activity);
-      if (key === 'scope')  this.showScopeModal(activity);
-      if (key === 'issue')  this.showIssueChanceModal(activity);
+      if (key === 'edit')    this.showActivityModal(activity);
+      if (key === 'scope')   this.showScopeModal(activity);
+      if (key === 'issue')   this.showIssueChanceModal(activity);
+      if (key === 'records') this.showRecordDrawer(activity);
     },
 
     async togglePrizeCard(activity) {
@@ -1085,6 +1184,78 @@ ${wagerLine}
         this.$message.error('操作失敗');
       } finally {
         this.issueChanceSaving = false;
+      }
+    },
+
+    // ── 中獎記錄 ─────────────────────────────────────────────────────────────
+
+    showRecordDrawer(activity) {
+      this.recordActivity      = activity;
+      this.recordFilter        = { player_uuid: '', prize_type: '' };
+      this.recordPage          = 1;
+      this.recordList          = [];
+      this.recordTotal         = 0;
+      this.recordDrawerVisible = true;
+      this.loadRecords();
+    },
+
+    async loadRecords() {
+      if (!this.recordActivity) return;
+      this.recordLoading = true;
+      try {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getActivityRecords',
+          method: 'get',
+          params: {
+            activity_id: this.recordActivity.id,
+            page:        this.recordPage,
+            page_size:   this.recordPageSize,
+            player_uuid: this.recordFilter.player_uuid || '',
+            prize_type:  this.recordFilter.prize_type  || '',
+          },
+        });
+        if (res.code === 200) {
+          this.recordList  = res.data.list  || [];
+          this.recordTotal = res.data.total || 0;
+        } else {
+          this.$message.error(res.message || '載入失敗');
+        }
+      } catch {
+        this.$message.error('載入失敗');
+      } finally {
+        this.recordLoading = false;
+      }
+    },
+
+    resetRecordFilter() {
+      this.recordFilter = { player_uuid: '', prize_type: '' };
+      this.recordPage   = 1;
+      this.loadRecords();
+    },
+
+    onRecordTableChange(pagination) {
+      this.recordPage = pagination.current;
+      this.loadRecords();
+    },
+
+    async doMarkDelivered(record) {
+      this.markDelivering = { ...this.markDelivering, [record.id]: true };
+      try {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/markPhysicalDelivered',
+          method: 'post',
+          data:   { id: record.id },
+        });
+        if (res.code === 200) {
+          this.$message.success(this.trans.msgMarkDeliveredSuccess || '已標記寄出');
+          this.loadRecords();
+        } else {
+          this.$message.error(res.message || '操作失敗');
+        }
+      } catch {
+        this.$message.error('操作失敗');
+      } finally {
+        this.markDelivering = { ...this.markDelivering, [record.id]: false };
       }
     },
   },
