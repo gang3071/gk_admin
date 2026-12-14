@@ -41,8 +41,10 @@ class ChannelRedPacketActivityController
             ->get(['id', 'name'])
             ->toArray();
 
-        // 電子遊戲平台
-        $gamePlatforms = GamePlatform::get(['id', 'name'])
+        // 電子遊戲平台（排除停用與軟刪除）
+        $gamePlatforms = GamePlatform::where('status', 1)
+            ->whereNull('deleted_at')
+            ->get(['id', 'name'])
             ->toArray();
 
         $trans = [
