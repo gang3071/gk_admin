@@ -37,21 +37,21 @@
     </a-empty>
 
     <!-- 卡片列表 -->
-    <a-row v-else :gutter="[16, 16]" style="margin-top:16px">
+    <a-row v-else :gutter="[24, 24]" style="margin-top:16px">
       <a-col
         v-for="activity in activities"
         :key="activity.id"
         :xs="24"
         :sm="24"
-        :md="12"
+        :md="24"
         :lg="12"
-        :xl="8"
-        :xxl="6"
+        :xl="12"
+        :xxl="8"
       >
         <a-card
           hoverable
           class="rpw-card"
-          :body-style="{ padding: '16px' }"
+          :body-style="{ padding: '20px 24px' }"
         >
           <!-- 宣傳圖 -->
           <template v-if="activity.banner_url" #cover>
@@ -99,10 +99,10 @@
             <div class="rpw-progress-row">
               <span class="rpw-progress-label">領取進度</span>
               <span class="rpw-progress-nums">
-                <strong style="color:#262626">{{ activity.real_claimed_count || 0 }}</strong>
-                <span style="color:#bfbfbf;margin:0 2px"> / </span>
+                <strong style="color:#262626;font-size:16px">{{ activity.real_claimed_count || 0 }}</strong>
+                <span style="color:#bfbfbf;margin:0 3px"> / </span>
                 <span style="color:#8c8c8c">{{ activity.total_slots }}</span>
-                <span style="color:#8c8c8c;font-size:11px"> 格</span>
+                <span style="color:#8c8c8c;font-size:12px"> 格</span>
               </span>
             </div>
             <a-progress
@@ -110,7 +110,7 @@
               :show-info="false"
               size="small"
               stroke-color="#ff4d4f"
-              style="margin-bottom:8px"
+              style="margin-bottom:14px"
             />
 
             <!-- 打碼門檻 -->
@@ -123,17 +123,17 @@
 
             <!-- 活動時間 -->
             <div class="rpw-info-row">
-              <clock-circle-outlined style="color:#52c41a;margin-right:4px;font-size:11px" />
+              <clock-circle-outlined style="color:#52c41a;margin-right:6px;font-size:13px" />
               <span class="rpw-info-label">開始</span>
               <span class="rpw-info-val">{{ activity.start_at || '立即生效' }}</span>
             </div>
             <div class="rpw-info-row">
-              <clock-circle-outlined style="color:#ff4d4f;margin-right:4px;font-size:11px" />
+              <clock-circle-outlined style="color:#ff4d4f;margin-right:6px;font-size:13px" />
               <span class="rpw-info-label">結束</span>
               <span class="rpw-info-val">{{ activity.end_at || '長期有效' }}</span>
             </div>
 
-            <a-divider style="margin:10px 0" />
+            <a-divider style="margin:14px 0" />
 
             <!-- 獎品配置摘要 + 展開按鈕 -->
             <div class="rpw-prize-summary">
@@ -208,11 +208,10 @@
             </div>
 
             <!-- 操作按鈕 -->
-            <a-divider style="margin:10px 0" />
+            <a-divider style="margin:14px 0" />
             <a-space wrap>
               <a-tooltip :title="activity.generated_at ? '已生成，不可再新增' : ''">
                 <a-button
-                  size="small"
                   :disabled="!!activity.generated_at"
                   @click.stop="showPrizeModal(activity)"
                 >
@@ -226,7 +225,6 @@
                   @confirm="doGenerate(activity)"
                 >
                   <a-button
-                    size="small"
                     type="primary"
                     :disabled="!!activity.generated_at || getPrizeTotalQty(activity.id) !== activity.total_slots"
                   >
@@ -239,7 +237,7 @@
                 :title="trans.confirmEnd"
                 @confirm="doEndActivity(activity)"
               >
-                <a-button size="small" danger>
+                <a-button danger>
                   <stop-outlined /> {{ trans.end }}
                 </a-button>
               </a-popconfirm>
@@ -248,7 +246,7 @@
                 :title="trans.confirmDelete"
                 @confirm="doDeleteActivity(activity)"
               >
-                <a-button size="small" danger>
+                <a-button danger>
                   <delete-outlined /> {{ trans.delete }}
                 </a-button>
               </a-popconfirm>
@@ -1008,31 +1006,31 @@ ${wagerLine}
 .rpw-chip-ed  { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
 
 /* 卡片 */
-.rpw-card { border-radius: 8px; }
-.rpw-card-cover { width: 100%; height: 140px; object-fit: cover; display: block; }
+.rpw-card { border-radius: 10px; }
+.rpw-card-cover { width: 100%; height: 200px; object-fit: cover; display: block; border-radius: 10px 10px 0 0; }
 .rpw-card-head { display: flex; align-items: center; overflow: hidden; }
-.rpw-card-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rpw-card-body { font-size: 13px; }
+.rpw-card-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpw-card-body { font-size: 14px; }
 
 /* 進度列 */
 .rpw-progress-row {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
-.rpw-progress-label { color: #8c8c8c; font-size: 12px; }
-.rpw-progress-nums  { font-size: 13px; }
+.rpw-progress-label { color: #8c8c8c; font-size: 13px; }
+.rpw-progress-nums  { font-size: 14px; }
 
 /* 資訊列 */
 .rpw-info-row {
   display: flex;
   align-items: center;
-  margin-bottom: 4px;
-  font-size: 12px;
+  margin-bottom: 7px;
+  font-size: 13px;
   color: #595959;
 }
-.rpw-info-label { color: #8c8c8c; min-width: 42px; }
+.rpw-info-label { color: #8c8c8c; min-width: 52px; }
 .rpw-info-val   { color: #262626; }
 
 /* 獎品摘要列 */
@@ -1040,16 +1038,16 @@ ${wagerLine}
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* 展開：獎品面板 */
-.rpw-prize-panel { margin-top: 10px; padding: 10px 12px; background: #fafafa; border-radius: 6px; }
+.rpw-prize-panel { margin-top: 12px; padding: 12px 16px; background: #fafafa; border-radius: 8px; }
 .rpw-prize-panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 /* 獎品列表項目 */
@@ -1057,16 +1055,16 @@ ${wagerLine}
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 5px 0;
+  padding: 8px 0;
   border-bottom: 1px solid #f0f0f0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rpw-prize-lft { display: flex; align-items: center; overflow: hidden; flex: 1; min-width: 0; }
 .rpw-prize-nm  { color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rpw-prize-vl  { color: #8c8c8c; margin-left: 3px; font-size: 11px; }
-.rpw-prize-rgt { display: flex; align-items: center; flex-shrink: 0; margin-left: 6px; }
-.rpw-prize-qt  { color: #595959; font-size: 12px; font-weight: 600; min-width: 28px; text-align: right; }
-.rpw-prize-empty { color: #bfbfbf; font-size: 12px; padding: 8px 0; text-align: center; }
+.rpw-prize-vl  { color: #8c8c8c; margin-left: 4px; font-size: 12px; }
+.rpw-prize-rgt { display: flex; align-items: center; flex-shrink: 0; margin-left: 8px; }
+.rpw-prize-qt  { color: #595959; font-size: 13px; font-weight: 600; min-width: 32px; text-align: right; }
+.rpw-prize-empty { color: #bfbfbf; font-size: 13px; padding: 10px 0; text-align: center; }
 
 /* 活動 Drawer */
 .field-hint   { font-size: 11px; color: #8c8c8c; margin-top: 3px; }
