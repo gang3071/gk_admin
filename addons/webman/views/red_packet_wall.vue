@@ -1,6 +1,7 @@
 <template>
   <div class="rpw-page">
-    <!-- 工具列 -->
+    <!-- 工具列 Panel -->
+    <div class="rpw-header-panel">
     <div class="rpw-toolbar">
       <a-space>
         <a-select v-model:value="filterStatus" style="width:110px" @change="loadActivities">
@@ -23,6 +24,7 @@
         <span class="rpw-chip rpw-chip-ed" v-if="endedCount">已結束 {{ endedCount }}</span>
       </a-space>
     </div>
+    </div><!-- /rpw-header-panel -->
 
     <!-- 活動列表 -->
     <!-- 空狀態 -->
@@ -1091,7 +1093,20 @@ ${wagerLine}
 
 <style scoped>
 /* 頁面 */
-.rpw-page { padding: 0; }
+.rpw-page {
+  background: #f0f2f5;
+  min-height: calc(100vh - 64px);
+  padding: 20px 24px;
+}
+
+/* 工具列 Panel */
+.rpw-header-panel {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
 
 /* 工具列 */
 .rpw-toolbar {
@@ -1116,7 +1131,8 @@ ${wagerLine}
 .rpw-chip-ed  { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
 
 /* 卡片 */
-.rpw-card { border-radius: 10px; }
+.rpw-card { border-radius: 10px; height: 100%; transition: box-shadow 0.2s, transform 0.2s; }
+.rpw-card:hover { box-shadow: 0 6px 20px rgba(0,0,0,0.12); transform: translateY(-2px); }
 .rpw-card-cover { width: 100%; height: 200px; object-fit: cover; display: block; border-radius: 10px 10px 0 0; }
 .rpw-card-head { display: flex; align-items: center; overflow: hidden; }
 .rpw-card-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
