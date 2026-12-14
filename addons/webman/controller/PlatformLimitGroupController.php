@@ -97,6 +97,14 @@ class PlatformLimitGroupController
                             $configInfo[] = "限红: {$min} - {$max}";
                         }
                     }
+                    // GW 平台显示限红范围
+                    elseif ($config['platform_code'] === 'GW') {
+                        if (isset($configData['min_bet_amount']) && isset($configData['max_bet_amount'])) {
+                            $min = $configData['min_bet_amount'];
+                            $max = $configData['max_bet_amount'];
+                            $configInfo[] = "限红: {$min} - {$max}";
+                        }
+                    }
                     // DG平台显示限红范围
                     elseif ($config['platform_code'] === 'DG') {
                         if (isset($configData['min']) && isset($configData['max'])) {
