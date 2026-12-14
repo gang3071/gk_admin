@@ -200,9 +200,11 @@
     <a-drawer
       v-model:visible="activityModalVisible"
       :title="editingActivity ? trans.edit : trans.createActivity"
-      :width="600"
+      width="600"
+      :body-style="{ paddingBottom: '80px' }"
       placement="right"
       destroyOnClose
+      @close="activityModalVisible = false"
     >
       <a-form :model="activityForm" layout="vertical">
         <!-- 活動名稱 -->
@@ -224,8 +226,9 @@
                 :precision="2"
                 style="width:100%"
                 :disabled="!!editingActivity && !!editingActivity.generated_at"
-                addon-after="元/次"
-              />
+              >
+                <template #addonAfter>元/次</template>
+              </a-input-number>
               <div class="field-hint">0 表示不透過打碼觸發</div>
             </a-form-item>
           </a-col>
@@ -237,8 +240,9 @@
                 :placeholder="trans.phTotalSlots"
                 style="width:100%"
                 :disabled="!!editingActivity && !!editingActivity.generated_at"
-                addon-after="格"
-              />
+              >
+                <template #addonAfter>格</template>
+              </a-input-number>
             </a-form-item>
           </a-col>
         </a-row>
@@ -249,9 +253,9 @@
             <a-form-item :label="trans.fieldStartAt">
               <a-date-picker
                 v-model:value="activityForm.start_at"
-                showTime
+                show-time
                 format="YYYY-MM-DD HH:mm:ss"
-                valueFormat="YYYY-MM-DD HH:mm:ss"
+                value-format="YYYY-MM-DD HH:mm:ss"
                 style="width:100%"
                 placeholder="不填則立即生效"
               />
@@ -261,9 +265,9 @@
             <a-form-item :label="trans.fieldEndAt">
               <a-date-picker
                 v-model:value="activityForm.end_at"
-                showTime
+                show-time
                 format="YYYY-MM-DD HH:mm:ss"
-                valueFormat="YYYY-MM-DD HH:mm:ss"
+                value-format="YYYY-MM-DD HH:mm:ss"
                 style="width:100%"
                 placeholder="不填則長期有效"
               />
@@ -290,16 +294,15 @@
         </a-form-item>
       </a-form>
 
-      <template #footer>
-        <div style="text-align:right">
-          <a-space>
-            <a-button @click="activityModalVisible = false">{{ trans.cancel }}</a-button>
-            <a-button type="primary" :loading="activitySaving" @click="submitActivity">
-              {{ trans.save }}
-            </a-button>
-          </a-space>
-        </div>
-      </template>
+      <!-- Drawer 底部操作列（與摸獎券相同的固定定位寫法） -->
+      <div class="drawer-footer">
+        <a-button @click="activityModalVisible = false" style="margin-right:8px">
+          {{ trans.cancel }}
+        </a-button>
+        <a-button type="primary" :loading="activitySaving" @click="submitActivity">
+          {{ trans.save }}
+        </a-button>
+      </div>
     </a-drawer>
 
     <!-- ── 獎品配置 Modal ────────────────────────────────────────────────────── -->
@@ -328,14 +331,17 @@
             :min="0"
             :precision="2"
             style="width:100%"
-            :addon-after="prizeValueUnit"
-          />
+          >
+            <template #addonAfter>{{ prizeValueUnit }}</template>
+          </a-input-number>
         </a-form-item>
         <a-form-item label="獎品名稱">
           <a-input v-model:value="prizeForm.prize_name" placeholder="選填，實體獎品才需要填寫" />
         </a-form-item>
         <a-form-item label="數量" required>
-          <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%" addon-after="個" />
+          <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%">
+            <template #addonAfter>個</template>
+          </a-input-number>
         </a-form-item>
         <a-form-item label="排序">
           <a-input-number v-model:value="prizeForm.sort" :min="0" style="width:100%" />
@@ -408,8 +414,9 @@
             :min="1"
             :max="100"
             style="width:100%"
-            addon-after="次"
-          />
+          >
+            <template #addonAfter>次</template>
+          </a-input-number>
         </a-form-item>
       </a-form>
     </a-modal>
@@ -921,6 +928,16 @@ ${wagerLine}
 .field-hint   { font-size: 11px; color: #8c8c8c; margin-top: 3px; }
 .desc-toolbar { display: flex; justify-content: space-between; align-items: center; }
 .desc-hint    { font-size: 12px; color: #8c8c8c; }
+.drawer-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  border-top: 1px solid #e8e8e8;
+  padding: 10px 16px;
+  background: #fff;
+  text-align: right;
+}
 
 /* 打碼範圍 Modal */
 .scope-title { font-weight: 600; margin-bottom: 8px; color: #444; font-size: 13px; }
