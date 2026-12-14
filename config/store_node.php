@@ -981,6 +981,25 @@ return [
         'url' => 'ex-admin/addons-webman-controller-StoreDishOrderController/form',
         'title' => '修改配置',
     ],
+    // ── 紅包牆中獎記錄（門店唯讀）────────────────────────────────────────────
+    [
+        'id'     => 'addons\webman\controller\StoreRedPacketController-',
+        'pid'    => 0,
+        'url'    => '',
+        'group'  => 'store',
+        'title'  => '紅包牆',
+        'children' => [],
+    ],
+    [
+        'id'     => 'addons\webman\controller\StoreRedPacketController\index',
+        'pid'    => 'addons\webman\controller\StoreRedPacketController-',
+        'action' => 'index',
+        'method' => 'get',
+        'group'  => 'store',
+        'url'    => 'ex-admin/addons-webman-controller-StoreRedPacketController/index',
+        'title'  => '中獎記錄',
+    ],
+
     [
         'id' => 'addons\webman\controller\StoreDishOrderController\reportItem',
         'pid' => 'addons\webman\controller\StoreDishController-',

@@ -1,0 +1,117 @@
+<?php
+
+namespace addons\webman\controller;
+
+use addons\webman\Admin;
+use addons\webman\model\RedPacketSlot;
+use ExAdmin\ui\component\grid\grid\Actions;
+use ExAdmin\ui\component\grid\grid\Filter;
+use ExAdmin\ui\component\grid\grid\Grid;
+use ExAdmin\ui\component\grid\tag\Tag;
+use ExAdmin\ui\support\Request;
+
+/**
+ * 門店後台 — 紅包牆中獎記錄（唯讀）
+ * @group store
+ */
+class StoreRedPacketController
+{
+    /**
+     * 中獎記錄列表
+     * @auth true
+     * @group store
+     */
+    public function index(): Grid
+    {
+        return Grid::create(new RedPacketSlot(), function (Grid $grid) {
+            $admin = Admin::user();
+
+            $grid->model()
+                ->with(['player', 'activity'])
+                ->where('status', RedPacketSlot::STATUS_CLAIMED)
+                // 門店只能看到自己店家玩家的中獎記錄
+                ->whereHas('player', function ($q) use ($admin) {
+                    $q->where('store_admin_id', $admin->id);
+                })
+                ->orderBy('claimed_at', 'desc');
+
+            $grid->title(admin_trans('red_packet.title.records'));
+            $grid->bordered(true);
+            $grid->autoHeight();
+
+            $filter = Request::input('ex_admin_filter', []);
+            if (!empty($filter['player_uuid'])) {
+                $grid->model()->whereHas('player', function ($q) use ($filter) {
+                    $q->where('uuid', 'like', '%' . $filter['player_uuid'] . '%');
+                });
+            }
+            if (!empty($filter['player_name'])) {
+                $grid->model()->whereHas('player', function ($q) use ($filter) {
+                    $q->where('name', 'like', '%' . $filter['player_name'] . '%');
+                });
+            }
+            if (!empty($filter['prize_type'])) {
+                $grid->model()->where('prize_type', $filter['prize_type']);
+            }
+
+            $grid->column('id', 'ID')->width(80)->align('center');
+            $grid->column('activity.name', admin_trans('red_packet.record.activity_name'))->width(200);
+            $grid->column('slot_index', '#')->width(80)->align('center');
+
+            $grid->column('player.uuid', admin_trans('red_packet.record.player_uuid'))
+                ->width(160)->align('center')->copy();
+            $grid->column('player.name', admin_trans('red_packet.record.player_name'))
+                ->width(120)->align('center');
+
+            $grid->column('prize_type', admin_trans('red_packet.record.prize_type'))
+                ->width(120)->align('center')
+                ->display(function ($val) {
+                    $map = [
+                        'balance'        => ['遊戲餘額', 'green'],
+                        'points'         => ['積分', 'blue'],
+                        'lottery_ticket' => ['摸獎券', 'purple'],
+                        'physical'       => ['實體獎品', 'orange'],
+                        'empty'          => ['空紅包', 'default'],
+                    ];
+                    [$text, $color] = $map[$val] ?? [$val, 'default'];
+                    return Tag::create($text)->color($color);
+                });
+
+            $grid->column('prize_value', admin_trans('red_packet.record.prize_value'))
+                ->width(100)->align('center')
+                ->display(function ($val, $row) {
+                    if ($row->prize_type === 'empty') return '-';
+                    return $val > 0 ? Tag::create(number_format($val, 2))->color('red') : '-';
+                });
+
+            $grid->column('prize_name', admin_trans('red_packet.record.prize_name'))->width(150);
+            $grid->column('claimed_at', admin_trans('red_packet.record.claimed_at'))
+                ->width(160)->align('center');
+
+            $grid->filter(function (Filter $filter) {
+                $filter->like()->text('player_uuid')
+                    ->placeholder(admin_trans('red_packet.placeholder.player_uuid'));
+                $filter->like()->text('player_name')
+                    ->placeholder(admin_trans('red_packet.record.player_name'));
+                $filter->eq()->select('prize_type')
+                    ->placeholder(admin_trans('red_packet.record.prize_type'))
+                    ->options([
+                        'balance'        => admin_trans('red_packet.prize.type_balance'),
+                        'points'         => admin_trans('red_packet.prize.type_points'),
+                        'lottery_ticket' => admin_trans('red_packet.prize.type_lottery'),
+                        'physical'       => admin_trans('red_packet.prize.type_physical'),
+                        'empty'          => admin_trans('red_packet.prize.type_empty'),
+                    ]);
+            });
+            $grid->expandFilter(false);
+
+            // 門店唯讀：所有操作隱藏
+            $grid->hideAdd();
+            $grid->hideDeleteSelection();
+            $grid->actions(function (Actions $actions) {
+                $actions->hideDel();
+                $actions->hideEdit();
+            });
+        });
+    }
+}
