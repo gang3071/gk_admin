@@ -526,35 +526,39 @@
         <span class="scope-hint">（不勾選 = 所有來源均計算）</span>
       </div>
       <a-row :gutter="16">
-        <!-- 鋼珠機台 -->
-        <a-col :span="8">
-          <div class="scope-sub-title"><shop-outlined /> 鋼珠機台類別</div>
-          <div v-if="steelBallCategories.length" class="scope-check-wrap">
-            <a-checkbox-group v-model:value="scopeMachineIds">
-              <div v-for="cat in steelBallCategories" :key="cat.id" class="scope-chk-row">
-                <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
-              </div>
+        <!-- 實體機台：鋼珠 + 斯洛 共用同一個 checkbox-group，避免互相覆蓋 -->
+        <a-col :span="16">
+          <div class="scope-sub-title"><shop-outlined /> 實體機台類別</div>
+          <div class="scope-check-wrap">
+            <a-checkbox-group v-model:value="scopeMachineIds" style="width:100%">
+              <a-row :gutter="8">
+                <a-col :span="12">
+                  <div class="scope-machine-type-label">鋼珠</div>
+                  <template v-if="steelBallCategories.length">
+                    <div v-for="cat in steelBallCategories" :key="cat.id" class="scope-chk-row">
+                      <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
+                    </div>
+                  </template>
+                  <span v-else style="color:#bfbfbf;font-size:12px">無鋼珠類別</span>
+                </a-col>
+                <a-col :span="12">
+                  <div class="scope-machine-type-label">斯洛</div>
+                  <template v-if="slotCategories.length">
+                    <div v-for="cat in slotCategories" :key="cat.id" class="scope-chk-row">
+                      <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
+                    </div>
+                  </template>
+                  <span v-else style="color:#bfbfbf;font-size:12px">無斯洛類別</span>
+                </a-col>
+              </a-row>
             </a-checkbox-group>
           </div>
-          <a-empty v-else description="無鋼珠類別" :image-size="40" />
-        </a-col>
-        <!-- 斯洛機台 -->
-        <a-col :span="8">
-          <div class="scope-sub-title"><shop-outlined /> 斯洛機台類別</div>
-          <div v-if="slotCategories.length" class="scope-check-wrap">
-            <a-checkbox-group v-model:value="scopeMachineIds">
-              <div v-for="cat in slotCategories" :key="cat.id" class="scope-chk-row">
-                <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
-              </div>
-            </a-checkbox-group>
-          </div>
-          <a-empty v-else description="無斯洛類別" :image-size="40" />
         </a-col>
         <!-- 電子遊戲平台 -->
         <a-col :span="8">
           <div class="scope-sub-title"><desktop-outlined /> 電子遊戲平台</div>
           <div v-if="gamePlatformsOptions.length" class="scope-check-wrap">
-            <a-checkbox-group v-model:value="scopePlatformIds">
+            <a-checkbox-group v-model:value="scopePlatformIds" style="width:100%">
               <div v-for="p in gamePlatformsOptions" :key="p.id" class="scope-chk-row">
                 <a-checkbox :value="p.id">{{ p.name }}</a-checkbox>
               </div>
@@ -1469,6 +1473,7 @@ ${wagerLine}
 .scope-title     { font-weight: 600; color: #262626; font-size: 13px; }
 .scope-sub-title { font-weight: 600; color: #595959; font-size: 12px; margin-bottom: 6px; }
 .scope-hint      { font-weight: 400; color: #8c8c8c; font-size: 12px; margin-left: 4px; }
-.scope-check-wrap { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px 12px; }
-.scope-chk-row   { padding: 4px 0; line-height: 1.4; }
+.scope-check-wrap        { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px 12px; }
+.scope-chk-row           { padding: 4px 0; line-height: 1.4; }
+.scope-machine-type-label { font-size: 11px; color: #8c8c8c; font-weight: 600; margin-bottom: 4px; letter-spacing: 0.5px; }
 </style>
