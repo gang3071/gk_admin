@@ -256,19 +256,21 @@ class PlatformLimitGroupConfigController
 
                     $form->number('config_data.min_bet_amount', '最小下注金额')
                         ->required()
-                        ->precision(2)
-                        ->min(0)
+                        ->precision(0)
+                        ->min(1)
+                        ->max(1000000)
                         ->value($configData['min_bet_amount'] ?? '')
-                        ->help('GW 平台最小下注金额')
-                        ->placeholder('例如：1.00');
+                        ->help('GW 平台最小下注金额(限整數，最小 1)')
+                        ->placeholder('例如：1');
 
                     $form->number('config_data.max_bet_amount', '最大下注金额')
                         ->required()
-                        ->precision(2)
-                        ->min(0)
+                        ->precision(0)
+                        ->min(1)
+                        ->max(1000000)
                         ->value($configData['max_bet_amount'] ?? '')
-                        ->help('GW 平台最大下注金额')
-                        ->placeholder('例如：10000.00');
+                        ->help('GW 平台最大下注金额(限整數，最大 100 萬)')
+                        ->placeholder('例如：10000');
                 });
             }
 
