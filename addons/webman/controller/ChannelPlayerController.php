@@ -180,25 +180,49 @@ class ChannelPlayerController
     {
         /** @var Channel $channel */
         $departmentId = Admin::user()->department_id;
-        $channel = Channel::query()->where('department_id', $departmentId)->first();
+        // 【B】渠道配置按渠道缓存 60s（同 playerOptions 策略）：配置几乎不变，每次省 1 次远程往返。
+        // 用 false 作「查过但没有」的哨兵——Cache::get 未命中也返回 null，
+        // 必须 === null 才是「没缓存」；命中 false 时还原成 null 给调用方
+        $channelCacheKey = 'channel_player_channel_' . $departmentId;
+        $channelCached = Cache::get($channelCacheKey);
+        if ($channelCached === null) {          // 未命中：查库并回填（查不到也缓存 false，防缓存穿透）
+            $channel = Channel::query()->where('department_id', $departmentId)->first();
+            Cache::set($channelCacheKey, $channel ?: false, 60);
+        } else {
+            $channel = $channelCached ?: null;  // 命中：false 哨兵还原为 null
+        }
         $page = Request::input('ex_admin_page', 1);
         $size = Request::input('ex_admin_size', 20);
         $requestFilter = Request::input('ex_admin_filter', []);
         $quickSearch = Request::input('quickSearch', '');
         $exAdminSortBy = Request::input('ex_admin_sort_by', '');
         $exAdminSortField = Request::input('ex_admin_sort_field', '');
+        // 主键/默认排序走主键倒序扫描可早停，维持单查询；其余排序键（表达式/展示列）走两阶段分页。
+        // 注意 $sortNeeds* 成立 ⇒ 必然两阶段，聚合 joinSub 只需存在于内层 id 查询：
+        // 外层展示值由「当前页批量补齐」覆盖，打码/彩金的大聚合不必算第二遍
+        $needDeferJoin = !empty($exAdminSortField) && !empty($exAdminSortBy) && $exAdminSortField !== 'id';
 
         // 数据时间筛选（用于电子游戏打码量统计）
         $dataTimeStart = $requestFilter['data_time_start'] ?? '';
         $dataTimeEnd = $requestFilter['data_time_end'] ?? '';
 
-        // 预加载渠道的 VIP 等级列表（用于筛选和显示）
-        $channelVipLevels = VipLevel::query()
-            ->where('department_id', $departmentId)
-            ->where('status', VipLevel::STATUS_ENABLED)
-            ->orderBy('sort', 'asc')
-            ->get(['id', 'name', 'sort', 'upgrade_bet_amount'])
-            ->keyBy('sort');
+        // 【B】渠道 VIP 等级列表（筛选下拉 / 等级名回退 / 下一等级计算都用它）按渠道缓存 60s。
+        // keyBy('sort') 后元素顺序 = 等级序：下方 $channelVipLevels->first() 取最低等级、
+        // $channelVipLevels->first(fn) 找下一等级，都依赖这个顺序；
+        // 缓存存 ->all()（带 sort 键的模型数组），取出后 collect() 还原，键序即等级序
+        $vipCacheKey = 'channel_player_vip_levels_' . $departmentId;
+        $vipCached = Cache::get($vipCacheKey);
+        if (!is_array($vipCached)) {
+            $channelVipLevels = VipLevel::query()
+                ->where('department_id', $departmentId)
+                ->where('status', VipLevel::STATUS_ENABLED)
+                ->orderBy('sort', 'asc')
+                ->get(['id', 'name', 'sort', 'upgrade_bet_amount'])
+                ->keyBy('sort');
+            Cache::set($vipCacheKey, $channelVipLevels->all(), 60);
+        } else {
+            $channelVipLevels = collect($vipCached);
+        }
         // 渠道最低等级（原 channel_min_vip 两个 join 的 PHP 等价物）
         $minVipLevel = $channelVipLevels->first();
         $minVipSort = (int)($minVipLevel->sort ?? 0);
@@ -231,6 +255,11 @@ class ChannelPlayerController
             'player_points.frozen_points',
             'player_points.total_points',
         ];
+        // 总条数随列表查询一并返回（MySQL8 窗口函数 COUNT(*) OVER()），免掉独立 count 的远程往返；
+        // 两阶段路径下窗口列挂在内层 id 查询上，外层 20 行不选（见分页段）
+        if (!$needDeferJoin) {
+            $selectFields[] = Db::raw('COUNT(*) OVER() AS __total');
+        }
 
         // 线下渠道：添加代理和店家字段
         if ($channel && $channel->is_offline == 1) {
@@ -269,12 +298,10 @@ class ChannelPlayerController
         $sortNeedsMachineBet = ($exAdminSortField === 'machine_bet_amount' && $exAdminSortBy !== '');
         $sortNeedsTotalBet = ($exAdminSortField === 'total_bet_amount' && $exAdminSortBy !== '');
 
-        // 主键/默认排序走主键倒序扫描可早停，维持单查询；其余排序键（表达式/展示列）走两阶段分页。
-        // 注意 $sortNeeds* 成立 ⇒ 必然两阶段，聚合 joinSub 只需存在于内层 id 查询：
-        // 外层展示值由「当前页批量补齐」覆盖，打码/彩金的大聚合不必算第二遍
-        $needDeferJoin = !empty($exAdminSortField) && !empty($exAdminSortBy) && $exAdminSortField !== 'id';
         // 内层/计数查询只挂「排序键需要 + 筛选需要」的 join：join 键无索引时
-        // 逐行全表探测才是排序超时主因，无关 join 能不挂一律不挂
+        // 逐行全表探测才是排序超时主因，无关 join 能不挂一律不挂。
+        // ⚠️ 这两个开关与 applyFilters() 中引用的表列一一对应，增删筛选字段时必须同步维护：
+        //    player_extend ← email / line / remark / id_number；recommend_promoter ← recommend_name
         $filterNeedsExtendJoin = !empty($requestFilter['email']) || !empty($requestFilter['line'])
             || !empty($requestFilter['remark']) || !empty($requestFilter['id_number']);
         $filterNeedsPromoterJoin = !empty($requestFilter['recommend_name']);
@@ -376,8 +403,8 @@ class ChannelPlayerController
         // 应用筛选条件
         $this->applyFilters($query, $requestFilter, $quickSearch, $id, true, $channel);
 
-        // count：只挂筛选用得到的 join（无筛选时零 join）。COUNT(DISTINCT player.id) 对行放大不敏感，
-        // 去掉无关 join 不改变结果，但省掉 join 键无索引时的逐行全表探测（每页固定开销）
+        // count 查询只在「翻页越界导致当前页无行」时兜底执行：正常流量的 total 由窗口函数
+        // COUNT(*) OVER() 随列表/内层查询一并返回，省掉独立 count 的远程往返
         $countQuery = Player::query()
             ->where('player.type', Player::TYPE_PLAYER)
             ->where('player.department_id', $departmentId);
@@ -388,9 +415,18 @@ class ChannelPlayerController
             $countQuery->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id');
         }
         $this->applyFilters($countQuery, $requestFilter, $quickSearch, $id, true, $channel);
-        $total = $countQuery->toBase()->distinct()->count('player.id');
+        // 兜底取总数（懒执行闭包：只有翻页越界时才会真跑这条 count，正常流量零开销）
+        $fetchTotalFallback = function () use ($countQuery, $filterNeedsExtendJoin, $filterNeedsPromoterJoin) {
+            $base = (clone $countQuery)->toBase();   // clone 防止聚合子句污染原 builder
+            // 【D】无 join 时一行即一个玩家，普通 count 即可（DISTINCT 多一次去重开销）；
+            //     有 join 时保留 DISTINCT 防 1:N 行放大
+            return ($filterNeedsExtendJoin || $filterNeedsPromoterJoin)
+                ? (int)$base->distinct()->count('player.id')
+                : (int)$base->count('player.id');
+        };
 
         // 执行分页查询
+        // 排序应用器：有排序参数按映射后的排序键（$actualSortField）排序，否则默认主键倒序；两条路径共用
         $applySort = function ($query) use ($exAdminSortField, $exAdminSortBy, $actualSortField) {
             if (!empty($exAdminSortField) && !empty($exAdminSortBy)) {
                 $query->orderBy($actualSortField, $exAdminSortBy);
@@ -398,13 +434,15 @@ class ChannelPlayerController
                 $query->orderBy('player.id', 'desc');
             }
         };
+        // total 初值 0：page=1 且结果为空时窗口列取不到值，下方兜底只覆盖 page>1 的越界场景
+        $total = 0;
         if ($needDeferJoin) {
             // ✅ 两阶段分页（deferred join）：内层窄查询只查 player.id 并按排序键取一页 id，
             //    外层按 id 回表取整行、按内层顺序还原（仅 20 行）。
             //    内层 join 只挂「排序键需要的」+「筛选条件需要的」——join 键无索引时
             //    逐行全表探测是排序超时主因（vip 排序内层只剩 player 扫描 + vip_level 主键探测）。
             $idQuery = Player::query()
-                ->select('player.id')
+                ->select('player.id', Db::raw('COUNT(*) OVER() AS __total'))  // __total：MySQL8 窗口列，全量计数随页行返回
                 ->where('player.type', Player::TYPE_PLAYER)
                 ->where('player.department_id', $departmentId);
             if ($exAdminSortField === 'vip_level_name') {
@@ -425,7 +463,12 @@ class ChannelPlayerController
             $applySortJoins($idQuery);
             $this->applyFilters($idQuery, $requestFilter, $quickSearch, $id, true, $channel);
             $applySort($idQuery);
-            $pageIds = $idQuery->forPage($page, $size)->pluck('player.id');
+            // 用 get() 而非 pluck()：__total 窗口列要随行带回来
+            $idRows = $idQuery->forPage($page, $size)->get();
+            $pageIds = $idRows->pluck('id');
+            // 【C】total = 窗口函数对筛选全集的计数（在 LIMIT 截断前就算好，不随页变化）；
+            //     当前页无行时窗口列取不到 → 0，由下方兜底闭包补
+            $total = $idRows->isNotEmpty() ? (int)$idRows->first()->__total : 0;
 
             // 外层只回表 20 行并按内层顺序还原（不重新排序：聚合排序键的 joinSub 不在外层，
             // 展示值由下方批量补齐覆盖）
@@ -438,9 +481,23 @@ class ChannelPlayerController
         } else {
             $applySort($query);
             $list = $query->forPage($page, $size)->get()->toArray();
+            if (!empty($list)) {
+                // 【C】total 取窗口列（筛选全集计数），与两阶段路径同口径
+                $total = (int)($list[0]['__total'] ?? 0);
+            }
+            // __total 只是查询产物，逐行摘掉，别带进展示数据
+            foreach ($list as &$rowItem) {
+                unset($rowItem['__total']);
+            }
+            unset($rowItem);
         }
 
-        // ✅ 当前页批量补齐：余额/爆机(Redis) + 彩金/电子打码/钱包锁 + VIP 展示字段
+        // 翻页越界（当前页无行）时窗口函数拿不到 total，退回独立 count 兜底
+        if (empty($list) && $page > 1) {
+            $total = $fetchTotalFallback();
+        }
+
+        // ✅ 当前页批量补齐：余额/爆机（Redis 批量 mget）+ 六类统计（UNION ALL 一条查询）+ VIP 展示字段回退
         if (!empty($list)) {
             $playerIds = array_column($list, 'id');
 
@@ -448,57 +505,102 @@ class ChannelPlayerController
             $balances = WalletService::getBatchBalance($playerIds, PlayerPlatformCash::PLATFORM_SELF);
             $crashStatuses = WalletService::getBatchCrashStatus($playerIds, PlayerPlatformCash::PLATFORM_SELF);
 
-            // 彩金累计（仅当前页；口径与原 SQL 子查询一致：status = 1）
-            $lotteryByPlayer = PlayerLotteryRecord::query()
-                ->whereIn('player_id', $playerIds)
+            // ✅ 六类统计一次 UNION ALL 取齐（原彩金/电子/机台/钱包锁/保级/体验券 6 次远程往返 → 1 次）。
+            //    各分支统一 (tag, player_id, v1, v2)，语义按 tag 区分：
+            //    lottery/ele/machine = v1 聚合值；locked = v1 钱包锁；
+            //    period = v1 周期打码、v2 携带 vip_level_id；exp = v1 已领、v2 已用
+            $statsRows = PlayerLotteryRecord::query()   // 分支1 彩金累计：status=1，口径同原彩金批量补齐
+                ->selectRaw("'lottery' AS tag, player_id, COALESCE(SUM(amount), 0) AS v1, 0 AS v2")
                 ->where('status', 1)
+                ->whereIn('player_id', $playerIds)
                 ->groupBy('player_id')
-                ->selectRaw('player_id, COALESCE(SUM(amount), 0) as total_amount')
-                ->pluck('total_amount', 'player_id');
+                ->toBase()
+                // 分支2 电子游戏打码：剔除已取消订单，created_at 时间窗可选（数据时间筛选）
+                ->unionAll(
+                    PlayGameRecord::query()
+                        ->selectRaw("'ele' AS tag, player_id, COALESCE(SUM(bet), 0) AS v1, 0 AS v2")
+                        ->where('settlement_status', '!=', PlayGameRecord::SETTLEMENT_STATUS_CANCELLED)
+                        ->when(!empty($dataTimeStart), function ($q) use ($dataTimeStart) {
+                            $q->where('created_at', '>=', $dataTimeStart);
+                        })
+                        ->when(!empty($dataTimeEnd), function ($q) use ($dataTimeEnd) {
+                            $q->where('created_at', '<=', $dataTimeEnd);
+                        })
+                        ->whereIn('player_id', $playerIds)
+                        ->groupBy('player_id')
+                        ->toBase()
+                )
+                // 分支3 机台打码：chip_amount 求和，created_at 时间窗可选
+                ->unionAll(
+                    PlayerGameLog::query()
+                        ->selectRaw("'machine' AS tag, player_id, COALESCE(SUM(chip_amount), 0) AS v1, 0 AS v2")
+                        ->when(!empty($dataTimeStart), function ($q) use ($dataTimeStart) {
+                            $q->where('created_at', '>=', $dataTimeStart);
+                        })
+                        ->when(!empty($dataTimeEnd), function ($q) use ($dataTimeEnd) {
+                            $q->where('created_at', '<=', $dataTimeEnd);
+                        })
+                        ->whereIn('player_id', $playerIds)
+                        ->groupBy('player_id')
+                        ->toBase()
+                )
+                // 分支4 钱包锁状态：一人一行无需聚合，v1 即 wallet_locked
+                ->unionAll(
+                    PlayerPlatformCash::query()
+                        ->selectRaw("'locked' AS tag, player_id, wallet_locked AS v1, 0 AS v2")
+                        ->where('platform_id', PlayerPlatformCash::PLATFORM_SELF)
+                        ->whereIn('player_id', $playerIds)
+                        ->toBase()
+                )
+                // 分支5 保级周期打码：一人可有多条活跃周期（不聚合），v2 携带 vip_level_id 供拆分对齐
+                ->unionAll(
+                    PlayerVipPeriod::query()
+                        ->selectRaw("'period' AS tag, player_id, period_bet_amount AS v1, vip_level_id AS v2")
+                        ->where('period_type', PlayerVipPeriod::PERIOD_TYPE_RETAIN)
+                        ->where('status', PlayerVipPeriod::STATUS_ACTIVE)
+                        ->whereIn('player_id', $playerIds)
+                        ->toBase()
+                )
+                // 分支6 体验券：v1=已领取总数，v2=已使用数。
+                //    口径唯一出处是 TicketRecord::experienceStatsQuery()（含 SoftDeletes/DataPermissions 作用域），
+                //    派生表包一层只为套 union 的列形 (tag, player_id, v1, v2)，聚合口径不在本文件重复书写
+                ->unionAll(
+                    Db::query()
+                        ->fromSub(TicketRecord::experienceStatsQuery($playerIds)->toBase(), 'exp_stats')
+                        ->selectRaw("'exp' AS tag, player_id, claimed_count AS v1, used_count AS v2")
+                )
+                ->get();
 
-            // 电子游戏打码量（仅当前页，支持数据时间筛选；未排序时不在主查询聚合）
-            // 电子打码量：过滤结算状态为已取消的订单
-            $eleQuery = PlayGameRecord::query()->whereIn('player_id', $playerIds)
-                ->where('settlement_status', '!=', PlayGameRecord::SETTLEMENT_STATUS_CANCELLED);
-            if (!empty($dataTimeStart)) {
-                $eleQuery->where('created_at', '>=', $dataTimeStart);
+            // 按 tag 把 UNION 结果拆回六个变量；变量形态与拆分前完全一致，下方行循环无需感知 UNION
+            $lotteryByPlayer = [];
+            $electronicBetByPlayer = [];
+            $machineBetByPlayer = [];
+            $walletLockedByPlayer = [];
+            $periodBetMap = [];
+            $experienceByPlayer = [];
+            foreach ($statsRows as $statRow) {
+                switch ($statRow->tag) {
+                    case 'lottery':     // v1 = 彩金累计
+                        $lotteryByPlayer[$statRow->player_id] = (float)$statRow->v1;
+                        break;
+                    case 'ele':         // v1 = 电子游戏打码累计
+                        $electronicBetByPlayer[$statRow->player_id] = (float)$statRow->v1;
+                        break;
+                    case 'machine':     // v1 = 机台打码累计
+                        $machineBetByPlayer[$statRow->player_id] = (float)$statRow->v1;
+                        break;
+                    case 'locked':      // v1 = 钱包锁（0/1）
+                        $walletLockedByPlayer[$statRow->player_id] = (int)$statRow->v1;
+                        break;
+                    case 'period':
+                        // v1 = 保级周期打码；一人可有多条活跃保级周期，按 player_id + vip_level_id（v2）对齐
+                        $periodBetMap[$statRow->player_id . '_' . (int)$statRow->v2] = (float)$statRow->v1;
+                        break;
+                    case 'exp':         // v1 = 已领取，v2 = 已使用
+                        $experienceByPlayer[$statRow->player_id] = ['claimed' => (int)$statRow->v1, 'used' => (int)$statRow->v2];
+                        break;
+                }
             }
-            if (!empty($dataTimeEnd)) {
-                $eleQuery->where('created_at', '<=', $dataTimeEnd);
-            }
-            $electronicBetByPlayer = $eleQuery->groupBy('player_id')
-                ->selectRaw('player_id, COALESCE(SUM(bet), 0) as total_bet')
-                ->pluck('total_bet', 'player_id');
-
-            // 机台打码量（仅当前页，支持数据时间筛选）
-            $machineQuery = PlayerGameLog::query()->whereIn('player_id', $playerIds);
-            if (!empty($dataTimeStart)) {
-                $machineQuery->where('created_at', '>=', $dataTimeStart);
-            }
-            if (!empty($dataTimeEnd)) {
-                $machineQuery->where('created_at', '<=', $dataTimeEnd);
-            }
-            $machineBetByPlayer = $machineQuery->groupBy('player_id')
-                ->selectRaw('player_id, COALESCE(SUM(chip_amount), 0) as total_chip')
-                ->pluck('total_chip', 'player_id');
-
-            // 钱包锁定状态（仅当前页）
-            $walletLockedByPlayer = PlayerPlatformCash::query()
-                ->where('platform_id', PlayerPlatformCash::PLATFORM_SELF)
-                ->whereIn('player_id', $playerIds)
-                ->pluck('wallet_locked', 'player_id');
-
-            // 保级周期打码量（仅当前页；口径同原 join：retain + 进行中 + 按 vip_level_id 对齐）
-            // 移出主查询既少一个 join，也消除一人多条活跃周期时的行放大
-            $periodBetMap = PlayerVipPeriod::query()
-                ->whereIn('player_id', $playerIds)
-                ->where('period_type', PlayerVipPeriod::PERIOD_TYPE_RETAIN)
-                ->where('status', PlayerVipPeriod::STATUS_ACTIVE)
-                ->get(['player_id', 'vip_level_id', 'period_bet_amount'])
-                ->keyBy(fn ($row) => $row->player_id . '_' . $row->vip_level_id);
-
-            // 体验券：已领取/已使用（仅当前页批量补齐）
-            $experienceByPlayer = TicketRecord::experienceStatsByPlayer($playerIds);
             $experienceTotalLimit = (int)(config('voucher.experience.total_limit') ?? 5);
 
             foreach ($list as &$item) {
@@ -518,8 +620,7 @@ class ChannelPlayerController
 
                 // 保级周期打码量：与原 join 一致，按 player_id + vip_level_id 对齐
                 $periodBetKey = $item['id'] . '_' . (int)($item['vip_level_id'] ?? 0);
-                $periodBetRow = $periodBetMap->get($periodBetKey);
-                $item['period_bet_amount'] = floatval($periodBetRow->period_bet_amount ?? 0);
+                $item['period_bet_amount'] = floatval($periodBetMap[$periodBetKey] ?? 0);
 
                 // VIP 展示字段：等级名/升级要求缺失时回退渠道最低等级（对齐原 COALESCE 语义）
                 if ($minVipLevel) {
