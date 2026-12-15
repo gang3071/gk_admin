@@ -275,14 +275,8 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.cannot_delete_active'), 400);
         }
 
-        Db::beginTransaction();
         try {
-            RedPacketSlot::where('activity_id', $id)->delete();
-            RedPacketChance::where('activity_id', $id)->delete();
-            RedPacketPrizeConfig::where('activity_id', $id)->delete();
-            RedPacketWagerScope::where('activity_id', $id)->delete();
             $activity->delete();
-            Db::commit();
 
             // 清除此活動相關的 Redis 快取
             \support\Redis::del("gk_work:red_packet:remaining:{$id}");
@@ -291,7 +285,6 @@ class ChannelRedPacketActivityController
 
             return Response::success([], admin_trans('red_packet.message.delete_success'));
         } catch (\Exception $e) {
-            Db::rollBack();
             Log::error('[RedPacket] deleteActivity error', ['id' => $id, 'error' => $e->getMessage()]);
             return Response::success([], $e->getMessage(), 500);
         }

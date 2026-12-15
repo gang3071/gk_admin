@@ -5,10 +5,11 @@ namespace addons\webman\model;
 use addons\webman\traits\HasDateTimeFormatter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RedPacketActivity extends Model
 {
-    use HasDateTimeFormatter;
+    use SoftDeletes, HasDateTimeFormatter;
 
     const STATUS_DRAFT  = 'draft';
     const STATUS_ACTIVE = 'active';
