@@ -108,13 +108,15 @@ class StorePlayerBehaviorController
             ->get();
 
         $loginRecords = PlayerLoginRecord::query()
+            ->offDataAuth()
             ->where('player_id', $playerId)
             ->orderByDesc('created_at')
             ->limit(20)
             ->get(['created_at', 'ip', 'country_name', 'city_name']);
 
-        $loginTotal = PlayerLoginRecord::query()->where('player_id', $playerId)->count();
+        $loginTotal = PlayerLoginRecord::query()->offDataAuth()->where('player_id', $playerId)->count();
         $lastLogin = PlayerLoginRecord::query()
+            ->offDataAuth()
             ->where('player_id', $playerId)
             ->orderByDesc('created_at')
             ->first(['ip', 'country_name', 'city_name']);
@@ -124,6 +126,7 @@ class StorePlayerBehaviorController
         $machineAll = [];
         if (!empty($machineIds)) {
             $machineAll = PlayerGameLog::query()
+                ->offDataAuth()
                 ->join('machine', 'machine.id', '=', 'player_game_log.machine_id')
                 ->join('machine_category', 'machine_category.id', '=', 'machine.cate_id')
                 ->join('game_type', 'game_type.id', '=', 'machine_category.game_id')
