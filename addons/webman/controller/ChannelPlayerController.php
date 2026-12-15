@@ -309,7 +309,10 @@ class ChannelPlayerController
                 $query->leftjoin('admin_users as agent_admin', 'player.agent_admin_id', '=', 'agent_admin.id')
                     ->leftjoin('admin_users as store_admin', 'player.store_admin_id', '=', 'store_admin.id');
             })
-            ->where('player.type', Player::TYPE_PLAYER);
+            ->where('player.type', Player::TYPE_PLAYER)
+            // 只看本渠道玩家（聚合 joinSub 同口径）：缺这条件时全库玩家都会进扫描/排序，
+            // 正式库多渠道共库下 N 巨大，是排序超时的主因
+            ->where('player.department_id', $departmentId);
 
         // 排序专用聚合 join（带部门过滤，只聚合本渠道玩家）；仅两阶段分页的内层 id 查询挂载
         // （外层展示值由当前页批量补齐覆盖，不重复物化大聚合）
@@ -375,7 +378,9 @@ class ChannelPlayerController
 
         // count：只挂筛选用得到的 join（无筛选时零 join）。COUNT(DISTINCT player.id) 对行放大不敏感，
         // 去掉无关 join 不改变结果，但省掉 join 键无索引时的逐行全表探测（每页固定开销）
-        $countQuery = Player::query()->where('player.type', Player::TYPE_PLAYER);
+        $countQuery = Player::query()
+            ->where('player.type', Player::TYPE_PLAYER)
+            ->where('player.department_id', $departmentId);
         if ($filterNeedsExtendJoin) {
             $countQuery->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id');
         }
@@ -400,7 +405,8 @@ class ChannelPlayerController
             //    逐行全表探测是排序超时主因（vip 排序内层只剩 player 扫描 + vip_level 主键探测）。
             $idQuery = Player::query()
                 ->select('player.id')
-                ->where('player.type', Player::TYPE_PLAYER);
+                ->where('player.type', Player::TYPE_PLAYER)
+                ->where('player.department_id', $departmentId);
             if ($exAdminSortField === 'vip_level_name') {
                 $idQuery->leftjoin('vip_level', 'player.vip_level_id', '=', 'vip_level.id');
             }
