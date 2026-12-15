@@ -6,6 +6,7 @@ use addons\webman\Admin;
 use addons\webman\model\AdminDepartment;
 use addons\webman\model\AdminUser;
 use addons\webman\model\GamePlatform;
+use addons\webman\model\GameType;
 use addons\webman\model\MachineCategory;
 use addons\webman\model\Player;
 use addons\webman\model\RedPacketActivity;
@@ -37,9 +38,10 @@ class ChannelRedPacketActivityController
     {
         $departmentId = Admin::user()->department_id;
 
-        // 機台類別（供打碼範圍設定使用）
+        // 機台類別：只取鋼珠(2)和斯洛(1)，排除捕魚(3)及電子遊戲(9)
         $machineCategories = MachineCategory::where('status', 1)
             ->whereNull('deleted_at')
+            ->whereIn('game_id', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
             ->get(['id', 'name'])
             ->toArray();
 
