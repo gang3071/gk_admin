@@ -268,12 +268,20 @@ class ChannelPlayerController
         $sortNeedsMachineBet = ($exAdminSortField === 'machine_bet_amount' && $exAdminSortBy !== '');
         $sortNeedsTotalBet = ($exAdminSortField === 'total_bet_amount' && $exAdminSortBy !== '');
 
+        // 主键/默认排序走主键倒序扫描可早停，维持单查询；其余排序键（表达式/展示列）走两阶段分页。
+        // 注意 $sortNeeds* 成立 ⇒ 必然两阶段，聚合 joinSub 只需存在于内层 id 查询：
+        // 外层展示值由「当前页批量补齐」覆盖，打码/彩金的大聚合不必算第二遍
+        $needDeferJoin = !empty($exAdminSortField) && !empty($exAdminSortBy) && $exAdminSortField !== 'id';
+        // 内层/计数查询只挂「排序键需要 + 筛选需要」的 join：join 键无索引时
+        // 逐行全表探测才是排序超时主因，无关 join 能不挂一律不挂
+        $filterNeedsExtendJoin = !empty($requestFilter['email']) || !empty($requestFilter['line'])
+            || !empty($requestFilter['remark']) || !empty($requestFilter['id_number']);
+        $filterNeedsPromoterJoin = !empty($requestFilter['recommend_name']);
+
         if ($sortNeedsLottery) {
-            $selectFields[] = 'lottery_stats.lottery_amount';
             $sortFieldMapping['lottery_amount'] = 'lottery_stats.lottery_amount';
         }
         if ($sortNeedsElectronicBet || $sortNeedsTotalBet) {
-            $selectFields[] = 'electronic_game_stats.electronic_game_bet_amount';
             $sortFieldMapping['electronic_game_bet_amount'] = 'electronic_game_stats.electronic_game_bet_amount';
         }
         if ($sortNeedsMachineBet || $sortNeedsTotalBet) {
@@ -302,7 +310,8 @@ class ChannelPlayerController
             })
             ->where('player.type', Player::TYPE_PLAYER);
 
-        // 排序专用聚合 join（带部门过滤，只聚合本渠道玩家）；主查询与两阶段分页的内层 id 查询共用
+        // 排序专用聚合 join（带部门过滤，只聚合本渠道玩家）；仅两阶段分页的内层 id 查询挂载
+        // （外层展示值由当前页批量补齐覆盖，不重复物化大聚合）
         $applySortJoins = function ($query) use ($sortNeedsLottery, $sortNeedsElectronicBet, $sortNeedsTotalBet, $sortNeedsMachineBet, $departmentId, $dataTimeStart, $dataTimeEnd) {
             if ($sortNeedsLottery) {
                 $query->leftJoinSub(
@@ -359,16 +368,19 @@ class ChannelPlayerController
                 });
             }
         };
-        $applySortJoins($query);
 
         // 应用筛选条件
         $this->applyFilters($query, $requestFilter, $quickSearch, $id, true, $channel);
 
-        // count：只保留筛选会用到的 join，不带聚合/展示 join
-        $countQuery = Player::query()
-            ->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id')
-            ->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id')
-            ->where('player.type', Player::TYPE_PLAYER);
+        // count：只挂筛选用得到的 join（无筛选时零 join）。COUNT(DISTINCT player.id) 对行放大不敏感，
+        // 去掉无关 join 不改变结果，但省掉 join 键无索引时的逐行全表探测（每页固定开销）
+        $countQuery = Player::query()->where('player.type', Player::TYPE_PLAYER);
+        if ($filterNeedsExtendJoin) {
+            $countQuery->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id');
+        }
+        if ($filterNeedsPromoterJoin) {
+            $countQuery->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id');
+        }
         $this->applyFilters($countQuery, $requestFilter, $quickSearch, $id, true, $channel);
         $total = $countQuery->toBase()->distinct()->count('player.id');
 
@@ -380,33 +392,42 @@ class ChannelPlayerController
                 $query->orderBy('player.id', 'desc');
             }
         };
-        // 主键排序走主键倒序扫描可早停，维持单查询；其余排序键（如 vip_level_name → COALESCE(vip_level.sort,x)）
-        // 是表达式/展示列，用不上索引，直接对宽行（player.* + 各展示 join）全量 filesort 会拖垮页面
-        $needDeferJoin = !empty($exAdminSortField) && !empty($exAdminSortBy) && $exAdminSortField !== 'id';
-
         if ($needDeferJoin) {
-            // ✅ 两阶段分页（deferred join）：内层窄查询只查 player.id 并按排序键取一页 id
-            //    （filesort 代价与行宽无关），外层按 id 回表取整行（20 行，排序忽略不计）。
-            //    排序键依赖的 join 只在对应排序时挂载，避免无谓的逐行探测。
+            // ✅ 两阶段分页（deferred join）：内层窄查询只查 player.id 并按排序键取一页 id，
+            //    外层按 id 回表取整行、按内层顺序还原（仅 20 行）。
+            //    内层 join 只挂「排序键需要的」+「筛选条件需要的」——join 键无索引时
+            //    逐行全表探测是排序超时主因（vip 排序内层只剩 player 扫描 + vip_level 主键探测）。
             $idQuery = Player::query()
                 ->select('player.id')
-                ->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id')
-                ->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id')
                 ->where('player.type', Player::TYPE_PLAYER);
             if ($exAdminSortField === 'vip_level_name') {
                 $idQuery->leftjoin('vip_level', 'player.vip_level_id', '=', 'vip_level.id');
             }
+            $extendSortFields = ['subtotal', 'recharge_amount', 'withdraw_amount', 'machine_put_point',
+                'pending_cashback_amount', 'total_cashback_amount',
+                'pending_children_cashback_amount', 'total_children_cashback_amount'];
+            if ($filterNeedsExtendJoin || in_array($exAdminSortField, $extendSortFields, true)) {
+                $idQuery->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id');
+            }
             if (in_array($exAdminSortField, ['available_points', 'frozen_points', 'total_points'], true)) {
                 $idQuery->leftjoin('player_points', 'player.id', '=', 'player_points.player_id');
+            }
+            if ($filterNeedsPromoterJoin) {
+                $idQuery->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id');
             }
             $applySortJoins($idQuery);
             $this->applyFilters($idQuery, $requestFilter, $quickSearch, $id, true, $channel);
             $applySort($idQuery);
             $pageIds = $idQuery->forPage($page, $size)->pluck('player.id');
 
-            $query->whereIn('player.id', $pageIds);
-            $applySort($query);
-            $list = $query->get()->toArray();
+            // 外层只回表 20 行并按内层顺序还原（不重新排序：聚合排序键的 joinSub 不在外层，
+            // 展示值由下方批量补齐覆盖）
+            $rows = $query->whereIn('player.id', $pageIds)->get()->keyBy('id');
+            $list = collect($pageIds)
+                ->map(fn ($pid) => $rows->get($pid))
+                ->filter()
+                ->values()
+                ->toArray();
         } else {
             $applySort($query);
             $list = $query->forPage($page, $size)->get()->toArray();
