@@ -28,6 +28,29 @@ class StorePlayerBehaviorExporter extends Excel
             'player.created_at' => admin_trans('player_behavior.fields.register_at'),
         ];
 
-        return parent::columns($fixed);
+        $result = parent::columns($fixed);
+
+        // 加寬欄位，避免 UUID、時間、機台名稱等被截斷
+        $widths = [
+            'player.uuid' => 26,
+            'player.name' => 20,
+            'player_source' => 12,
+            'behavior_tag' => 16,
+            'last_active_at' => 22,
+            'inactive_days' => 14,
+            'login_days_30d' => 18,
+            'machine_cnt_30d' => 18,
+            'game_cnt_30d' => 18,
+            'top_slot_cnt_machine_name' => 34,
+            'top_cnt_platform_name' => 28,
+            'player.created_at' => 22,
+        ];
+        $index = 1;
+        foreach ($fixed as $field => $title) {
+            $this->sheet->getColumnDimensionByColumn($index)->setWidth($widths[$field] ?? 18);
+            $index++;
+        }
+
+        return $result;
     }
 }

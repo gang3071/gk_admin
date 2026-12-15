@@ -67,7 +67,7 @@ class StorePlayerBehaviorController
      * @auth true
      * @group store
      */
-    public function detail(): Detail
+    public function detail(): Card
     {
         $playerId = (int)Request::input('player_id');
         $storeId = (int)Admin::user()->id;
@@ -151,7 +151,7 @@ class StorePlayerBehaviorController
         $machineTop3Html = $this->buildMachineTop3Html($machineStats);
         $platformTop3Html = $this->buildPlatformTop3Html($platformStats);
 
-        return Detail::create($summary, function (Detail $detail) use ($machineHtml, $platformHtml, $loginHtml, $machineTop3Html, $platformTop3Html, $loginTotal, $lastLogin) {
+        $basicDetail = Detail::create($summary, function (Detail $detail) use ($loginTotal, $lastLogin) {
             $detail->item('player.uuid', admin_trans('player_behavior.fields.uuid'));
             $detail->item('player.name', admin_trans('player_behavior.fields.name'));
             $detail->item('player_source', admin_trans('player_behavior.fields.player_source'))
@@ -170,23 +170,28 @@ class StorePlayerBehaviorController
                 ->display(fn() => $lastLogin->ip ?? '');
             $detail->item('last_login_region', admin_trans('player_behavior.fields.last_login_region'))
                 ->display(fn() => trim(($lastLogin->country_name ?? '') . ' ' . ($lastLogin->city_name ?? '')));
-
-            $detail->item('machine_top3', admin_trans('player_behavior.fields.machine_top3'))
-                ->span(3)
-                ->display(fn() => Html::raw($machineTop3Html)->tag('div'));
-            $detail->item('machine_stats', admin_trans('player_behavior.fields.machine_stats'))
-                ->span(3)
-                ->display(fn() => Html::raw($machineHtml)->tag('div'));
-            $detail->item('platform_top3', admin_trans('player_behavior.fields.platform_top3'))
-                ->span(3)
-                ->display(fn() => Html::raw($platformTop3Html)->tag('div'));
-            $detail->item('platform_stats', admin_trans('player_behavior.fields.platform_stats'))
-                ->span(3)
-                ->display(fn() => Html::raw($platformHtml)->tag('div'));
-            $detail->item('login_records', admin_trans('player_behavior.fields.login_records'))
-                ->span(3)
-                ->display(fn() => Html::raw($loginHtml)->tag('div'));
         });
+
+        // 表格獨立成區塊，避免和上方欄位擠在同一列
+        $sections = [
+            admin_trans('player_behavior.fields.machine_top3') => $machineTop3Html,
+            admin_trans('player_behavior.fields.machine_stats') => $machineHtml,
+            admin_trans('player_behavior.fields.platform_top3') => $platformTop3Html,
+            admin_trans('player_behavior.fields.platform_stats') => $platformHtml,
+            admin_trans('player_behavior.fields.login_records') => $loginHtml,
+        ];
+        $sectionsHtml = '';
+        foreach ($sections as $title => $tableHtml) {
+            $sectionsHtml .= '<div style="margin-top:18px;">'
+                . '<div style="font-weight:600;font-size:14px;margin-bottom:8px;">'
+                . htmlspecialchars($title) . '</div>'
+                . $tableHtml . '</div>';
+        }
+
+        return Card::create([
+            $basicDetail,
+            Html::raw($sectionsHtml),
+        ])->bordered(false);
     }
 
     /**
@@ -242,7 +247,7 @@ class StorePlayerBehaviorController
             ]);
 
             // 匯出 CSV
-            $grid->export(new StorePlayerBehaviorExporter())->filename(date('YmdHis'))->csv();
+            $grid->export(new StorePlayerBehaviorExporter())->filename(date('YmdHis'))->xlsx();
 
             $grid->model()
                 ->with(['player:id,uuid,name,phone,player_source,created_at'])
@@ -409,8 +414,18 @@ class StorePlayerBehaviorController
             ->placement('top');
     }
 
+    private function emptyHtml(): string
+    {
+        return '<div style="padding:8px 0;color:#999;">'
+            . admin_trans('player_behavior.fields.no_data') . '</div>';
+    }
+
     private function buildMachineTop3Html($rows): string
     {
+        if (count($rows) === 0) {
+            return $this->emptyHtml();
+        }
+
         $byType = [1 => [], 2 => []];
         foreach ($rows as $row) {
             $type = (int)$row->machine_type;
@@ -460,8 +475,7 @@ class StorePlayerBehaviorController
     {
         $items = $rows instanceof \Illuminate\Support\Collection ? $rows->all() : $rows;
         if (empty($items)) {
-            return '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">'
-                . $this->top3EmptyRow() . '</table>';
+            return $this->emptyHtml();
         }
 
         $byCnt = $items;
@@ -518,6 +532,10 @@ class StorePlayerBehaviorController
 
     private function buildMachineHtml($rows): string
     {
+        if (count($rows) === 0) {
+            return $this->emptyHtml();
+        }
+
         $html = '<table style="width:100%;border-collapse:collapse;">';
         $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">'
             . admin_trans('player_behavior.fields.machine_name') . '</th><th style="border:1px solid #ddd;padding:6px;">'
@@ -541,6 +559,10 @@ class StorePlayerBehaviorController
 
     private function buildPlatformHtml($rows): string
     {
+        if (count($rows) === 0) {
+            return $this->emptyHtml();
+        }
+
         $html = '<table style="width:100%;border-collapse:collapse;">';
         $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">'
             . admin_trans('player_behavior.fields.platform_name') . '</th><th style="border:1px solid #ddd;padding:6px;">'
@@ -559,6 +581,10 @@ class StorePlayerBehaviorController
 
     private function buildLoginHtml($rows): string
     {
+        if (count($rows) === 0) {
+            return $this->emptyHtml();
+        }
+
         $html = '<table style="width:100%;border-collapse:collapse;">';
         $html .= '<tr style="background:#f5f5f5;"><th style="border:1px solid #ddd;padding:6px;">'
             . admin_trans('player_behavior.fields.login_at') . '</th><th style="border:1px solid #ddd;padding:6px;">'

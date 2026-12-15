@@ -23,7 +23,7 @@ return [
         'rule_1' => 'Logged in ≥ 10 days in the last 30 days and (machine top-ups ≥ 15 or game rounds ≥ 15).',
         'rule_3' => 'Inactive for 15–30 days (inclusive).',
         'rule_4' => 'Inactive for more than 30 days (not high-value lost).',
-        'rule_5' => 'Registered within 7 days and no machine top-ups or game rounds in the last 30 days.',
+        'rule_5' => 'Registered within 7 days and no machine top-ups or game rounds in the last 7 days.',
         'rule_0' => 'Does not match the rules above.',
         'quick_2' => 'Priority 1: logged in ≥ 10 days (90d) and inactive for more than 30 days',
         'quick_1' => 'Priority 2: logged in ≥ 10 days (30d) and actions ≥ 15',
