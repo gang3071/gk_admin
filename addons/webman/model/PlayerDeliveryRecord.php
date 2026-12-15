@@ -89,6 +89,7 @@ class PlayerDeliveryRecord extends Model
     const TYPE_ACTIVITY_GIVE = 38; // 活动外增
     const TYPE_LEADERBOARD_REWARD = 39; // 排行榜奖励
     const TYPE_CHILDREN_CASHBACK = 40;  // 推廣紅利
+    const TYPE_RED_PACKET_REWARD = 41; // 紅包牆獎勵
 
     protected $fillable = [
         'player_id',
@@ -223,6 +224,7 @@ class PlayerDeliveryRecord extends Model
             self::TYPE_ACTIVITY_GIVE => '#CC6600',
             self::TYPE_LEADERBOARD_REWARD => '#eb2f96',
             self::TYPE_CHILDREN_CASHBACK => '#e8c521',
+            self::TYPE_RED_PACKET_REWARD => '#eb2f96',
         ];
         return $map[$type] ?? 'gray';
     }
@@ -273,6 +275,7 @@ class PlayerDeliveryRecord extends Model
             self::TYPE_ACTIVITY_GIVE,
             self::TYPE_LEADERBOARD_REWARD,
             self::TYPE_CHILDREN_CASHBACK,
+            self::TYPE_RED_PACKET_REWARD,
         ];
         $options = [];
         foreach ($types as $type) {
