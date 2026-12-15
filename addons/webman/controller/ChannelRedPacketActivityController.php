@@ -48,10 +48,11 @@ class ChannelRedPacketActivityController
             ->get(['id', 'name'])
             ->toArray();
 
-        // 門店清單（TYPE_STORE=4，排除停用與軟刪除）
+        // 門店清單：只取屬於當前渠道（path 中含有 department_id）的門店
         $departments = AdminDepartment::where('type', AdminDepartment::TYPE_STORE)
             ->where('status', 1)
             ->whereNull('deleted_at')
+            ->whereRaw("FIND_IN_SET(?, path)", [$departmentId])
             ->orderBy('sort')
             ->get(['id', 'name'])
             ->toArray();
