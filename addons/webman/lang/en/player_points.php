@@ -42,6 +42,7 @@ return [
         PlayerPointsRecord::TYPE_STEEL_BALL_JACKPOT => 'Steel Ball Jackpot Gift',
         PlayerPointsRecord::TYPE_PROMOTE_POINTS => 'Promotional Points',
         PlayerPointsRecord::TYPE_PROMOTE_DEDUCT => 'Promotional Points Deduction',
+        PlayerPointsRecord::TYPE_RED_PACKET => 'Red Packet Wall Points',
     ],
 
     'action' => [
