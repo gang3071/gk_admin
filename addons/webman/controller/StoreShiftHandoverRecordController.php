@@ -83,6 +83,7 @@ class StoreShiftHandoverRecordController
                     return self::alignedStats($data, $aggCache)['activity_bonus_amount'];
                 });
             $grid->column('lottery_ticket_reward_amount', admin_trans('shift_handover.auto.lottery_ticket_reward_amount'))->width(120)->align('center');
+            $grid->column('red_packet_reward_amount', admin_trans('shift_handover.auto.red_packet_reward_amount'))->width(120)->align('center');
             $grid->column('birthday_bonus_amount', admin_trans('shift_handover.record.birthday_bonus_amount'))->width(120)->align('center');
             $grid->column('upgrade_bonus_amount', admin_trans('shift_handover.record.upgrade_bonus_amount'))->width(120)->align('center');
             $grid->column('electronic_game_bet_amount', admin_trans('shift_handover.record.electronic_game_bet_amount'))->width(120)->align('center');

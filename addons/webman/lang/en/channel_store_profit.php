@@ -32,6 +32,7 @@ return [
         'steel_ball_lottery_amount' => 'Steel Ball Lottery',
         'activity_total' => 'Activity Rewards',
         'lottery_ticket_reward_amount' => 'Lottery Ticket Reward',
+        'red_packet_reward_amount' => 'Red Packet Wall Reward',
         'electronic_game_bet_amount' => 'E-Game Bet',
         'machine_bet_amount' => 'Machine Bet',
         'total_income' => 'Total Income',
@@ -88,6 +89,7 @@ return [
         'total_profit' => 'Total Profit',
         'total_activity' => 'Total Activity Bonus',
         'total_lottery_ticket_reward' => 'Total Lottery Ticket Reward',
+        'total_red_packet_reward' => 'Total Red Packet Wall Reward',
     ],
 
     // Page summary

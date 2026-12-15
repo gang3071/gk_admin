@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float $lottery_amount 彩金发放金额（TYPE_LOTTERY=13）
  * @property float $activity_bonus_amount 活动奖励金额（TYPE_ACTIVITY_BONUS=10）
  * @property float $lottery_ticket_reward_amount 摸奖券中奖奖励金额（TYPE_LOTTERY_TICKET_REWARD=33）
+ * @property float $red_packet_reward_amount 红包墙奖励金额（TYPE_RED_PACKET_REWARD=41）
  * @property float $electronic_game_bet_amount 电子游戏打码量
  * @property float $machine_bet_amount 机器打码量
  * @property float $machine_open_point_total 实体机台上分总计

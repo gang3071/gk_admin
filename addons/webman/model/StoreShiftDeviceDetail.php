@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float $lottery_amount 彩金发放
  * @property float $activity_bonus_amount 活动奖励金额
  * @property float $lottery_ticket_reward_amount 摸奖券中奖奖励金额
+ * @property float $red_packet_reward_amount 红包墙奖励金额
  * @property float $birthday_bonus_amount VIP生日礼金金额
  * @property float $upgrade_bonus_amount VIP升级礼金金额
  * @property float $activity_give_amount 活动外增金额（TYPE_ACTIVITY_GIVE=38）
@@ -86,6 +87,7 @@ class StoreShiftDeviceDetail extends Model
         'lottery_amount',
         'activity_bonus_amount',
         'lottery_ticket_reward_amount',
+        'red_packet_reward_amount',
         'birthday_bonus_amount',
         'upgrade_bonus_amount',
         'activity_give_amount',
@@ -115,6 +117,7 @@ class StoreShiftDeviceDetail extends Model
         'lottery_amount' => 'float',
         'activity_bonus_amount' => 'float',
         'lottery_ticket_reward_amount' => 'float',
+        'red_packet_reward_amount' => 'float',
         'birthday_bonus_amount' => 'float',
         'upgrade_bonus_amount' => 'float',
         'activity_give_amount' => 'float',
