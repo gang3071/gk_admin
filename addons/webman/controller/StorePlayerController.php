@@ -299,7 +299,8 @@ class StorePlayerController
                     SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_MACHINE . " THEN `amount` ELSE 0 END) AS machine_put_point,
                     SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RECHARGE . " THEN `amount` ELSE 0 END) AS recharge_amount,
                     SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `withdraw_status` = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN `amount` ELSE 0 END) AS withdraw_amount,
-                    SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount
+                    SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount,
+                    SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount
                 ")->groupBy('player_id')->get()->mapWithKeys(function ($item) {
                     return [$item->player_id => $item];
                 })->toArray();
@@ -387,6 +388,17 @@ class StorePlayerController
             $currentLotteryTicketRewardByPlayer = $currentLotteryTicketRewardQuery->selectRaw('player_id, SUM(amount) as total_amount')
                 ->groupBy('player_id')->pluck('total_amount', 'player_id')->toArray();
 
+            // 批量查询当前班次红包墙奖励
+            $currentRedPacketRewardQuery = PlayerDeliveryRecord::offDataAuth()
+                ->whereIn('player_id', $playerIds)
+                ->where('type', PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD)
+                ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
+                    $query->where('created_at', '>', $lastShiftTime);
+                });
+
+            $currentRedPacketRewardByPlayer = $currentRedPacketRewardQuery->selectRaw('player_id, SUM(amount) as total_amount')
+                ->groupBy('player_id')->pluck('total_amount', 'player_id')->toArray();
+
             // 批量查询电子打码量（过滤结算状态为已取消的订单；支持统计时间筛选）
             $electronicBetQuery = \addons\webman\model\PlayGameRecord::query()
                 ->whereIn('player_id', $playerIds)
@@ -428,6 +440,7 @@ class StorePlayerController
                     $item['recharge_amount'] = floatval($stats['recharge_amount'] ?? 0);
                     $item['withdraw_amount'] = floatval($stats['withdraw_amount'] ?? 0);
                     $item['lottery_ticket_reward_amount'] = floatval($stats['lottery_ticket_reward_amount'] ?? 0);
+                    $item['red_packet_reward_amount'] = floatval($stats['red_packet_reward_amount'] ?? 0);
                     $item['lottery_amount'] = floatval($lotteryByPlayer[$playerId] ?? 0);
                 } else {
                     // 无时间筛选：使用 SQL 子查询结果（已在 select 中获取）
@@ -461,6 +474,7 @@ class StorePlayerController
                 $item['current_total_outcome'] = floatval($currentStats['current_total_outcome'] ?? 0);
                 $item['current_lottery_amount'] = floatval($currentShiftLotteryByPlayer[$playerId] ?? 0);
                 $item['current_lottery_ticket_reward'] = floatval($currentLotteryTicketRewardByPlayer[$playerId] ?? 0);
+                $item['current_red_packet_reward'] = floatval($currentRedPacketRewardByPlayer[$playerId] ?? 0);
                 $item['current_electronic_game_bet'] = floatval($currentElectronicGameBetByPlayer[$playerId] ?? 0);
                 $item['current_machine_bet'] = floatval($currentMachineBetByPlayer[$playerId] ?? 0);
 
@@ -860,6 +874,22 @@ class StorePlayerController
                             'textAlign' => 'left'
                         ]),
                         Html::create(number_format(floatval($data['current_lottery_ticket_reward'] ?? 0), 2))->style([
+                            'fontSize' => '11px',
+                            'fontWeight' => '500',
+                            'color' => '#E6A23C'
+                        ])
+                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
+
+                    // 红包墙奖励
+                    Html::div()->content([
+                        Html::create(admin_trans('shift_handover.auto.red_packet_reward_amount') . ': ')->style([
+                            'fontSize' => '11px',
+                            'color' => '#666',
+                            'display' => 'inline-block',
+                            'width' => '60px',
+                            'textAlign' => 'left'
+                        ]),
+                        Html::create(number_format(floatval($data['current_red_packet_reward'] ?? 0), 2))->style([
                             'fontSize' => '11px',
                             'fontWeight' => '500',
                             'color' => '#E6A23C'
