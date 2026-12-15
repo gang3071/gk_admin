@@ -4,6 +4,7 @@ namespace addons\webman\controller;
 
 use addons\webman\Admin;
 use addons\webman\model\AdminDepartment;
+use addons\webman\model\AdminUser;
 use addons\webman\model\GamePlatform;
 use addons\webman\model\MachineCategory;
 use addons\webman\model\Player;
@@ -48,13 +49,14 @@ class ChannelRedPacketActivityController
             ->get(['id', 'name'])
             ->toArray();
 
-        // 門店清單：只取屬於當前渠道（path 中含有 department_id）的門店
-        $departments = AdminDepartment::where('type', AdminDepartment::TYPE_STORE)
+        // 門店清單：店家沒有獨立的 AdminDepartment 記錄，以 AdminUser(type=4) 表示
+        // 同一渠道下的店家共用渠道的 department_id
+        $departments = AdminUser::where('type', AdminUser::TYPE_STORE)
+            ->where('department_id', $departmentId)
             ->where('status', 1)
             ->whereNull('deleted_at')
-            ->whereRaw("FIND_IN_SET(?, path)", [$departmentId])
-            ->orderBy('sort')
-            ->get(['id', 'name'])
+            ->orderBy('id')
+            ->get(['id', Db::raw("COALESCE(NULLIF(nickname,''), username) as name")])
             ->toArray();
 
         $trans = [
