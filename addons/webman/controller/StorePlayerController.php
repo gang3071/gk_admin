@@ -17,6 +17,7 @@ use addons\webman\model\PlayerPlatformCash;
 use addons\webman\model\PlayerRegisterRecord;
 use addons\webman\model\PlayerWithdrawRecord;
 use addons\webman\model\StoreAgentShiftHandoverRecord;
+use addons\webman\model\TicketRecord;
 use addons\webman\model\VipLevel;
 use addons\webman\service\WalletService;
 use ExAdmin\ui\component\common\Button;
@@ -411,6 +412,10 @@ class StorePlayerController
             $machineBetByPlayer = $machineBetQuery->selectRaw('player_id, SUM(chip_amount) as total_chip')
                 ->groupBy('player_id')->pluck('total_chip', 'player_id')->toArray();
 
+            // 体验券：已领取/已使用（仅当前页批量补齐）
+            $experienceByPlayer = TicketRecord::experienceStatsByPlayer($playerIds);
+            $experienceTotalLimit = (int)(config('voucher.experience.total_limit') ?? 5);
+
             // === 合并数据到列表 ===
             foreach ($list as &$item) {
                 $playerId = $item['id'];
@@ -472,6 +477,12 @@ class StorePlayerController
                     $item['current_total_outcome'],
                     2
                 );
+
+                // 体验券：已领取 / 已使用 / 剩余可领取（= 总可领取 − 已领取，领完封顶为 0）
+                $experienceStats = $experienceByPlayer[$item['id']] ?? ['claimed' => 0, 'used' => 0];
+                $item['experience_claimed_count'] = $experienceStats['claimed'];
+                $item['experience_used_count'] = $experienceStats['used'];
+                $item['experience_remain_count'] = max(0, $experienceTotalLimit - $experienceStats['claimed']);
             }
             unset($item);
         }
@@ -661,6 +672,19 @@ class StorePlayerController
                     return Tag::create(admin_trans('player.normal'))->color('green');
                 }
             })->width(90)->align('center');
+
+            // 体验券：已领取 / 已使用 / 剩余可领取（标签卡片；导出时输出纯文本）
+            $grid->column('experience_claimed_count', admin_trans('player.fields.experience_ticket'))->display(function ($val, $data) {
+                return Html::create()->content([
+                    Tag::create(admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0))->color('green'),
+                    Tag::create(admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0))->color('orange'),
+                    Tag::create(admin_trans('player.fields.experience_ticket_remain') . ' ' . (int)($data['experience_remain_count'] ?? 0))->color('blue'),
+                ])->style(['display' => 'inline-flex', 'gap' => '4px']);
+            })->export(function ($val, $data) {
+                return admin_trans('player.fields.experience_ticket_claimed') . ' ' . (int)($data['experience_claimed_count'] ?? 0)
+                    . ' / ' . admin_trans('player.fields.experience_ticket_used') . ' ' . (int)($data['experience_used_count'] ?? 0)
+                    . ' / ' . admin_trans('player.fields.experience_ticket_remain') . ' ' . (int)($data['experience_remain_count'] ?? 0);
+            })->align('center')->width(230);
 
             $grid->column('recharge_amount', admin_trans('player.total_recharge_amount'))->display(function ($value, $data) {
                 // 累计开分需要扣除投钞金额（因为开分字段已包含投钞）
