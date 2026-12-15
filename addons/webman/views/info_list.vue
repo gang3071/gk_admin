@@ -6,6 +6,9 @@
           <a-row style="width: 100%">
             <a-col :span="12">
               <div class="left">
+                <span class="gaming-player-count">
+                  {{ message.gaming_player_count }}：<b>{{ player_total }}</b>
+                </span>
                 <a-input-search
                     v-model:value="quick_search_slot"
                     :enter-button=message.search
@@ -217,6 +220,9 @@
           <a-row style="width: 100%">
             <a-col :span="12">
               <div class="left">
+                <span class="gaming-player-count">
+                  {{ message.gaming_player_count }}：<b>{{ player_total }}</b>
+                </span>
                 <a-input-search
                     v-model:value="quick_search_jackpot"
                     :enter-button=message.search
@@ -585,6 +591,7 @@ const lang_map = {
     not_keeping: '未保留',
     open_any_point: '自定义开分',
     player: '游戏中玩家',
+    gaming_player_count: '游戏中的玩家数量',
     keep_seconds: '可保留时间',
     game_info: '游戏实时信息',
     auto: '自动状态',
@@ -635,6 +642,7 @@ const lang_map = {
     not_keeping: 'not kept',
     open_any_point: 'custom open point',
     player: 'Player in game',
+    gaming_player_count: 'Players in game',
     keep_seconds: 'retainable time',
     game_info: 'Game real-time information',
     auto: 'automatic state',
@@ -685,6 +693,7 @@ const lang_map = {
     not_keeping: '保持されていない',
     open_any_point: 'カスタムオープンポイント',
     player: 'ゲーム内のプレイヤー',
+    gaming_player_count: 'ゲーム中のプレイヤー数',
     keep_seconds: '保持可能時間',
     game_info: 'ゲームのリアルタイム情報',
     auto: '自動状態',
@@ -735,6 +744,7 @@ const lang_map = {
     not_keeping: '未保留',
     open_any_point: '自訂開分',
     player: '遊戲中玩家',
+    gaming_player_count: '遊戲中的玩家數量',
     keep_seconds: '可保留時間',
     game_info: '遊戲即時資訊',
     auto: '自動狀態',
@@ -805,6 +815,7 @@ export default {
         keep_status: lang_map[this.lang].keep_status,
         add_keep_seconds: lang_map[this.lang].add_keep_seconds,
         dec_keep_seconds: lang_map[this.lang].dec_keep_seconds,
+        gaming_player_count: lang_map[this.lang].gaming_player_count,
       },
       columns: [
         {
@@ -1117,6 +1128,7 @@ export default {
       pageSize: 10,
       dataSource: [],
       total: 0,
+      player_total: 0,
       showSearch: false,
       options: this.cate_options,
       department_id: this.department_id,
@@ -1315,6 +1327,7 @@ export default {
       }).then(res => {
         this.dataSource = res.data.data;
         this.total = res.data.total;
+        this.player_total = res.data.player_total || 0;
       }).catch(error => {
         this.$message.error(error.message);
       }).finally(() => {
@@ -1643,6 +1656,18 @@ export default {
 .quickSearch {
   margin-right: 8px;
   width: 250px;
+}
+
+.gaming-player-count {
+  margin-right: 16px;
+  line-height: 32px;
+  white-space: nowrap;
+  color: #595959;
+}
+
+.gaming-player-count b {
+  color: #1890ff;
+  font-size: 16px;
 }
 
 .filter {

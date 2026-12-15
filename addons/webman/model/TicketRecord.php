@@ -169,4 +169,39 @@ class TicketRecord extends Model
     {
         return date('YmdHis') . str_pad((string) mt_rand(1, 999999), 6, '0', STR_PAD_LEFT);
     }
+
+    /**
+     * 玩家体验券统计（按 player_id 分组，一条 SQL 补齐一页数据）
+     *
+     * 口径与出票校验（ChannelIndexController::saveTicketRecord）一致：
+     * - 已领取 = 体验券票数合计（未删除）
+     * - 已使用 = 状态为「后台使用/机台使用」的票数
+     *
+     * @param array $playerIds 玩家ID列表
+     * @return array [player_id => ['claimed' => int, 'used' => int]]
+     */
+    public static function experienceStatsByPlayer(array $playerIds): array
+    {
+        if (empty($playerIds)) {
+            return [];
+        }
+
+        return static::query()
+            ->whereIn('player_id', $playerIds)
+            ->where('ticket_type', self::TYPE_EXPERIENCE)
+            ->groupBy('player_id')
+            ->selectRaw(
+                'player_id, COUNT(*) as claimed_count, SUM(CASE WHEN status IN ('
+                . self::STATUS_BACKEND_USED . ',' . self::STATUS_MACHINE_USED
+                . ') THEN 1 ELSE 0 END) as used_count'
+            )
+            ->get()
+            ->mapWithKeys(function ($row) {
+                return [(int)$row->player_id => [
+                    'claimed' => (int)$row->claimed_count,
+                    'used' => (int)$row->used_count,
+                ]];
+            })
+            ->toArray();
+    }
 }

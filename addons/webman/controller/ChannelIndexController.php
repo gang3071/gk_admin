@@ -3,6 +3,7 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\model\AdminDevice;
 use addons\webman\model\Currency;
 use addons\webman\model\GameType;
 use addons\webman\model\Player;
@@ -59,6 +60,14 @@ class ChannelIndexController
 
         // ✅ 内存优化：获取当前渠道信息（无需加载 playerIds）
         $departmentId = Admin::user()->department_id;
+
+        // 当前登入人数（口径同店家后台设备列表：当前渠道启用设备上的在线玩家，按玩家去重）
+        $onlineCount = AdminDevice::query()
+            ->where('department_id', $departmentId)
+            ->where('status', AdminDevice::STATUS_ENABLED)
+            ->where('current_player_id', '>', 0)
+            ->distinct()
+            ->count('current_player_id');
 
         // 运营统计数据（使用子查询替代 whereIn）
         $operationStatisticsQuery = PlayerDeliveryRecord::query()
@@ -171,7 +180,7 @@ class ChannelIndexController
         $dropdown->item(admin_trans('data_center.data_type.last_month'))->redirect([$this, 'index'],
             ['data_type' => 'last_month']);
         $layout = Layout::create();
-        $layout->row(function (Row $row) use ($rechargeData, $withdrawData, $playerData, $loginData, $dropdown, $operationStatistics, $lotteryStatistics, $subtotal) {
+        $layout->row(function (Row $row) use ($rechargeData, $withdrawData, $playerData, $loginData, $dropdown, $operationStatistics, $lotteryStatistics, $subtotal, $onlineCount) {
             $row->gutter([10, 10]);
 
             // 数据周期筛选
@@ -353,7 +362,18 @@ class ChannelIndexController
                         ->style([
                             'fontSize' => '45px',
                             'text-align' => 'center'
-                        ]), 8),
+                        ]), 6),
+                    Divider::create()->type('vertical')->style(['height' => '4.9em']),
+                    Row::create()->column(Statistic::create()->title(admin_trans('device.current_login_count'))->value($onlineCount)
+                        ->valueStyle([
+                            'font-size' => '20px',
+                            'font-weight' => '500',
+                            'text-align' => 'center'
+                        ])
+                        ->style([
+                            'fontSize' => '45px',
+                            'text-align' => 'center'
+                        ]), 6),
                 ])->bodyStyle([
                     'display' => 'flex',
                     'align-items' => 'center'

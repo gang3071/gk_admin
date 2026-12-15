@@ -3,7 +3,7 @@
 return [
     'title' => 'Game List ',
     'normal' => 'Normal',
-    'disable ' => 'Disable ',
+    'disable' => 'Disable ',
     'fields' => [
         'name' => 'Game name',
         'code' => 'Game ID',
