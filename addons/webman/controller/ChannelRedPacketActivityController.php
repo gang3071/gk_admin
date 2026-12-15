@@ -219,6 +219,12 @@ class ChannelRedPacketActivityController
         if (empty($data['total_slots']) || (int)$data['total_slots'] < 1) {
             return Response::success([], admin_trans('red_packet.error.total_slots_min'), 400);
         }
+        if ((int)$data['total_slots'] > 10000) {
+            return Response::success([], '格子數不得超過 10,000', 400);
+        }
+        if (isset($data['wager_per_chance']) && floatval($data['wager_per_chance']) < 0) {
+            return Response::success([], '打碼門檻不得為負數', 400);
+        }
 
         if (!empty($data['id'])) {
             $activity = RedPacketActivity::where('id', $data['id'])
@@ -415,6 +421,7 @@ class ChannelRedPacketActivityController
         $activityId   = Request::input('activity_id');
         $departmentId = Admin::user()->department_id;
 
+        // 快速前置校驗（無鎖），減少不必要的事務開銷
         $activity = RedPacketActivity::where('id', $activityId)
             ->where('department_id', $departmentId)
             ->first();
@@ -438,8 +445,21 @@ class ChannelRedPacketActivityController
             ), 400);
         }
 
+        $now = date('Y-m-d H:i:s');
+
         Db::beginTransaction();
         try {
+            // 事務內再次以 FOR UPDATE 鎖定，防止並發雙重生成（TOCTOU）
+            $activity = RedPacketActivity::where('id', $activityId)
+                ->where('department_id', $departmentId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$activity || $activity->isGenerated()) {
+                Db::rollBack();
+                return Response::success([], '紅包已生成，無法重複操作', 400);
+            }
+
             // 刪除舊的 slot（重新生成場景）
             RedPacketSlot::where('activity_id', $activityId)->delete();
 
@@ -464,9 +484,8 @@ class ChannelRedPacketActivityController
             }
 
             // 批量插入（分批，避免超大 SQL）
-            $now    = date('Y-m-d H:i:s');
             $batchSize = 200;
-            $rows   = [];
+            $rows      = [];
             foreach ($pool as $index => $item) {
                 $rows[] = [
                     'activity_id' => $activityId,
@@ -488,18 +507,16 @@ class ChannelRedPacketActivityController
                 Db::table('red_packet_slot')->insert($rows);
             }
 
-            // 更新 Redis 剩餘計數器（讓 gk_work 能正確 DECR）
-            \support\Redis::set("gk_work:red_packet:remaining:{$activityId}", $activity->total_slots);
-
             // 標記為已生成，並啟用活動
             $activity->generated_at = $now;
             $activity->status       = RedPacketActivity::STATUS_ACTIVE;
             $activity->save();
 
-            // 清除活躍活動快取，讓 gk_work 立即感知新活動
-            \support\Redis::del("gk_work:red_packet_active_activities:{$departmentId}");
-
             Db::commit();
+
+            // Redis 操作在 commit 後執行，避免 rollback 造成快取狀態錯誤
+            \support\Redis::set("gk_work:red_packet:remaining:{$activityId}", $activity->total_slots);
+            \support\Redis::del("gk_work:red_packet_active_activities:{$departmentId}");
 
             return Response::success([
                 'total_slots' => $activity->total_slots,
@@ -585,6 +602,21 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
         }
 
+        $allowedScopeTypes = [
+            RedPacketWagerScope::TYPE_MACHINE_CATEGORY,
+            RedPacketWagerScope::TYPE_GAME_PLATFORM,
+            RedPacketWagerScope::TYPE_DEPARTMENT,
+        ];
+
+        foreach ($scopes as $i => $scope) {
+            if (!in_array($scope['scope_type'] ?? '', $allowedScopeTypes, true)) {
+                return Response::success([], "第 " . ($i + 1) . " 筆 scope_type 不合法", 400);
+            }
+            if (!isset($scope['ref_id']) || intval($scope['ref_id']) <= 0) {
+                return Response::success([], "第 " . ($i + 1) . " 筆 ref_id 必須為正整數", 400);
+            }
+        }
+
         Db::beginTransaction();
         try {
             RedPacketWagerScope::where('activity_id', $activityId)->delete();
@@ -593,7 +625,7 @@ class ChannelRedPacketActivityController
                 RedPacketWagerScope::create([
                     'activity_id' => $activityId,
                     'scope_type'  => $scope['scope_type'],
-                    'ref_id'      => $scope['ref_id'],
+                    'ref_id'      => intval($scope['ref_id']),
                     'game_ids'    => $scope['game_ids'] ?? null,
                 ]);
             }

@@ -29,6 +29,10 @@ class StoreRedPacketController
             $grid->model()
                 ->with(['player', 'activity'])
                 ->where('status', RedPacketSlot::STATUS_CLAIMED)
+                // 只顯示本渠道活動的記錄（防跨渠道資料洩漏）
+                ->whereHas('activity', function ($q) use ($admin) {
+                    $q->where('department_id', $admin->department_id);
+                })
                 // 門店只能看到自己店家玩家的中獎記錄
                 ->whereHas('player', function ($q) use ($admin) {
                     $q->where('store_admin_id', $admin->id);
