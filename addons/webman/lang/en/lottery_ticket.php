@@ -145,6 +145,7 @@ return [
         'activity' => 'Activity Reward',
         'manual' => 'Manual Award',
         'vip_upgrade' => 'Upgrade Reissue',
+        'red_packet' => 'Red Packet Wall',
         'unknown' => 'Unknown Source',
     ],
 

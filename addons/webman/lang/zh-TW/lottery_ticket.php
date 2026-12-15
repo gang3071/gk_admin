@@ -144,6 +144,7 @@ return [
         'activity' => '活動贈送',
         'manual' => '手動派獎',
         'vip_upgrade' => '升級補發',
+        'red_packet' => '紅包牆獲得',
         'unknown' => '未知來源',
     ],
 

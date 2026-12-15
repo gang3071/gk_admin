@@ -1816,6 +1816,7 @@ class ChannelLotteryTicketActivityController
             'activity' => admin_trans('lottery_ticket.source.activity'),
             'manual' => admin_trans('lottery_ticket.source.manual'),
             'vip_upgrade' => admin_trans('lottery_ticket.source.vip_upgrade'),
+            'red_packet' => admin_trans('lottery_ticket.source.red_packet'),
         ];
         return $map[$source] ?? admin_trans('lottery_ticket.source.unknown');
     }

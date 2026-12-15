@@ -145,6 +145,7 @@ return [
         'activity' => '活动贈送',
         'manual' => '手动发放',
         'vip_upgrade' => '升级补发',
+        'red_packet' => '红包墙获得',
         'unknown' => '未知來源',
     ],
 

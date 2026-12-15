@@ -141,6 +141,7 @@ return [
         'activity' => 'アクティビティ特典',
         'manual' => '手動払い出し',
         'vip_upgrade' => 'アップグレード補発',
+        'red_packet' => '紅包ウォール獲得',
         'unknown' => '不明な来源',
     ],
 
