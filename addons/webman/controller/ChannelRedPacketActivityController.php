@@ -285,9 +285,8 @@ class ChannelRedPacketActivityController
             $activity->delete();
 
             // 清除此活動相關的 Redis 快取
-            \support\Redis::del("gk_work:red_packet:remaining:{$id}");
-            \support\Redis::del("gk_work:red_packet_scope:{$id}");
-            \support\Redis::del("gk_work:red_packet_active_activities:{$departmentId}");
+            \support\Redis::del("gk_work:red_packet:scope:{$id}");
+            \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
 
             return Response::success([], admin_trans('red_packet.message.delete_success'));
         } catch (\Exception $e) {
@@ -515,8 +514,7 @@ class ChannelRedPacketActivityController
             Db::commit();
 
             // Redis 操作在 commit 後執行，避免 rollback 造成快取狀態錯誤
-            \support\Redis::set("gk_work:red_packet:remaining:{$activityId}", $activity->total_slots);
-            \support\Redis::del("gk_work:red_packet_active_activities:{$departmentId}");
+            \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
 
             return Response::success([
                 'total_slots' => $activity->total_slots,
@@ -555,8 +553,7 @@ class ChannelRedPacketActivityController
         $activity->save();
 
         // 清除 Redis 快取，避免 gk_work 仍繼續發放機會或讀取已結束活動
-        \support\Redis::del("gk_work:red_packet_active_activities:{$departmentId}");
-        \support\Redis::del("gk_work:red_packet:remaining:{$activityId}");
+        \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
 
         return Response::success([], admin_trans('red_packet.message.end_success'));
     }
@@ -631,7 +628,7 @@ class ChannelRedPacketActivityController
             }
 
             // 清除 gk_work 的 scope 快取
-            \support\Redis::del("gk_work:red_packet_scope:{$activityId}");
+            \support\Redis::del("gk_work:red_packet:scope:{$activityId}");
 
             Db::commit();
             return Response::success([], admin_trans('red_packet.message.save_scope_success'));
