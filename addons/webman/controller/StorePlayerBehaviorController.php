@@ -245,7 +245,7 @@ class StorePlayerBehaviorController
             $grid->tools([
                 Button::create(admin_trans('player_behavior.tag_rule.title'))
                     ->drawer([$this, 'tagRule'], [], 'get')
-                    ->width('60%')
+                    ->width('50%')
                     ->title(admin_trans('player_behavior.tag_rule.title')),
             ]);
 
@@ -364,7 +364,7 @@ class StorePlayerBehaviorController
                 $actions->prepend(
                     Button::create(admin_trans('player_behavior.detail'))
                         ->drawer([$this, 'detail'], ['player_id' => $data['player_id']])
-                        ->width('70%')
+                        ->width('60%')
                 );
                 $actions->hideDel();
                 $actions->hideEdit();
@@ -437,7 +437,7 @@ class StorePlayerBehaviorController
             }
         }
 
-        $html = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">';
+        $columns = [];
         foreach ([1 => 'Slot', 2 => '鋼珠'] as $type => $label) {
             $items = $byType[$type] ?? [];
 
@@ -450,6 +450,7 @@ class StorePlayerBehaviorController
                 return (float)$b->total_amt <=> (float)$a->total_amt;
             });
 
+            $html = '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">';
             $html .= $this->top3Section($label . ' — ' . admin_trans('player_behavior.fields.use_cnt') . ' TOP3');
             $html .= $this->top3ColumnRow(admin_trans('player_behavior.fields.machine_name'), admin_trans('player_behavior.fields.use_cnt'));
             if (empty($byCnt)) {
@@ -469,9 +470,12 @@ class StorePlayerBehaviorController
                     $html .= $this->top3DataRow($row->machine_name, $row->total_amt, true);
                 }
             }
+            $html .= '</table>';
+
+            $columns[] = '<div style="flex:1 1 0;min-width:0;">' . $html . '</div>';
         }
 
-        return $html . '</table>';
+        return '<div style="display:flex;gap:16px;align-items:flex-start;">' . implode('', $columns) . '</div>';
     }
 
     private function buildPlatformTop3Html($rows): string
