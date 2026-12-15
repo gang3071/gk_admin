@@ -38,13 +38,19 @@ class ChannelRedPacketActivityController
     {
         $departmentId = Admin::user()->department_id;
 
-        // 機台類別：只取鋼珠和斯洛（game_id 關聯 GameType.id，需透過 type 欄位過濾）
+        // 機台類別：只取鋼珠和斯洛，附帶 game_type 供前端分組
         $machineCategories = MachineCategory::where('status', 1)
             ->whereNull('deleted_at')
             ->whereHas('gameType', function ($q) {
                 $q->whereIn('type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL]);
             })
-            ->get(['id', 'name'])
+            ->with('gameType:id,type')
+            ->get(['id', 'name', 'game_id'])
+            ->map(fn($c) => [
+                'id'        => $c->id,
+                'name'      => $c->name,
+                'game_type' => $c->gameType->type ?? 0,
+            ])
             ->toArray();
 
         // 電子遊戲平台（排除停用與軟刪除）

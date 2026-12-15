@@ -512,10 +512,8 @@
         <span class="scope-hint">（不勾選 = 所有門店均可參與）</span>
       </div>
       <div v-if="departmentsOptions.length" class="scope-check-wrap">
-        <a-checkbox-group v-model:value="scopeDepartmentIds" style="display:flex;flex-wrap:wrap;gap:8px">
-          <a-checkbox v-for="d in departmentsOptions" :key="d.id" :value="d.id">
-            {{ d.name }}
-          </a-checkbox>
+        <a-checkbox-group v-model:value="scopeDepartmentIds" style="display:flex;flex-wrap:wrap;gap:4px 16px">
+          <a-checkbox v-for="d in departmentsOptions" :key="d.id" :value="d.id">{{ d.name }}</a-checkbox>
         </a-checkbox-group>
       </div>
       <a-empty v-else description="無可用門店" :image-size="40" style="margin-bottom:8px" />
@@ -527,31 +525,39 @@
         <control-outlined style="margin-right:6px" /> 打碼來源
         <span class="scope-hint">（不勾選 = 所有來源均計算）</span>
       </div>
-      <a-row :gutter="24">
-        <a-col :span="12">
-          <div class="scope-sub-title"><shop-outlined /> 實體機台類別</div>
-          <div v-if="machineCategoriesOptions.length" class="scope-check-wrap">
-            <a-checkbox-group
-              v-model:value="scopeMachineIds"
-              style="display:flex;flex-direction:column;gap:6px;margin-top:8px"
-            >
-              <a-checkbox v-for="cat in machineCategoriesOptions" :key="cat.id" :value="cat.id">
-                {{ cat.name }}
-              </a-checkbox>
+      <a-row :gutter="16">
+        <!-- 鋼珠機台 -->
+        <a-col :span="8">
+          <div class="scope-sub-title"><shop-outlined /> 鋼珠機台類別</div>
+          <div v-if="steelBallCategories.length" class="scope-check-wrap">
+            <a-checkbox-group v-model:value="scopeMachineIds">
+              <div v-for="cat in steelBallCategories" :key="cat.id" class="scope-chk-row">
+                <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
+              </div>
             </a-checkbox-group>
           </div>
-          <a-empty v-else description="無機台類別" :image-size="40" />
+          <a-empty v-else description="無鋼珠類別" :image-size="40" />
         </a-col>
-        <a-col :span="12">
+        <!-- 斯洛機台 -->
+        <a-col :span="8">
+          <div class="scope-sub-title"><shop-outlined /> 斯洛機台類別</div>
+          <div v-if="slotCategories.length" class="scope-check-wrap">
+            <a-checkbox-group v-model:value="scopeMachineIds">
+              <div v-for="cat in slotCategories" :key="cat.id" class="scope-chk-row">
+                <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
+              </div>
+            </a-checkbox-group>
+          </div>
+          <a-empty v-else description="無斯洛類別" :image-size="40" />
+        </a-col>
+        <!-- 電子遊戲平台 -->
+        <a-col :span="8">
           <div class="scope-sub-title"><desktop-outlined /> 電子遊戲平台</div>
           <div v-if="gamePlatformsOptions.length" class="scope-check-wrap">
-            <a-checkbox-group
-              v-model:value="scopePlatformIds"
-              style="display:flex;flex-direction:column;gap:6px;margin-top:8px"
-            >
-              <a-checkbox v-for="p in gamePlatformsOptions" :key="p.id" :value="p.id">
-                {{ p.name }}
-              </a-checkbox>
+            <a-checkbox-group v-model:value="scopePlatformIds">
+              <div v-for="p in gamePlatformsOptions" :key="p.id" class="scope-chk-row">
+                <a-checkbox :value="p.id">{{ p.name }}</a-checkbox>
+              </div>
             </a-checkbox-group>
           </div>
           <a-empty v-else description="無遊戲平台" :image-size="40" />
@@ -764,6 +770,8 @@ export default {
 
   computed: {
     machineCategoriesOptions() { return this.machine_categories || []; },
+    steelBallCategories()      { return this.machineCategoriesOptions.filter(c => c.game_type === 2); },
+    slotCategories()           { return this.machineCategoriesOptions.filter(c => c.game_type === 1); },
     gamePlatformsOptions()     { return this.game_platforms    || []; },
     departmentsOptions()       { return this.departments       || []; },
     prizeValueUnit() {
@@ -1461,5 +1469,6 @@ ${wagerLine}
 .scope-title     { font-weight: 600; color: #262626; font-size: 13px; }
 .scope-sub-title { font-weight: 600; color: #595959; font-size: 12px; margin-bottom: 6px; }
 .scope-hint      { font-weight: 400; color: #8c8c8c; font-size: 12px; margin-left: 4px; }
-.scope-check-wrap { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 10px 12px; }
+.scope-check-wrap { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px 12px; }
+.scope-chk-row   { padding: 4px 0; line-height: 1.4; }
 </style>
