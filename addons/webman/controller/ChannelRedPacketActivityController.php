@@ -38,10 +38,12 @@ class ChannelRedPacketActivityController
     {
         $departmentId = Admin::user()->department_id;
 
-        // 機台類別：只取鋼珠(2)和斯洛(1)，排除捕魚(3)及電子遊戲(9)
+        // 機台類別：只取鋼珠和斯洛（game_id 關聯 GameType.id，需透過 type 欄位過濾）
         $machineCategories = MachineCategory::where('status', 1)
             ->whereNull('deleted_at')
-            ->whereIn('game_id', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
+            ->whereHas('gameType', function ($q) {
+                $q->whereIn('type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL]);
+            })
             ->get(['id', 'name'])
             ->toArray();
 
