@@ -186,7 +186,7 @@ class StorePlayerBehaviorController
         $sectionsHtml = '';
         foreach ($sections as $title => $tableHtml) {
             $sectionsHtml .= '<div style="margin-top:18px;">'
-                . '<div style="font-weight:600;font-size:14px;margin-bottom:8px;">'
+                . '<div style="font-weight:600;font-size:14px;margin-bottom:8px;text-align:center;">'
                 . htmlspecialchars($title) . '</div>'
                 . $tableHtml . '</div>';
         }
@@ -512,15 +512,15 @@ class StorePlayerBehaviorController
 
     private function top3Section(string $title): string
     {
-        return '<tr><th colspan="2" style="border:1px solid #ddd;padding:6px;background:#e8f4f8;text-align:left;font-weight:600;">'
+        return '<tr><th colspan="2" style="border:1px solid #ddd;padding:6px;background:#e8f4f8;text-align:center;font-weight:600;">'
             . htmlspecialchars($title) . '</th></tr>';
     }
 
     private function top3ColumnRow(string $nameTitle, string $valueTitle): string
     {
         return '<tr style="background:#f5f5f5;">'
-            . '<th style="width:70%;border:1px solid #ddd;padding:6px;text-align:left;">' . htmlspecialchars($nameTitle) . '</th>'
-            . '<th style="width:30%;border:1px solid #ddd;padding:6px;text-align:right;">' . htmlspecialchars($valueTitle) . '</th>'
+            . '<th style="width:70%;border:1px solid #ddd;padding:6px;text-align:center;">' . htmlspecialchars($nameTitle) . '</th>'
+            . '<th style="width:30%;border:1px solid #ddd;padding:6px;text-align:center;">' . htmlspecialchars($valueTitle) . '</th>'
             . '</tr>';
     }
 
@@ -534,7 +534,7 @@ class StorePlayerBehaviorController
     {
         $text = $isMoney ? number_format((float)$value, 2) : (string)(int)$value;
         return '<tr><td style="border:1px solid #ddd;padding:6px;word-break:break-all;">' . htmlspecialchars((string)$name)
-            . '</td><td style="border:1px solid #ddd;padding:6px;text-align:right;">' . $text . '</td></tr>';
+            . '</td><td style="border:1px solid #ddd;padding:6px;text-align:left;">' . $text . '</td></tr>';
     }
 
     private function buildMachineHtml($rows): string
