@@ -316,18 +316,20 @@ class PlatformLimitGroupController
                     } elseif ($existingConfig->platform_code === 'GW' && $gwPlatform) {
                         $form->divider('GW 平台配置');
                         $form->number('gw_min_bet_amount', '最小下注金额')
-                            ->precision(2)
-                            ->min(0)
+                            ->precision(0)
+                            ->min(1)
+                            ->max(1000000)
                             ->value($existingConfigData['min_bet_amount'] ?? '')
                             ->required()
-                            ->help('GW 平台最小下注金额');
+                            ->help('GW 平台最小下注金额(限整數，最小 1)');
 
                         $form->number('gw_max_bet_amount', '最大下注金额')
-                            ->precision(2)
-                            ->min(0)
+                            ->precision(0)
+                            ->min(1)
+                            ->max(1000000)
                             ->value($existingConfigData['max_bet_amount'] ?? '')
                             ->required()
-                            ->help('GW 平台最大下注金额');
+                            ->help('GW 平台最大下注金额(限整數，最大 100 萬)');
                     } elseif ($existingConfig->platform_code === 'DG' && $dgPlatform) {
                         $form->divider('DG 平台配置');
                         $form->number('dg_min', '最小下注金额')
@@ -490,17 +492,19 @@ class PlatformLimitGroupController
 
                             $form->number('gw_min_bet_amount', '最小下注金额')
                                 ->required()
-                                ->precision(2)
-                                ->min(0)
-                                ->help('GW 平台最小下注金额')
-                                ->placeholder('例如：1.00');
+                                ->precision(0)
+                                ->min(1)
+                                ->max(1000000)
+                                ->help('GW 平台最小下注金额(限整數，最小 1)')
+                                ->placeholder('例如：1');
 
                             $form->number('gw_max_bet_amount', '最大下注金额')
                                 ->required()
-                                ->precision(2)
-                                ->min(0)
-                                ->help('GW 平台最大下注金额')
-                                ->placeholder('例如：10000.00');
+                                ->precision(0)
+                                ->min(1)
+                                ->max(1000000)
+                                ->help('GW 平台最大下注金额(限整數，最大 100 萬)')
+                                ->placeholder('例如：10000');
                         });
                     }
                 }
@@ -571,8 +575,8 @@ class PlatformLimitGroupController
                     ];
                 } elseif ($platform->code === 'GW') {
                     $configData = [
-                        'min_bet_amount' => isset($data['gw_min_bet_amount']) ? floatval($data['gw_min_bet_amount']) : 0,
-                        'max_bet_amount' => isset($data['gw_max_bet_amount']) ? floatval($data['gw_max_bet_amount']) : 0,
+                        'min_bet_amount' => isset($data['gw_min_bet_amount']) ? intval($data['gw_min_bet_amount']) : 0,
+                        'max_bet_amount' => isset($data['gw_max_bet_amount']) ? intval($data['gw_max_bet_amount']) : 0,
                     ];
                 } elseif ($platform->code === 'DG') {
                     $minAmount = isset($data['dg_min']) ? floatval($data['dg_min']) : 0;
