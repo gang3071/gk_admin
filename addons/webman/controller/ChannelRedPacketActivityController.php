@@ -220,10 +220,10 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.error.total_slots_min'), 400);
         }
         if ((int)$data['total_slots'] > 10000) {
-            return Response::success([], '格子數不得超過 10,000', 400);
+            return Response::success([], admin_trans('red_packet.error.total_slots_max'), 400);
         }
         if (isset($data['wager_per_chance']) && floatval($data['wager_per_chance']) < 0) {
-            return Response::success([], '打碼門檻不得為負數', 400);
+            return Response::success([], admin_trans('red_packet.error.wager_per_chance_negative'), 400);
         }
 
         if (!empty($data['id'])) {
@@ -377,7 +377,7 @@ class ChannelRedPacketActivityController
                 ->where('activity_id', $activityId)
                 ->first();
             if (!$config) {
-                return Response::success([], 'Prize config not found', 404);
+                return Response::success([], admin_trans('red_packet.error.prize_config_not_found'), 404);
             }
             $config->update($payload);
         } else {
@@ -429,7 +429,7 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
         }
         if ($activity->isGenerated()) {
-            return Response::success([], '紅包已生成，無法重複操作', 400);
+            return Response::success([], admin_trans('red_packet.message.generate_duplicate'), 400);
         }
 
         $configs = RedPacketPrizeConfig::where('activity_id', $activityId)->get();
@@ -457,7 +457,7 @@ class ChannelRedPacketActivityController
 
             if (!$activity || $activity->isGenerated()) {
                 Db::rollBack();
-                return Response::success([], '紅包已生成，無法重複操作', 400);
+                return Response::success([], admin_trans('red_packet.message.generate_duplicate'), 400);
             }
 
             // 刪除舊的 slot（重新生成場景）
@@ -610,10 +610,10 @@ class ChannelRedPacketActivityController
 
         foreach ($scopes as $i => $scope) {
             if (!in_array($scope['scope_type'] ?? '', $allowedScopeTypes, true)) {
-                return Response::success([], "第 " . ($i + 1) . " 筆 scope_type 不合法", 400);
+                return Response::success([], sprintf(admin_trans('red_packet.error.scope_type_invalid'), $i + 1), 400);
             }
             if (!isset($scope['ref_id']) || intval($scope['ref_id']) <= 0) {
-                return Response::success([], "第 " . ($i + 1) . " 筆 ref_id 必須為正整數", 400);
+                return Response::success([], sprintf(admin_trans('red_packet.error.ref_id_invalid'), $i + 1), 400);
             }
         }
 
@@ -694,11 +694,11 @@ class ChannelRedPacketActivityController
                 ->width(120)->align('center')
                 ->display(function ($val) {
                     $map = [
-                        'balance'        => ['遊戲餘額', 'green'],
-                        'points'         => ['積分', 'blue'],
-                        'lottery_ticket' => ['摸獎券', 'purple'],
-                        'physical'       => ['實體獎品', 'orange'],
-                        'empty'          => ['空紅包', 'default'],
+                        'balance'        => [admin_trans('red_packet.prize.type_balance'), 'green'],
+                        'points'         => [admin_trans('red_packet.prize.type_points'), 'blue'],
+                        'lottery_ticket' => [admin_trans('red_packet.prize.type_lottery'), 'purple'],
+                        'physical'       => [admin_trans('red_packet.prize.type_physical'), 'orange'],
+                        'empty'          => [admin_trans('red_packet.prize.type_empty'), 'default'],
                     ];
                     [$text, $color] = $map[$val] ?? [$val, 'default'];
                     return Tag::create($text)->color($color);
@@ -721,8 +721,8 @@ class ChannelRedPacketActivityController
                 ->display(function ($val, RedPacketSlot $row) {
                     if ($row->prize_type !== 'physical') return '-';
                     return $val
-                        ? Tag::create('已寄出')->color('success')
-                        : Tag::create('待處理')->color('warning');
+                        ? Tag::create(admin_trans('red_packet.record.delivered'))->color('success')
+                        : Tag::create(admin_trans('red_packet.record.pending'))->color('warning');
                 });
 
             $grid->filter(function (Filter $filter) {
@@ -751,10 +751,10 @@ class ChannelRedPacketActivityController
                 // 實體獎品：標記已寄出
                 if (($row['prize_type'] ?? '') === 'physical' && !($row['physical_delivered'] ?? false)) {
                     $actions->prepend(
-                        \ExAdmin\ui\component\common\Button::create('標記已寄出')
+                        \ExAdmin\ui\component\common\Button::create(admin_trans('red_packet.action.mark_delivered'))
                             ->type('link')
                             ->size('small')
-                            ->confirm('確定標記已寄出？', [$this, 'markPhysicalDelivered'], ['id' => $row['id']])
+                            ->confirm(admin_trans('red_packet.confirm.mark_delivered'), [$this, 'markPhysicalDelivered'], ['id' => $row['id']])
                     );
                 }
             });
@@ -805,7 +805,7 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
         }
         if ($activity->status !== RedPacketActivity::STATUS_ACTIVE) {
-            return Response::success([], '只有進行中的活動才能補發機會', 400);
+            return Response::success([], admin_trans('red_packet.message.issue_chance_active_only'), 400);
         }
 
         $player = Player::where('department_id', $departmentId)

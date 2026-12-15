@@ -71,11 +71,11 @@ class StoreRedPacketController
                 ->width(120)->align('center')
                 ->display(function ($val) {
                     $map = [
-                        'balance'        => ['遊戲餘額', 'green'],
-                        'points'         => ['積分', 'blue'],
-                        'lottery_ticket' => ['摸獎券', 'purple'],
-                        'physical'       => ['實體獎品', 'orange'],
-                        'empty'          => ['空紅包', 'default'],
+                        'balance'        => [admin_trans('red_packet.prize.type_balance'), 'green'],
+                        'points'         => [admin_trans('red_packet.prize.type_points'), 'blue'],
+                        'lottery_ticket' => [admin_trans('red_packet.prize.type_lottery'), 'purple'],
+                        'physical'       => [admin_trans('red_packet.prize.type_physical'), 'orange'],
+                        'empty'          => [admin_trans('red_packet.prize.type_empty'), 'default'],
                     ];
                     [$text, $color] = $map[$val] ?? [$val, 'default'];
                     return Tag::create($text)->color($color);
