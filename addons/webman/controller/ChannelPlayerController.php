@@ -249,6 +249,19 @@ class ChannelPlayerController
             'id' => 'player.id',
             'vip_level_name' => Db::raw('COALESCE(vip_level.sort, ' . (int)$minVipSort . ')'),
             'subtotal' => Db::raw('(COALESCE(player_extend.recharge_amount, 0) - COALESCE(player_extend.withdraw_amount, 0))'),
+            // 展示列排序键限定到来源表：两阶段分页的内层 id 查询没有 select 别名，
+            // 未限定的裸列名会与 player 同名列歧义报错
+            'recharge_amount' => 'player_extend.recharge_amount',
+            'withdraw_amount' => 'player_extend.withdraw_amount',
+            'machine_put_point' => 'player_extend.machine_put_point',
+            'pending_cashback_amount' => 'player_extend.pending_cashback_amount',
+            'total_cashback_amount' => 'player_extend.total_cashback_amount',
+            'pending_children_cashback_amount' => 'player_extend.pending_children_cashback_amount',
+            'total_children_cashback_amount' => 'player_extend.total_children_cashback_amount',
+            'available_points' => 'player_points.available_points',
+            'frozen_points' => 'player_points.frozen_points',
+            'total_points' => 'player_points.total_points',
+            'created_at' => 'player.created_at',
         ];
         // 只有按彩金/打码量排序时才挂聚合 join（限定本渠道玩家，避免全站 GROUP BY）
         $sortNeedsLottery = ($exAdminSortField === 'lottery_amount' && $exAdminSortBy !== '');
@@ -256,12 +269,20 @@ class ChannelPlayerController
         $sortNeedsMachineBet = ($exAdminSortField === 'machine_bet_amount' && $exAdminSortBy !== '');
         $sortNeedsTotalBet = ($exAdminSortField === 'total_bet_amount' && $exAdminSortBy !== '');
 
+        // 主键/默认排序走主键倒序扫描可早停，维持单查询；其余排序键（表达式/展示列）走两阶段分页。
+        // 注意 $sortNeeds* 成立 ⇒ 必然两阶段，聚合 joinSub 只需存在于内层 id 查询：
+        // 外层展示值由「当前页批量补齐」覆盖，打码/彩金的大聚合不必算第二遍
+        $needDeferJoin = !empty($exAdminSortField) && !empty($exAdminSortBy) && $exAdminSortField !== 'id';
+        // 内层/计数查询只挂「排序键需要 + 筛选需要」的 join：join 键无索引时
+        // 逐行全表探测才是排序超时主因，无关 join 能不挂一律不挂
+        $filterNeedsExtendJoin = !empty($requestFilter['email']) || !empty($requestFilter['line'])
+            || !empty($requestFilter['remark']) || !empty($requestFilter['id_number']);
+        $filterNeedsPromoterJoin = !empty($requestFilter['recommend_name']);
+
         if ($sortNeedsLottery) {
-            $selectFields[] = 'lottery_stats.lottery_amount';
             $sortFieldMapping['lottery_amount'] = 'lottery_stats.lottery_amount';
         }
         if ($sortNeedsElectronicBet || $sortNeedsTotalBet) {
-            $selectFields[] = 'electronic_game_stats.electronic_game_bet_amount';
             $sortFieldMapping['electronic_game_bet_amount'] = 'electronic_game_stats.electronic_game_bet_amount';
         }
         if ($sortNeedsMachineBet || $sortNeedsTotalBet) {
@@ -290,83 +311,128 @@ class ChannelPlayerController
             })
             ->where('player.type', Player::TYPE_PLAYER);
 
-        // 排序专用聚合 join（带部门过滤，只聚合本渠道玩家）
-        if ($sortNeedsLottery) {
-            $query->leftJoinSub(
-                PlayerLotteryRecord::query()
-                    ->selectRaw('player_id, COALESCE(SUM(amount), 0) as lottery_amount')
-                    ->where('status', 1)
+        // 排序专用聚合 join（带部门过滤，只聚合本渠道玩家）；仅两阶段分页的内层 id 查询挂载
+        // （外层展示值由当前页批量补齐覆盖，不重复物化大聚合）
+        $applySortJoins = function ($query) use ($sortNeedsLottery, $sortNeedsElectronicBet, $sortNeedsTotalBet, $sortNeedsMachineBet, $departmentId, $dataTimeStart, $dataTimeEnd) {
+            if ($sortNeedsLottery) {
+                $query->leftJoinSub(
+                    PlayerLotteryRecord::query()
+                        ->selectRaw('player_id, COALESCE(SUM(amount), 0) as lottery_amount')
+                        ->where('status', 1)
+                        ->whereIn('player_id', Player::query()
+                            ->select('id')
+                            ->where('department_id', $departmentId)
+                            ->where('type', Player::TYPE_PLAYER))
+                        ->groupBy('player_id'),
+                    'lottery_stats',
+                    function ($join) {
+                        $join->on('player.id', '=', 'lottery_stats.player_id');
+                    }
+                );
+            }
+            if ($sortNeedsElectronicBet || $sortNeedsTotalBet) {
+                $eleSub = PlayGameRecord::query()
+                    ->selectRaw('player_id, COALESCE(SUM(bet), 0) as electronic_game_bet_amount')
+                    // 电子打码量：过滤结算状态为已取消的订单
+                    ->where('settlement_status', '!=', PlayGameRecord::SETTLEMENT_STATUS_CANCELLED)
                     ->whereIn('player_id', Player::query()
                         ->select('id')
                         ->where('department_id', $departmentId)
                         ->where('type', Player::TYPE_PLAYER))
-                    ->groupBy('player_id'),
-                'lottery_stats',
-                function ($join) {
-                    $join->on('player.id', '=', 'lottery_stats.player_id');
+                    ->groupBy('player_id');
+                if (!empty($dataTimeStart)) {
+                    $eleSub->where('created_at', '>=', $dataTimeStart);
                 }
-            );
-        }
-        if ($sortNeedsElectronicBet || $sortNeedsTotalBet) {
-            $eleSub = PlayGameRecord::query()
-                ->selectRaw('player_id, COALESCE(SUM(bet), 0) as electronic_game_bet_amount')
-                // 电子打码量：过滤结算状态为已取消的订单
-                ->where('settlement_status', '!=', PlayGameRecord::SETTLEMENT_STATUS_CANCELLED)
-                ->whereIn('player_id', Player::query()
-                    ->select('id')
-                    ->where('department_id', $departmentId)
-                    ->where('type', Player::TYPE_PLAYER))
-                ->groupBy('player_id');
-            if (!empty($dataTimeStart)) {
-                $eleSub->where('created_at', '>=', $dataTimeStart);
+                if (!empty($dataTimeEnd)) {
+                    $eleSub->where('created_at', '<=', $dataTimeEnd);
+                }
+                $query->leftJoinSub($eleSub, 'electronic_game_stats', function ($join) {
+                    $join->on('player.id', '=', 'electronic_game_stats.player_id');
+                });
             }
-            if (!empty($dataTimeEnd)) {
-                $eleSub->where('created_at', '<=', $dataTimeEnd);
+            if ($sortNeedsMachineBet || $sortNeedsTotalBet) {
+                $machineSub = PlayerGameLog::query()
+                    ->selectRaw('player_id, COALESCE(SUM(chip_amount), 0) as machine_bet_amount')
+                    ->whereIn('player_id', Player::query()
+                        ->select('id')
+                        ->where('department_id', $departmentId)
+                        ->where('type', Player::TYPE_PLAYER))
+                    ->groupBy('player_id');
+                if (!empty($dataTimeStart)) {
+                    $machineSub->where('created_at', '>=', $dataTimeStart);
+                }
+                if (!empty($dataTimeEnd)) {
+                    $machineSub->where('created_at', '<=', $dataTimeEnd);
+                }
+                $query->leftJoinSub($machineSub, 'machine_game_stats', function ($join) {
+                    $join->on('player.id', '=', 'machine_game_stats.player_id');
+                });
             }
-            $query->leftJoinSub($eleSub, 'electronic_game_stats', function ($join) {
-                $join->on('player.id', '=', 'electronic_game_stats.player_id');
-            });
-        }
-        if ($sortNeedsMachineBet || $sortNeedsTotalBet) {
-            $machineSub = PlayerGameLog::query()
-                ->selectRaw('player_id, COALESCE(SUM(chip_amount), 0) as machine_bet_amount')
-                ->whereIn('player_id', Player::query()
-                    ->select('id')
-                    ->where('department_id', $departmentId)
-                    ->where('type', Player::TYPE_PLAYER))
-                ->groupBy('player_id');
-            if (!empty($dataTimeStart)) {
-                $machineSub->where('created_at', '>=', $dataTimeStart);
-            }
-            if (!empty($dataTimeEnd)) {
-                $machineSub->where('created_at', '<=', $dataTimeEnd);
-            }
-            $query->leftJoinSub($machineSub, 'machine_game_stats', function ($join) {
-                $join->on('player.id', '=', 'machine_game_stats.player_id');
-            });
-        }
+        };
 
         // 应用筛选条件
         $this->applyFilters($query, $requestFilter, $quickSearch, $id, true, $channel);
 
-        // count：只保留筛选会用到的 join，不带聚合/展示 join
-        $countQuery = Player::query()
-            ->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id')
-            ->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id')
-            ->where('player.type', Player::TYPE_PLAYER);
+        // count：只挂筛选用得到的 join（无筛选时零 join）。COUNT(DISTINCT player.id) 对行放大不敏感，
+        // 去掉无关 join 不改变结果，但省掉 join 键无索引时的逐行全表探测（每页固定开销）
+        $countQuery = Player::query()->where('player.type', Player::TYPE_PLAYER);
+        if ($filterNeedsExtendJoin) {
+            $countQuery->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id');
+        }
+        if ($filterNeedsPromoterJoin) {
+            $countQuery->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id');
+        }
         $this->applyFilters($countQuery, $requestFilter, $quickSearch, $id, true, $channel);
         $total = $countQuery->toBase()->distinct()->count('player.id');
 
         // 执行分页查询
-        $list = $query->forPage($page, $size)
-            ->when(!empty($exAdminSortField) && !empty($exAdminSortBy),
-                function ($query) use ($actualSortField, $exAdminSortBy) {
-                    $query->orderBy($actualSortField, $exAdminSortBy);
-                }, function ($query) {
-                    $query->orderBy('player.id', 'desc');
-                })
-            ->get()
-            ->toArray();
+        $applySort = function ($query) use ($exAdminSortField, $exAdminSortBy, $actualSortField) {
+            if (!empty($exAdminSortField) && !empty($exAdminSortBy)) {
+                $query->orderBy($actualSortField, $exAdminSortBy);
+            } else {
+                $query->orderBy('player.id', 'desc');
+            }
+        };
+        if ($needDeferJoin) {
+            // ✅ 两阶段分页（deferred join）：内层窄查询只查 player.id 并按排序键取一页 id，
+            //    外层按 id 回表取整行、按内层顺序还原（仅 20 行）。
+            //    内层 join 只挂「排序键需要的」+「筛选条件需要的」——join 键无索引时
+            //    逐行全表探测是排序超时主因（vip 排序内层只剩 player 扫描 + vip_level 主键探测）。
+            $idQuery = Player::query()
+                ->select('player.id')
+                ->where('player.type', Player::TYPE_PLAYER);
+            if ($exAdminSortField === 'vip_level_name') {
+                $idQuery->leftjoin('vip_level', 'player.vip_level_id', '=', 'vip_level.id');
+            }
+            $extendSortFields = ['subtotal', 'recharge_amount', 'withdraw_amount', 'machine_put_point',
+                'pending_cashback_amount', 'total_cashback_amount',
+                'pending_children_cashback_amount', 'total_children_cashback_amount'];
+            if ($filterNeedsExtendJoin || in_array($exAdminSortField, $extendSortFields, true)) {
+                $idQuery->leftjoin('player_extend', 'player.id', '=', 'player_extend.player_id');
+            }
+            if (in_array($exAdminSortField, ['available_points', 'frozen_points', 'total_points'], true)) {
+                $idQuery->leftjoin('player_points', 'player.id', '=', 'player_points.player_id');
+            }
+            if ($filterNeedsPromoterJoin) {
+                $idQuery->leftjoin('player as recommend_promoter', 'recommend_promoter.id', '=', 'player.recommend_id');
+            }
+            $applySortJoins($idQuery);
+            $this->applyFilters($idQuery, $requestFilter, $quickSearch, $id, true, $channel);
+            $applySort($idQuery);
+            $pageIds = $idQuery->forPage($page, $size)->pluck('player.id');
+
+            // 外层只回表 20 行并按内层顺序还原（不重新排序：聚合排序键的 joinSub 不在外层，
+            // 展示值由下方批量补齐覆盖）
+            $rows = $query->whereIn('player.id', $pageIds)->get()->keyBy('id');
+            $list = collect($pageIds)
+                ->map(fn ($pid) => $rows->get($pid))
+                ->filter()
+                ->values()
+                ->toArray();
+        } else {
+            $applySort($query);
+            $list = $query->forPage($page, $size)->get()->toArray();
+        }
 
         // ✅ 当前页批量补齐：余额/爆机(Redis) + 彩金/电子打码/钱包锁 + VIP 展示字段
         if (!empty($list)) {
