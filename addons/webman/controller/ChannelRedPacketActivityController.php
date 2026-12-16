@@ -3,7 +3,6 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
-use addons\webman\model\AdminDepartment;
 use addons\webman\model\AdminUser;
 use addons\webman\model\GamePlatform;
 use addons\webman\model\GameType;
@@ -630,14 +629,11 @@ class ChannelRedPacketActivityController
                 ? RedPacketActivity::STATUS_ACTIVE
                 : RedPacketActivity::STATUS_DRAFT;
 
-            // 即將啟用時，確認同一門店無其他進行中活動（同時只能有一個）
+            // 即將啟用時，確認同一門店無其他進行中活動（同時只能有一個；以 status 為準，與時間無關）
             if ($newStatus === RedPacketActivity::STATUS_ACTIVE) {
                 $hasActive = RedPacketActivity::where('department_id', $departmentId)
                     ->where('id', '!=', $activityId)
                     ->where('status', RedPacketActivity::STATUS_ACTIVE)
-                    ->where(function ($q) {
-                        $q->whereNull('end_at')->orWhere('end_at', '>=', now());
-                    })
                     ->exists();
                 if ($hasActive) {
                     Db::rollBack();
@@ -740,19 +736,14 @@ class ChannelRedPacketActivityController
 
         $scopes = RedPacketWagerScope::where('activity_id', $activityId)->get();
 
-        // 找出在本活動時間範圍內已有進行中活動的門店（排除本活動本身）
-        $conflictQuery = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
-            ->where('id', '!=', $activityId);
-        if ($activity->start_at && $activity->end_at) {
-            // 時間重疊：非（對方結束 < 本活動開始 OR 對方開始 > 本活動結束）
-            $conflictQuery->where(function ($q) use ($activity) {
-                $q->whereNull('end_at')->orWhere('end_at', '>=', $activity->start_at);
-            })->where(function ($q) use ($activity) {
-                $q->whereNull('start_at')->orWhere('start_at', '<=', $activity->end_at);
-            });
-        }
-        // 若本活動無時間限制，任何進行中活動都視為衝突
-        $conflictedDeptIds = $conflictQuery->pluck('department_id')->unique()->values()->toArray();
+        // 找出已有進行中活動（STATUS_ACTIVE）的門店，排除本活動自身
+        // 衝突以 status 為準，與 start_at/end_at 時間段無關
+        $conflictedDeptIds = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
+            ->where('id', '!=', $activityId)
+            ->pluck('department_id')
+            ->unique()
+            ->values()
+            ->toArray();
 
         return Response::success([
             'scopes'                   => $scopes->toArray(),
@@ -793,23 +784,17 @@ class ChannelRedPacketActivityController
             }
         }
 
-        // 驗證門店類型 scope：該門店在本活動時間範圍內不得已有進行中的活動
+        // 驗證門店類型 scope：目標門店不得已有進行中活動（STATUS_ACTIVE 為準，與時間無關）
         foreach ($scopes as $scope) {
             if (($scope['scope_type'] ?? '') !== RedPacketWagerScope::TYPE_DEPARTMENT) {
                 continue;
             }
-            $targetDeptId   = intval($scope['ref_id']);
-            $conflictQuery  = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
+            $targetDeptId = intval($scope['ref_id']);
+            $hasConflict  = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
                 ->where('department_id', $targetDeptId)
-                ->where('id', '!=', $activityId);
-            if ($activity->start_at && $activity->end_at) {
-                $conflictQuery->where(function ($q) use ($activity) {
-                    $q->whereNull('end_at')->orWhere('end_at', '>=', $activity->start_at);
-                })->where(function ($q) use ($activity) {
-                    $q->whereNull('start_at')->orWhere('start_at', '<=', $activity->end_at);
-                });
-            }
-            if ($conflictQuery->exists()) {
+                ->where('id', '!=', $activityId)
+                ->exists();
+            if ($hasConflict) {
                 return Response::success([], admin_trans('red_packet.error.dept_scope_conflict', ['dept_id' => $targetDeptId]), 400);
             }
         }
