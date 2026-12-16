@@ -948,7 +948,7 @@ ${wagerLine}
       const form = new FormData();
       form.append('file', file);
       const res = await this.$request({
-        url: 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/uploadImage',
+        url: '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/uploadImage',
         method: 'post',
         data: form,
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -1211,7 +1211,7 @@ ${wagerLine}
           method: 'post',
           data:   {
             activity_id: this.issueChanceActivityId,
-            player_uuid: this.issueChanceForm.player_uuid,
+            player_uuid: this.issueChanceForm.player_uuid.trim(),
             count:       this.issueChanceForm.count,
           },
         });
