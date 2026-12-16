@@ -686,13 +686,18 @@ class ChannelRedPacketActivityController
 
             // 即將啟用時，確認同一門店無其他進行中活動（同時只能有一個；以 status 為準，與時間無關）
             if ($newStatus === RedPacketActivity::STATUS_ACTIVE) {
-                $hasActive = RedPacketActivity::where('department_id', $departmentId)
+                $conflicting = RedPacketActivity::where('department_id', $departmentId)
                     ->where('id', '!=', $activityId)
                     ->where('status', RedPacketActivity::STATUS_ACTIVE)
-                    ->exists();
-                if ($hasActive) {
+                    ->first(['id', 'name']);
+                if ($conflicting) {
                     Db::rollBack();
-                    return Response::success([], admin_trans('red_packet.error.another_activity_active'), 400);
+                    return Response::success([], sprintf(
+                        '%s（衝突活動 ID: %d, 名稱: %s）',
+                        admin_trans('red_packet.error.another_activity_active'),
+                        $conflicting->id,
+                        $conflicting->name
+                    ), 400);
                 }
             }
 
