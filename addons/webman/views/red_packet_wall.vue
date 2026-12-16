@@ -164,7 +164,7 @@
                 <div class="rpw-prize-panel-head">
                   <span>
                     <a-tag v-if="getPrizeTotalQty(activity.id) === activity.total_slots" color="success">
-                      <check-outlined /> 數量符合
+                      <check-outlined /> {{ trans.ui.qtyMatch }}
                     </a-tag>
                     <a-tag v-else color="warning">
                       {{ sprintf(trans.ui.prizeShortfall, activity.total_slots - getPrizeTotalQty(activity.id)) }}
@@ -225,7 +225,7 @@
 
             <!-- 操作區 -->
             <div class="rpw-action-bar">
-              <a-tooltip :title="activity.generated_at ? '已生成，不可再新增' : ''">
+              <a-tooltip :title="activity.generated_at ? trans.ui.tooltipAlreadyGen : ''">
                 <a-button
                   size="small"
                   :disabled="!!activity.generated_at"
@@ -748,27 +748,8 @@ export default {
       recordTotal:         0,
       recordPage:          1,
       recordPageSize:      20,
-      recordFilter:        { player_uuid: '', prize_type: '' },
-      markDelivering:      {},
-      recordColumns: [
-        { title: '玩家 UUID', dataIndex: 'player_uuid', key: 'player_uuid', width: 160, ellipsis: true },
-        { title: '玩家名稱',  dataIndex: 'player_name',  key: 'player_name',  width: 110 },
-        { title: '獎品類型',  dataIndex: 'prize_type',   key: 'prize_type',   width: 110, align: 'center' },
-        { title: '獎品數值',  dataIndex: 'prize_value',  key: 'prize_value',  width: 90,  align: 'right' },
-        { title: '獎品名稱',  dataIndex: 'prize_name',   key: 'prize_name' },
-        { title: '領取時間',  dataIndex: 'claimed_at',   key: 'claimed_at',   width: 160 },
-        { title: '操作',      key: 'action',             width: 100, align: 'center' },
-      ],
-
-      // 獎品欄定義（固定，不依賴 trans）
-      prizeColumns: [
-        { title: '類型',   key: 'prize_type',  dataIndex: 'prize_type',  width: 120 },
-        { title: '數值',   dataIndex: 'prize_value', key: 'prize_value', width: 90 },
-        { title: '名稱',   dataIndex: 'prize_name',  key: 'prize_name' },
-        { title: '數量',   dataIndex: 'quantity',    key: 'quantity',    width: 80 },
-        { title: '排序',   dataIndex: 'sort',        key: 'sort',        width: 70 },
-        { title: '操作',   key: 'prize_actions', width: 150 },
-      ],
+      recordFilter:   { player_uuid: '', prize_type: '' },
+      markDelivering: {},
     };
   },
 
@@ -779,7 +760,32 @@ export default {
     gamePlatformsOptions()     { return this.game_platforms    || []; },
     departmentsOptions()       { return this.departments       || []; },
     prizeValueUnit() {
-      return { balance: '元', points: '分', lottery_ticket: '張' }[this.prizeForm.prize_type] || '';
+      return {
+        balance:        this.trans.ui.unitBalance,
+        points:         this.trans.ui.unitPoints,
+        lottery_ticket: this.trans.ui.unitTicket,
+      }[this.prizeForm.prize_type] || '';
+    },
+    recordColumns() {
+      return [
+        { title: this.trans.recordPlayerUuid, dataIndex: 'player_uuid', key: 'player_uuid', width: 160, ellipsis: true },
+        { title: this.trans.recordPlayerName, dataIndex: 'player_name',  key: 'player_name',  width: 110 },
+        { title: this.trans.recordPrizeType,  dataIndex: 'prize_type',   key: 'prize_type',   width: 110, align: 'center' },
+        { title: this.trans.recordPrizeValue, dataIndex: 'prize_value',  key: 'prize_value',  width: 90,  align: 'right' },
+        { title: this.trans.recordPrizeName,  dataIndex: 'prize_name',   key: 'prize_name' },
+        { title: this.trans.recordClaimedAt,  dataIndex: 'claimed_at',   key: 'claimed_at',   width: 160 },
+        { title: this.trans.ui.colAction,     key: 'action',             width: 100, align: 'center' },
+      ];
+    },
+    prizeColumns() {
+      return [
+        { title: this.trans.prizeType,     key: 'prize_type',  dataIndex: 'prize_type',  width: 120 },
+        { title: this.trans.prizeValue,    dataIndex: 'prize_value', key: 'prize_value', width: 90 },
+        { title: this.trans.prizeName,     dataIndex: 'prize_name',  key: 'prize_name' },
+        { title: this.trans.prizeQuantity, dataIndex: 'quantity',    key: 'quantity',    width: 80 },
+        { title: this.trans.prizeSort,     dataIndex: 'sort',        key: 'sort',        width: 70 },
+        { title: this.trans.ui.colAction,  key: 'prize_actions', width: 150 },
+      ];
     },
     activeCount() { return this.activities.filter(a => a.status === 'active').length; },
     draftCount()  { return this.activities.filter(a => a.status === 'draft').length; },
@@ -1103,7 +1109,7 @@ ${wagerLine}
           data:   { activity_id: record.id },
         });
         if (res.code === 200) {
-          this.$message.success(this.trans.msgGenerateSuccess || '生成成功');
+          this.$message.success(this.trans.msgGenerateSuccess);
           this.loadActivities();
         } else {
           this.$message.error(res.message);
@@ -1173,7 +1179,7 @@ ${wagerLine}
           data:   { activity_id: this.scopeActivityId, scopes },
         });
         if (res.code === 200) {
-          this.$message.success(this.trans.msgSaveScopeSuccess || '打碼範圍設定成功');
+          this.$message.success(this.trans.msgSaveScopeSuccess);
           this.scopeModalVisible = false;
         } else {
           this.$message.error(res.message);
@@ -1210,7 +1216,7 @@ ${wagerLine}
           },
         });
         if (res.code === 200) {
-          this.$message.success(this.trans.msgIssueChanceSuccess || '機會補發成功');
+          this.$message.success(this.trans.msgIssueChanceSuccess);
           this.issueChanceModalVisible = false;
         } else {
           this.$message.error(res.message);

@@ -210,5 +210,9 @@ return [
         'tooltip_already_gen'    => '紅包已生成，無法重複操作',
         'tooltip_qty_mismatch'   => '獎品總數 %d 與機位數 %d 不符，請先補齊獎品配置',
         'record_total_fmt'       => '共 %d 筆',
+        'qty_match'              => '數量符合',
+        'unit_balance'           => '元',
+        'unit_points'            => '分',
+        'unit_ticket'            => '張',
     ],
 ];

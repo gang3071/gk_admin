@@ -210,5 +210,9 @@ return [
         'tooltip_already_gen'    => 'Already generated, cannot repeat',
         'tooltip_qty_mismatch'   => 'Prize total %d ≠ slot count %d — please complete the prize config first',
         'record_total_fmt'       => 'Total: %d',
+        'qty_match'              => 'Qty OK',
+        'unit_balance'           => 'pts',
+        'unit_points'            => 'pts',
+        'unit_ticket'            => 'tickets',
     ],
 ];

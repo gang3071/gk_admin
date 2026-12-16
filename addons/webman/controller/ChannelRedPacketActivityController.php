@@ -225,6 +225,10 @@ class ChannelRedPacketActivityController
                 'tooltipAlreadyGen'  => $t('ui.tooltip_already_gen'),
                 'tooltipQtyMismatch' => $t('ui.tooltip_qty_mismatch'),
                 'recordTotalFmt'     => $t('ui.record_total_fmt'),
+                'qtyMatch'           => $t('ui.qty_match'),
+                'unitBalance'        => $t('ui.unit_balance'),
+                'unitPoints'         => $t('ui.unit_points'),
+                'unitTicket'         => $t('ui.unit_ticket'),
             ],
         ];
 
@@ -528,17 +532,10 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.generate_duplicate'), 400);
         }
 
-        $configs = RedPacketPrizeConfig::where('activity_id', $activityId)->get();
-        if ($configs->isEmpty()) {
+        // 前置快速校驗（無鎖），減少不必要的事務開銷
+        $preConfigs = RedPacketPrizeConfig::where('activity_id', $activityId)->get();
+        if ($preConfigs->isEmpty()) {
             return Response::success([], admin_trans('red_packet.message.config_required'), 400);
-        }
-
-        $totalQty = $configs->sum('quantity');
-        if ($totalQty != $activity->total_slots) {
-            return Response::success([], sprintf(
-                admin_trans('red_packet.message.quantity_mismatch'),
-                $activity->total_slots
-            ), 400);
         }
 
         $now = date('Y-m-d H:i:s');
@@ -554,6 +551,17 @@ class ChannelRedPacketActivityController
             if (!$activity || $activity->isGenerated()) {
                 Db::rollBack();
                 return Response::success([], admin_trans('red_packet.message.generate_duplicate'), 400);
+            }
+
+            // 鎖定後重新讀取獎品配置，防止並發 savePrizeConfig 在鎖前修改數量
+            $configs  = RedPacketPrizeConfig::where('activity_id', $activityId)->get();
+            $totalQty = $configs->sum('quantity');
+            if ($totalQty != $activity->total_slots) {
+                Db::rollBack();
+                return Response::success([], sprintf(
+                    admin_trans('red_packet.message.quantity_mismatch'),
+                    $activity->total_slots
+                ), 400);
             }
 
             // 刪除舊的 slot（重新生成場景）
@@ -659,7 +667,10 @@ class ChannelRedPacketActivityController
             }
 
             $activity->status = RedPacketActivity::STATUS_ENDED;
-            $activity->end_at = date('Y-m-d H:i:s');
+            // 僅當尚未設定或原定時間尚未到達時才覆蓋，保留提前結束的歷史記錄
+            if (!$activity->end_at || $activity->end_at > date('Y-m-d H:i:s')) {
+                $activity->end_at = date('Y-m-d H:i:s');
+            }
             $activity->save();
 
             Db::commit();

@@ -210,5 +210,9 @@ return [
         'tooltip_already_gen'    => '既に生成済みのため繰り返し操作できません',
         'tooltip_qty_mismatch'   => '賞品合計 %d とマス数 %d が一致しません。先に設定を完成させてください',
         'record_total_fmt'       => '合計 %d 件',
+        'qty_match'              => '数量一致',
+        'unit_balance'           => '円',
+        'unit_points'            => 'pt',
+        'unit_ticket'            => '枚',
     ],
 ];
