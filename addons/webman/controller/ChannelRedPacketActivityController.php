@@ -225,6 +225,12 @@ class ChannelRedPacketActivityController
         if (isset($data['wager_per_chance']) && floatval($data['wager_per_chance']) < 0) {
             return Response::success([], admin_trans('red_packet.error.wager_per_chance_negative'), 400);
         }
+        if (isset($data['start_at']) && isset($data['end_at'])
+            && !empty($data['start_at']) && !empty($data['end_at'])
+            && strtotime($data['end_at']) <= strtotime($data['start_at'])
+        ) {
+            return Response::success([], admin_trans('red_packet.error.end_at_before_start_at'), 400);
+        }
 
         if (!empty($data['id'])) {
             $activity = RedPacketActivity::where('id', $data['id'])
@@ -358,6 +364,14 @@ class ChannelRedPacketActivityController
         }
         if (empty($data['quantity']) || (int)$data['quantity'] < 1) {
             return Response::success([], admin_trans('red_packet.error.prize_quantity_zero'), 400);
+        }
+        $valueRequired = [
+            RedPacketPrizeConfig::TYPE_BALANCE,
+            RedPacketPrizeConfig::TYPE_POINTS,
+            RedPacketPrizeConfig::TYPE_LOTTERY_TICKET,
+        ];
+        if (in_array($data['prize_type'], $valueRequired, true) && floatval($data['prize_value'] ?? 0) <= 0) {
+            return Response::success([], admin_trans('red_packet.error.prize_value_required'), 400);
         }
 
         $payload = [
@@ -506,9 +520,11 @@ class ChannelRedPacketActivityController
                 Db::table('red_packet_slot')->insert($rows);
             }
 
-            // 標記為已生成，並啟用活動
+            // 標記為已生成；若 start_at 已過（或未設定）則立即啟用，否則保持草稿等待開始
             $activity->generated_at = $now;
-            $activity->status       = RedPacketActivity::STATUS_ACTIVE;
+            $activity->status = (!$activity->start_at || $activity->start_at <= $now)
+                ? RedPacketActivity::STATUS_ACTIVE
+                : RedPacketActivity::STATUS_DRAFT;
             $activity->save();
 
             Db::commit();
@@ -538,21 +554,37 @@ class ChannelRedPacketActivityController
         $activityId   = Request::input('activity_id');
         $departmentId = Admin::user()->department_id;
 
-        $activity = RedPacketActivity::where('id', $activityId)
-            ->where('department_id', $departmentId)
-            ->first();
-        if (!$activity) {
-            return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
-        }
-        if ($activity->status === RedPacketActivity::STATUS_DRAFT) {
-            return Response::success([], admin_trans('red_packet.message.cannot_end_draft'), 400);
+        Db::beginTransaction();
+        try {
+            $activity = RedPacketActivity::where('id', $activityId)
+                ->where('department_id', $departmentId)
+                ->lockForUpdate()
+                ->first();
+            if (!$activity) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+            }
+            if ($activity->status === RedPacketActivity::STATUS_DRAFT) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.cannot_end_draft'), 400);
+            }
+            if ($activity->status === RedPacketActivity::STATUS_ENDED) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.already_ended'));
+            }
+
+            $activity->status = RedPacketActivity::STATUS_ENDED;
+            $activity->end_at = date('Y-m-d H:i:s');
+            $activity->save();
+
+            Db::commit();
+        } catch (\Exception $e) {
+            Db::rollBack();
+            Log::error('[RedPacket] endActivity error', ['id' => $activityId, 'error' => $e->getMessage()]);
+            return Response::success([], $e->getMessage(), 500);
         }
 
-        $activity->status = RedPacketActivity::STATUS_ENDED;
-        $activity->end_at = date('Y-m-d H:i:s');
-        $activity->save();
-
-        // 清除 Redis 快取，避免 gk_work 仍繼續發放機會或讀取已結束活動
+        // commit 後才清快取
         \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
 
         return Response::success([], admin_trans('red_packet.message.end_success'));
@@ -627,10 +659,11 @@ class ChannelRedPacketActivityController
                 ]);
             }
 
-            // 清除 gk_work 的 scope 快取
+            Db::commit();
+
+            // commit 後才清快取，避免事務失敗時遺留無效快取失效狀態
             \support\Redis::del("gk_work:red_packet:scope:{$activityId}");
 
-            Db::commit();
             return Response::success([], admin_trans('red_packet.message.save_scope_success'));
         } catch (\Exception $e) {
             Db::rollBack();
@@ -665,16 +698,19 @@ class ChannelRedPacketActivityController
             // 搜尋過濾
             $filter = Request::input('ex_admin_filter', []);
             if (!empty($filter['player_uuid'])) {
-                $grid->model()->whereHas('player', function ($q) use ($filter) {
-                    $q->where('uuid', 'like', '%' . $filter['player_uuid'] . '%');
+                $uuid = '%' . addcslashes($filter['player_uuid'], '%_\\') . '%';
+                $grid->model()->whereHas('player', function ($q) use ($uuid) {
+                    $q->where('uuid', 'like', $uuid);
                 });
             }
             if (!empty($filter['activity_name'])) {
-                $grid->model()->whereHas('activity', function ($q) use ($filter) {
-                    $q->where('name', 'like', '%' . $filter['activity_name'] . '%');
+                $name = '%' . addcslashes($filter['activity_name'], '%_\\') . '%';
+                $grid->model()->whereHas('activity', function ($q) use ($name) {
+                    $q->where('name', 'like', $name);
                 });
             }
-            if (!empty($filter['prize_type'])) {
+            $allowedPrizeTypes = ['balance', 'points', 'lottery_ticket', 'physical', 'empty'];
+            if (!empty($filter['prize_type']) && in_array($filter['prize_type'], $allowedPrizeTypes, true)) {
                 $grid->model()->where('prize_type', $filter['prize_type']);
             }
 
@@ -775,6 +811,9 @@ class ChannelRedPacketActivityController
         if ($slot->prize_type !== RedPacketPrizeConfig::TYPE_PHYSICAL) {
             return Response::success([], admin_trans('red_packet.error.no_permission'), 403);
         }
+        if ($slot->physical_delivered) {
+            return Response::success([], admin_trans('red_packet.message.mark_delivered_success'));
+        }
 
         $slot->physical_delivered    = true;
         $slot->physical_delivered_at = date('Y-m-d H:i:s');
@@ -814,16 +853,20 @@ class ChannelRedPacketActivityController
 
         Db::beginTransaction();
         try {
+            $now  = now()->toDateTimeString();
+            $rows = [];
             for ($i = 0; $i < $count; $i++) {
-                RedPacketChance::create([
+                $rows[] = [
                     'activity_id' => $activityId,
                     'player_id'   => $player->id,
                     'source'      => RedPacketChance::SOURCE_MANUAL,
                     'is_used'     => 0,
-                ]);
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ];
             }
+            Db::table('red_packet_chance')->insert($rows);
 
-            // 累加已發放機會數
             RedPacketActivity::where('id', $activityId)
                 ->increment('chance_issued_count', $count);
 
@@ -861,9 +904,11 @@ class ChannelRedPacketActivityController
             ->where('status', RedPacketSlot::STATUS_CLAIMED);
 
         if ($playerUuid) {
-            $query->whereHas('player', fn($q) => $q->where('uuid', 'like', '%' . $playerUuid . '%'));
+            $uuidPattern = '%' . addcslashes($playerUuid, '%_\\') . '%';
+            $query->whereHas('player', fn($q) => $q->where('uuid', 'like', $uuidPattern));
         }
-        if ($prizeType) {
+        $allowedPrizeTypes = ['balance', 'points', 'lottery_ticket', 'physical', 'empty'];
+        if ($prizeType && in_array($prizeType, $allowedPrizeTypes, true)) {
             $query->where('prize_type', $prizeType);
         }
 
