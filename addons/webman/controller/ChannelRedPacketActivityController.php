@@ -404,6 +404,8 @@ class ChannelRedPacketActivityController
             if (!$activity) {
                 return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
             }
+            // 修改活動後清除 gk_work 的活動列表快取，確保 end_at_ts 等欄位即時生效
+            \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
         } else {
             $activity = RedPacketActivity::create([
                 'department_id'   => $departmentId,
@@ -431,18 +433,21 @@ class ChannelRedPacketActivityController
         $id = Request::input('id');
         $departmentId = Admin::user()->department_id;
 
-        $activity = RedPacketActivity::where('id', $id)
-            ->where('department_id', $departmentId)
-            ->first();
-        if (!$activity) {
-            return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
-        }
-        if ($activity->status === RedPacketActivity::STATUS_ACTIVE) {
-            return Response::success([], admin_trans('red_packet.message.cannot_delete_active'), 400);
-        }
-
         try {
-            Db::transaction(function () use ($activity, $id) {
+            // 狀態檢查與刪除操作置於同一事務並加 lockForUpdate，
+            // 防止 generateSlots() 在狀態檢查通過後將 draft 活動改為 active，
+            // 導致正在進行中的活動資料被意外清除
+            Db::transaction(function () use ($id, $departmentId) {
+                $activity = RedPacketActivity::where('id', $id)
+                    ->where('department_id', $departmentId)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$activity) {
+                    throw new \RuntimeException('activity_not_found');
+                }
+                if ($activity->status === RedPacketActivity::STATUS_ACTIVE) {
+                    throw new \RuntimeException('cannot_delete_active');
+                }
                 // 按依賴順序清理子表（機會、格子、獎品配置、打碼範圍）
                 RedPacketChance::where('activity_id', $id)->delete();
                 RedPacketSlot::where('activity_id', $id)->delete();
@@ -457,6 +462,14 @@ class ChannelRedPacketActivityController
             \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
 
             return Response::success([], admin_trans('red_packet.message.delete_success'));
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() === 'activity_not_found') {
+                return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+            }
+            if ($e->getMessage() === 'cannot_delete_active') {
+                return Response::success([], admin_trans('red_packet.message.cannot_delete_active'), 400);
+            }
+            throw $e;
         } catch (\Exception $e) {
             Log::error('[RedPacket] deleteActivity error', ['id' => $id, 'error' => $e->getMessage()]);
             return Response::success([], $e->getMessage(), 500);
