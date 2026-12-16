@@ -5,7 +5,7 @@
     <div class="rpw-toolbar">
       <a-space>
         <a-select v-model:value="filterStatus" style="width:110px" @change="loadActivities">
-          <a-select-option value="all">全部</a-select-option>
+          <a-select-option value="all">{{ trans.statusAll }}</a-select-option>
           <a-select-option value="draft">{{ trans.statusDraft }}</a-select-option>
           <a-select-option value="active">{{ trans.statusActive }}</a-select-option>
           <a-select-option value="ended">{{ trans.statusEnded }}</a-select-option>
@@ -18,10 +18,10 @@
         </a-button>
       </a-space>
       <a-space class="rpw-stats" v-if="activities.length">
-        <span class="rpw-chip rpw-chip-all">共 {{ activities.length }} 個</span>
-        <span class="rpw-chip rpw-chip-on" v-if="activeCount">進行中 {{ activeCount }}</span>
-        <span class="rpw-chip rpw-chip-dr" v-if="draftCount">草稿 {{ draftCount }}</span>
-        <span class="rpw-chip rpw-chip-ed" v-if="endedCount">已結束 {{ endedCount }}</span>
+        <span class="rpw-chip rpw-chip-all">{{ trans.statusAll }} {{ activities.length }}</span>
+        <span class="rpw-chip rpw-chip-on" v-if="activeCount">{{ trans.statusActive }} {{ activeCount }}</span>
+        <span class="rpw-chip rpw-chip-dr" v-if="draftCount">{{ trans.statusDraft }} {{ draftCount }}</span>
+        <span class="rpw-chip rpw-chip-ed" v-if="endedCount">{{ trans.statusEnded }} {{ endedCount }}</span>
       </a-space>
     </div>
     </div><!-- /rpw-header-panel -->
@@ -30,11 +30,11 @@
     <!-- 空狀態 -->
     <a-empty
       v-if="!activityLoading && !activities.length"
-      description="暫無活動，請新增第一個紅包牆活動"
+      :description="trans.ui.emptyTip"
       style="margin-top:60px"
     >
       <a-button type="primary" @click="showActivityModal()">
-        <plus-outlined /> 建立活動
+        <plus-outlined /> {{ trans.createActivity }}
       </a-button>
     </a-empty>
 
@@ -70,7 +70,7 @@
               <check-circle-outlined
                 v-if="activity.generated_at"
                 style="margin-left:6px;color:#52c41a;font-size:14px"
-                title="紅包已生成"
+                :title="trans.ui.tooltipGenerated"
               />
             </div>
           </template>
@@ -85,13 +85,13 @@
                     <edit-outlined /> {{ trans.edit }}
                   </a-menu-item>
                   <a-menu-item key="scope">
-                    <control-outlined /> 打碼範圍
+                    <control-outlined /> {{ trans.ui.menuScope }}
                   </a-menu-item>
                   <a-menu-item key="issue" :disabled="activity.status !== 'active'">
                     <send-outlined /> {{ trans.issueChance }}
                   </a-menu-item>
                   <a-menu-item key="records">
-                    <file-text-outlined /> 中獎記錄
+                    <file-text-outlined /> {{ trans.ui.menuRecords }}
                   </a-menu-item>
                 </a-menu>
               </template>
@@ -104,14 +104,14 @@
             <!-- 領取進度塊 -->
             <div class="rpw-prog-block">
               <div class="rpw-prog-header">
-                <span class="rpw-prog-label">領取進度</span>
+                <span class="rpw-prog-label">{{ trans.ui.progressLabel }}</span>
                 <span class="rpw-prog-pct-badge">
                   {{ activity.total_slots ? Math.round((activity.real_claimed_count || 0) / activity.total_slots * 100) : 0 }}%
                 </span>
               </div>
               <div class="rpw-prog-nums-row">
                 <strong class="rpw-prog-claimed">{{ activity.real_claimed_count || 0 }}</strong>
-                <span class="rpw-prog-denom"> / {{ activity.total_slots }} 格</span>
+                <span class="rpw-prog-denom"> / {{ activity.total_slots }} {{ trans.ui.slotUnit }}</span>
               </div>
               <a-progress
                 :percent="activity.total_slots ? Math.round((activity.real_claimed_count || 0) / activity.total_slots * 100) : 0"
@@ -125,22 +125,22 @@
             <!-- 2 欄資訊格栅 -->
             <div class="rpw-meta-grid">
               <div class="rpw-meta-cell">
-                <span class="rpw-meta-cell-lbl">打碼門檻</span>
-                <span class="rpw-meta-cell-val">{{ parseFloat(activity.wager_per_chance) > 0 ? parseFloat(activity.wager_per_chance) + ' 元/次' : '手動' }}</span>
+                <span class="rpw-meta-cell-lbl">{{ trans.ui.wagerLabel }}</span>
+                <span class="rpw-meta-cell-val">{{ parseFloat(activity.wager_per_chance) > 0 ? parseFloat(activity.wager_per_chance) + ' ' + trans.ui.wagerUnit : trans.ui.wagerManual }}</span>
               </div>
               <div class="rpw-meta-cell">
-                <span class="rpw-meta-cell-lbl">紅包格數</span>
+                <span class="rpw-meta-cell-lbl">{{ trans.ui.slotCountLabel }}</span>
                 <span class="rpw-meta-cell-val">{{ activity.total_slots }}</span>
               </div>
               <div class="rpw-meta-cell rpw-meta-cell--wide">
                 <clock-circle-outlined style="color:#52c41a;font-size:11px;flex-shrink:0;margin-right:3px" />
-                <span class="rpw-meta-cell-lbl">開始&nbsp;</span>
-                <span class="rpw-meta-cell-time">{{ activity.start_at ? activity.start_at.slice(0,16) : '立即生效' }}</span>
+                <span class="rpw-meta-cell-lbl">{{ trans.ui.timeStart }}&nbsp;</span>
+                <span class="rpw-meta-cell-time">{{ activity.start_at ? activity.start_at.slice(0,16) : trans.ui.timeImmediately }}</span>
               </div>
               <div class="rpw-meta-cell rpw-meta-cell--wide">
                 <clock-circle-outlined style="color:#ff4d4f;font-size:11px;flex-shrink:0;margin-right:3px" />
-                <span class="rpw-meta-cell-lbl">結束&nbsp;</span>
-                <span class="rpw-meta-cell-time">{{ activity.end_at ? activity.end_at.slice(0,16) : '長期有效' }}</span>
+                <span class="rpw-meta-cell-lbl">{{ trans.ui.timeEnd }}&nbsp;</span>
+                <span class="rpw-meta-cell-time">{{ activity.end_at ? activity.end_at.slice(0,16) : trans.ui.timePermanent }}</span>
               </div>
             </div>
 
@@ -148,13 +148,13 @@
             <div class="rpw-prize-row">
               <span class="rpw-prize-row-info">
                 <gift-outlined style="color:#fa8c16;margin-right:5px" />
-                <span style="color:#595959;font-size:13px">獎品</span>
+                <span style="color:#595959;font-size:13px">{{ trans.ui.prizeLabel }}</span>
                 <span :class="['rpw-prize-qty-pill', getPrizeTotalQty(activity.id) === activity.total_slots ? 'rpw-prize-qty-pill--ok' : 'rpw-prize-qty-pill--warn']">
                   {{ getPrizeTotalQty(activity.id) }} / {{ activity.total_slots }}
                 </span>
               </span>
               <a-button size="small" type="link" style="padding:0;font-size:12px" @click.stop="togglePrizeCard(activity)">
-                {{ expandedCardId === activity.id ? '▲ 收起' : '▼ 配置' }}
+                {{ expandedCardId === activity.id ? trans.ui.collapseBtn : trans.ui.expandBtn }}
               </a-button>
             </div>
 
@@ -167,7 +167,7 @@
                       <check-outlined /> 數量符合
                     </a-tag>
                     <a-tag v-else color="warning">
-                      尚差 {{ activity.total_slots - getPrizeTotalQty(activity.id) }} 個
+                      {{ sprintf(trans.ui.prizeShortfall, activity.total_slots - getPrizeTotalQty(activity.id)) }}
                     </a-tag>
                   </span>
                   <a-button
@@ -177,7 +177,7 @@
                     ghost
                     @click.stop="showPrizeModal(activity)"
                   >
-                    <plus-outlined /> 新增
+                    <plus-outlined /> {{ trans.ui.addBtn }}
                   </a-button>
                 </div>
                 <div
@@ -201,7 +201,7 @@
                       <a-button size="small" type="text" @click.stop="showPrizeModal(activity, cfg)">
                         <edit-outlined />
                       </a-button>
-                      <a-popconfirm title="確定刪除此獎品配置？" @confirm="doDeletePrizeConfig(cfg, activity)">
+                      <a-popconfirm :title="trans.confirmDeletePrize" @confirm="doDeletePrizeConfig(cfg, activity)">
                         <a-button size="small" type="text" danger><delete-outlined /></a-button>
                       </a-popconfirm>
                     </a-space>
@@ -211,7 +211,7 @@
                   </span>
                 </div>
                 <div v-if="!(prizeConfigs[activity.id] || []).length" class="rpw-prize-empty">
-                  尚無獎品配置
+                  {{ trans.ui.noPrizeConfig }}
                 </div>
               </a-spin>
             </div>
@@ -219,7 +219,7 @@
             <!-- 已生成提示條 -->
             <div v-if="activity.generated_at" class="rpw-gen-badge">
               <check-circle-outlined style="margin-right:6px" />
-              紅包已生成
+              {{ trans.ui.generatedBadge }}
               <span class="rpw-gen-time">{{ activity.generated_at.slice(0, 16) }}</span>
             </div>
 
@@ -282,7 +282,7 @@
     >
       <a-form :model="activityForm" layout="vertical">
         <!-- 宣傳圖 -->
-        <a-form-item label="活動宣傳圖">
+        <a-form-item :label="trans.ui.bannerLabel">
           <a-upload
             :before-upload="beforeBannerUpload"
             :custom-request="handleBannerUpload"
@@ -290,10 +290,10 @@
             accept="image/jpeg,image/png,image/jpg"
           >
             <a-button type="dashed" block>
-              <upload-outlined /> 選擇宣傳圖
+              <upload-outlined /> {{ trans.ui.bannerBtn }}
             </a-button>
           </a-upload>
-          <div class="field-hint">建議尺寸 750×400，支援 JPG / PNG，5MB 以內</div>
+          <div class="field-hint">{{ trans.ui.bannerHint }}</div>
           <a-spin :spinning="bannerUploading" style="display:block;margin-top:10px">
             <div v-if="activityForm.banner_url" class="rpw-preview-wrap">
               <img :src="activityForm.banner_url" class="rpw-preview-img" />
@@ -329,7 +329,7 @@
                 :disabled="!!editingActivity && !!editingActivity.generated_at"
                 addon-after="元/次"
               />
-              <div class="field-hint">0 表示不透過打碼觸發</div>
+              <div class="field-hint">{{ trans.ui.wagerZeroHint }}</div>
             </a-form-item>
           </a-col>
           <a-col :span="12">
@@ -356,7 +356,7 @@
                 format="YYYY-MM-DD HH:mm:ss"
                 value-format="YYYY-MM-DD HH:mm:ss"
                 style="width:100%"
-                placeholder="不填則立即生效"
+                :placeholder="trans.ui.startPlaceholder"
               />
             </a-form-item>
           </a-col>
@@ -368,24 +368,24 @@
                 format="YYYY-MM-DD HH:mm:ss"
                 value-format="YYYY-MM-DD HH:mm:ss"
                 style="width:100%"
-                placeholder="不填則長期有效"
+                :placeholder="trans.ui.endPlaceholder"
               />
             </a-form-item>
           </a-col>
         </a-row>
 
         <!-- 玩法說明 -->
-        <a-form-item label="玩法說明">
+        <a-form-item :label="trans.ui.descLabel">
           <div class="desc-toolbar">
-            <span class="desc-hint">展示於玩家端，說明活動規則與獎品種類</span>
+            <span class="desc-hint">{{ trans.ui.descHint }}</span>
             <a-button size="small" type="dashed" @click="fillDefaultDescription">
-              <file-text-outlined /> 填入預設說明
+              <file-text-outlined /> {{ trans.ui.descDefaultBtn }}
             </a-button>
           </div>
           <a-textarea
             v-model:value="activityForm.description"
             :rows="12"
-            placeholder="請輸入活動玩法說明（選填）"
+            :placeholder="trans.ui.descPlaceholder"
             :maxlength="2000"
             show-count
             style="margin-top:6px;font-size:13px;line-height:1.7"
@@ -416,7 +416,7 @@
     >
       <a-form :model="prizeForm" layout="vertical">
         <!-- 類型 -->
-        <a-form-item label="獎品類型" required>
+        <a-form-item :label="trans.ui.prizeTypeLabel" required>
           <a-select v-model:value="prizeForm.prize_type" style="width:100%">
             <a-select-option value="balance">{{ trans.prizeTypeBalance }}</a-select-option>
             <a-select-option value="points">{{ trans.prizeTypePoints }}</a-select-option>
@@ -429,7 +429,7 @@
         <!-- 數值 & 數量（並排） -->
         <a-row :gutter="16">
           <a-col :span="12">
-            <a-form-item v-if="prizeForm.prize_type !== 'empty'" label="獎品數值" required>
+            <a-form-item v-if="prizeForm.prize_type !== 'empty'" :label="trans.ui.prizeValueLabel" required>
               <a-input-number
                 v-model:value="prizeForm.prize_value"
                 :min="0"
@@ -440,7 +440,7 @@
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item label="數量" required>
+            <a-form-item :label="trans.ui.prizeQtyLabel" required>
               <a-input-number v-model:value="prizeForm.quantity" :min="1" style="width:100%" addon-after="個" />
             </a-form-item>
           </a-col>
@@ -449,19 +449,19 @@
         <!-- 名稱 & 排序（並排） -->
         <a-row :gutter="16">
           <a-col :span="16">
-            <a-form-item label="獎品名稱">
-              <a-input v-model:value="prizeForm.prize_name" placeholder="選填，實體獎品建議填寫" />
+            <a-form-item :label="trans.ui.prizeNameLabel">
+              <a-input v-model:value="prizeForm.prize_name" :placeholder="trans.phPrizeName" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="排序">
+            <a-form-item :label="trans.ui.prizeSortLabel">
               <a-input-number v-model:value="prizeForm.sort" :min="0" style="width:100%" />
             </a-form-item>
           </a-col>
         </a-row>
 
         <!-- 實物禮品圖片 -->
-        <a-form-item v-if="prizeForm.prize_type === 'physical'" label="禮品圖片">
+        <a-form-item v-if="prizeForm.prize_type === 'physical'" :label="trans.ui.prizeImageLabel">
           <a-upload
             :before-upload="beforePrizeImageUpload"
             :custom-request="handlePrizeImageUpload"
@@ -469,10 +469,10 @@
             accept="image/jpeg,image/png,image/jpg"
           >
             <a-button type="dashed" block>
-              <upload-outlined /> 選擇禮品圖片
+              <upload-outlined /> {{ trans.ui.prizeImageBtn }}
             </a-button>
           </a-upload>
-          <div class="field-hint">支援 JPG / PNG，5MB 以內</div>
+          <div class="field-hint">{{ trans.ui.prizeImageHint }}</div>
           <a-spin :spinning="prizeUploading" style="display:block;margin-top:8px">
             <div v-if="prizeForm.prize_image" class="rpw-preview-wrap">
               <img :src="prizeForm.prize_image" class="rpw-prize-preview-img" />
@@ -492,7 +492,7 @@
     <!-- ── 打碼來源範圍 Modal ─────────────────────────────────────────────────── -->
     <a-modal
       v-model:visible="scopeModalVisible"
-      title="打碼來源範圍設定"
+      :title="trans.ui.scopeTitle"
       :confirmLoading="scopeSaving"
       @ok="submitScopes"
       @cancel="scopeModalVisible = false"
@@ -500,7 +500,7 @@
       destroyOnClose
     >
       <a-alert
-        message="不勾選任何選項，表示該維度不限制。勾選後只有符合條件的打碼才會累積紅包機會。"
+        :message="trans.ui.scopeAlert"
         type="info"
         show-icon
         style="margin-bottom:16px"
@@ -508,47 +508,47 @@
 
       <!-- 門店 -->
       <div class="scope-title" style="margin-bottom:8px">
-        <home-outlined style="margin-right:6px" /> 參與門店
-        <span class="scope-hint">（不勾選 = 所有門店均可參與）</span>
+        <home-outlined style="margin-right:6px" /> {{ trans.ui.scopeDeptTitle }}
+        <span class="scope-hint">（{{ trans.ui.scopeDeptHint }}）</span>
       </div>
       <div v-if="departmentsOptions.length" class="scope-check-wrap">
         <a-checkbox-group v-model:value="scopeDepartmentIds" style="display:flex;flex-wrap:wrap;gap:4px 16px">
           <a-checkbox v-for="d in departmentsOptions" :key="d.id" :value="d.id">{{ d.name }}</a-checkbox>
         </a-checkbox-group>
       </div>
-      <a-empty v-else description="無可用門店" :image-size="40" style="margin-bottom:8px" />
+      <a-empty v-else :description="trans.ui.scopeNoDept" :image-size="40" style="margin-bottom:8px" />
 
       <a-divider style="margin:14px 0" />
 
       <!-- 打碼來源 -->
       <div class="scope-title" style="margin-bottom:12px">
-        <control-outlined style="margin-right:6px" /> 打碼來源
-        <span class="scope-hint">（不勾選 = 所有來源均計算）</span>
+        <control-outlined style="margin-right:6px" /> {{ trans.ui.scopeSourceTitle }}
+        <span class="scope-hint">（{{ trans.ui.scopeSourceHint }}）</span>
       </div>
       <a-row :gutter="16">
         <!-- 實體機台：鋼珠 + 斯洛 共用同一個 checkbox-group，避免互相覆蓋 -->
         <a-col :span="16">
-          <div class="scope-sub-title"><shop-outlined /> 實體機台類別</div>
+          <div class="scope-sub-title"><shop-outlined /> {{ trans.ui.scopeMachineTitle }}</div>
           <div class="scope-check-wrap">
             <a-checkbox-group v-model:value="scopeMachineIds" style="width:100%">
               <a-row :gutter="8">
                 <a-col :span="12">
-                  <div class="scope-machine-type-label">鋼珠</div>
+                  <div class="scope-machine-type-label">{{ trans.ui.scopeSteelBall }}</div>
                   <template v-if="steelBallCategories.length">
                     <div v-for="cat in steelBallCategories" :key="cat.id" class="scope-chk-row">
                       <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
                     </div>
                   </template>
-                  <span v-else style="color:#bfbfbf;font-size:12px">無鋼珠類別</span>
+                  <span v-else style="color:#bfbfbf;font-size:12px">{{ trans.ui.scopeNoSteelBall }}</span>
                 </a-col>
                 <a-col :span="12">
-                  <div class="scope-machine-type-label">斯洛</div>
+                  <div class="scope-machine-type-label">{{ trans.ui.scopeSlotMachine }}</div>
                   <template v-if="slotCategories.length">
                     <div v-for="cat in slotCategories" :key="cat.id" class="scope-chk-row">
                       <a-checkbox :value="cat.id">{{ cat.name }}</a-checkbox>
                     </div>
                   </template>
-                  <span v-else style="color:#bfbfbf;font-size:12px">無斯洛類別</span>
+                  <span v-else style="color:#bfbfbf;font-size:12px">{{ trans.ui.scopeNoSlot }}</span>
                 </a-col>
               </a-row>
             </a-checkbox-group>
@@ -556,7 +556,7 @@
         </a-col>
         <!-- 電子遊戲平台 -->
         <a-col :span="8">
-          <div class="scope-sub-title"><desktop-outlined /> 電子遊戲平台</div>
+          <div class="scope-sub-title"><desktop-outlined /> {{ trans.ui.scopePlatformTitle }}</div>
           <div v-if="gamePlatformsOptions.length" class="scope-check-wrap">
             <a-checkbox-group v-model:value="scopePlatformIds" style="width:100%">
               <div v-for="p in gamePlatformsOptions" :key="p.id" class="scope-chk-row">
@@ -564,7 +564,7 @@
               </div>
             </a-checkbox-group>
           </div>
-          <a-empty v-else description="無遊戲平台" :image-size="40" />
+          <a-empty v-else :description="trans.ui.scopeNoPlatform" :image-size="40" />
         </a-col>
       </a-row>
     </a-modal>
@@ -572,7 +572,7 @@
     <!-- ── 補發機會 Modal ────────────────────────────────────────────────────── -->
     <a-modal
       v-model:visible="issueChanceModalVisible"
-      title="後台補發選包機會"
+      :title="trans.ui.issueChanceTitle"
       :confirmLoading="issueChanceSaving"
       @ok="submitIssueChance"
       @cancel="issueChanceModalVisible = false"
@@ -580,16 +580,16 @@
       destroyOnClose
     >
       <a-form :model="issueChanceForm" :label-col="{span:8}" :wrapper-col="{span:14}">
-        <a-form-item label="玩家 UUID" required>
+        <a-form-item :label="trans.ui.issueUuidLabel" required>
           <a-input v-model:value="issueChanceForm.player_uuid" :placeholder="trans.phPlayerUuid" />
         </a-form-item>
-        <a-form-item label="補發次數" required>
+        <a-form-item :label="trans.ui.issueCountLabel" required>
           <a-input-number
             v-model:value="issueChanceForm.count"
             :min="1"
             :max="100"
             style="width:100%"
-            addon-after="次"
+            :addon-after="trans.ui.countUnit"
           />
         </a-form-item>
       </a-form>
@@ -597,7 +597,7 @@
     <!-- ── 中獎記錄 Drawer ──────────────────────────────────────────────────── -->
     <a-drawer
       v-model:visible="recordDrawerVisible"
-      :title="'中獎記錄 — ' + (recordActivity ? recordActivity.name : '')"
+      :title="trans.tabRecords + ' — ' + (recordActivity ? recordActivity.name : '')"
       width="900"
       placement="right"
       destroyOnClose
@@ -607,27 +607,27 @@
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px">
         <a-input
           v-model:value="recordFilter.player_uuid"
-          placeholder="玩家 UUID"
+          :placeholder="trans.recordPlayerUuid"
           style="width:200px"
           allow-clear
           @pressEnter="() => { recordPage = 1; loadRecords(); }"
         />
         <a-select
           v-model:value="recordFilter.prize_type"
-          placeholder="獎品類型"
+          :placeholder="trans.recordPrizeType"
           style="width:130px"
           allow-clear
           @change="() => { recordPage = 1; loadRecords(); }"
         >
-          <a-select-option value="balance">遊戲餘額</a-select-option>
-          <a-select-option value="points">積分</a-select-option>
-          <a-select-option value="lottery_ticket">摸獎券</a-select-option>
-          <a-select-option value="physical">實體獎品</a-select-option>
-          <a-select-option value="empty">空紅包</a-select-option>
+          <a-select-option value="balance">{{ trans.prizeTypeBalance }}</a-select-option>
+          <a-select-option value="points">{{ trans.prizeTypePoints }}</a-select-option>
+          <a-select-option value="lottery_ticket">{{ trans.prizeTypeLottery }}</a-select-option>
+          <a-select-option value="physical">{{ trans.prizeTypePhysical }}</a-select-option>
+          <a-select-option value="empty">{{ trans.prizeTypeEmpty }}</a-select-option>
         </a-select>
-        <a-button type="primary" @click="() => { recordPage = 1; loadRecords(); }">搜尋</a-button>
-        <a-button @click="resetRecordFilter">重置</a-button>
-        <span style="color:#8c8c8c;font-size:13px;margin-left:4px">共 {{ recordTotal }} 筆記錄</span>
+        <a-button type="primary" @click="() => { recordPage = 1; loadRecords(); }">{{ trans.ui.recordSearchBtn }}</a-button>
+        <a-button @click="resetRecordFilter">{{ trans.ui.recordResetBtn }}</a-button>
+        <span style="color:#8c8c8c;font-size:13px;margin-left:4px">{{ sprintf(trans.ui.recordTotalFmt || '%d', recordTotal) }}</span>
       </div>
 
       <a-table
@@ -655,14 +655,14 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <span v-if="record.prize_type !== 'physical'">-</span>
-            <a-tag v-else-if="record.physical_delivered" color="success">已寄出</a-tag>
+            <a-tag v-else-if="record.physical_delivered" color="success">{{ trans.ui.recordDelivered }}</a-tag>
             <a-popconfirm
               v-else
-              title="確定標記已寄出？"
+              :title="trans.confirmMarkDelivered"
               @confirm="doMarkDelivered(record)"
             >
               <a-button type="link" size="small" :loading="!!markDelivering[record.id]">
-                標記已寄出
+                {{ trans.ui.recordMarkBtn }}
               </a-button>
             </a-popconfirm>
           </template>
@@ -804,10 +804,10 @@ export default {
         if (res.code === 200) {
           this.activities = res.data || [];
         } else {
-          this.$message.error(res.message || '載入失敗');
+          this.$message.error(res.message || this.trans.ui.loadFailed);
         }
       } catch {
-        this.$message.error('載入失敗');
+        this.$message.error(this.trans.ui.loadFailed);
       } finally {
         this.activityLoading = false;
       }
@@ -831,7 +831,7 @@ export default {
 
     async submitActivity() {
       if (!this.activityForm.name) {
-        this.$message.error(this.trans.errNameRequired || '請輸入活動名稱');
+        this.$message.error(this.trans.errNameRequired);
         return;
       }
       this.activitySaving = true;
@@ -842,14 +842,14 @@ export default {
           data:   { ...this.activityForm, id: this.editingActivity?.id },
         });
         if (res.code === 200) {
-          this.$message.success('儲存成功');
+          this.$message.success(this.trans.ui.saveSuccess);
           this.activityModalVisible = false;
           this.loadActivities();
         } else {
-          this.$message.error(res.message || '儲存失敗');
+          this.$message.error(res.message || this.trans.ui.opFailed);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       } finally {
         this.activitySaving = false;
       }
@@ -863,14 +863,14 @@ export default {
           data:   { id: record.id },
         });
         if (res.code === 200) {
-          this.$message.success(this.trans.msgDeleteSuccess || '刪除成功');
+          this.$message.success(this.trans.msgDeleteSuccess);
           if (this.expandedCardId === record.id) this.expandedCardId = null;
           this.loadActivities();
         } else {
-          this.$message.error(res.message || '刪除失敗');
+          this.$message.error(res.message || this.trans.ui.opFailed);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       }
     },
 
@@ -878,7 +878,14 @@ export default {
       return this.activities.find(a => a.id === id) || null;
     },
 
-    statusText(s)  { return { draft:'草稿', active:'進行中', ended:'已結束' }[s] || s; },
+    sprintf(fmt, ...args) {
+      let i = 0;
+      return (fmt || '').replace(/%d|%s/g, () => args[i++] ?? '');
+    },
+
+    statusText(s)  {
+      return { draft: this.trans.statusDraft, active: this.trans.statusActive, ended: this.trans.statusEnded }[s] || s;
+    },
     statusColor(s) { return { draft:'default', active:'green', ended:'red' }[s] || 'default'; },
 
     getDefaultDescription() {
@@ -912,19 +919,19 @@ ${wagerLine}
     },
 
     generateTooltip(record) {
-      if (record.generated_at) return '紅包已生成，無法重複操作';
+      if (record.generated_at) return this.trans.ui.tooltipAlreadyGen;
       const prizeQty = this.getPrizeTotalQty(record.id);
       if (prizeQty !== record.total_slots) {
-        return `獎品總數 ${prizeQty} 與機位數 ${record.total_slots} 不符，請先補齊獎品配置`;
+        return this.sprintf(this.trans.ui.tooltipQtyMismatch, prizeQty, record.total_slots);
       }
       return '';
     },
 
     beforeImageUpload(file) {
       const ok = ['image/jpeg', 'image/jpg', 'image/png'].includes(file.type);
-      if (!ok) { this.$message.error('僅支援 JPG / PNG 格式'); return false; }
+      if (!ok) { this.$message.error(this.trans.ui.imgTypeError); return false; }
       const sizeOk = file.size / 1024 / 1024 < 5;
-      if (!sizeOk) { this.$message.error('圖片大小不得超過 5MB'); return false; }
+      if (!sizeOk) { this.$message.error(this.trans.ui.imgSizeError); return false; }
       return true;
     },
 
@@ -935,7 +942,7 @@ ${wagerLine}
       const form = new FormData();
       form.append('file', file);
       const res = await this.$request({
-        url: 'ex-admin/addons-webman-controller-ChannelLotteryTicketActivityController/uploadCover',
+        url: 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/uploadImage',
         method: 'post',
         data: form,
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -943,16 +950,16 @@ ${wagerLine}
       if (res.code === 200 && res.data && res.data.url) {
         return res.data.url;
       }
-      throw new Error(res.message || res.msg || '上傳失敗');
+      throw new Error(res.message || res.msg || this.trans.ui.opFailed);
     },
 
     async handleBannerUpload({ file }) {
       this.bannerUploading = true;
       try {
         this.activityForm.banner_url = await this.doImageUpload(file);
-        this.$message.success('宣傳圖上傳成功');
+        this.$message.success(this.trans.ui.uploadSuccessBanner);
       } catch (e) {
-        this.$message.error(e.message || '上傳失敗');
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.bannerUploading = false;
       }
@@ -962,9 +969,9 @@ ${wagerLine}
       this.prizeUploading = true;
       try {
         this.prizeForm.prize_image = await this.doImageUpload(file);
-        this.$message.success('禮品圖片上傳成功');
+        this.$message.success(this.trans.ui.uploadSuccessPrize);
       } catch (e) {
-        this.$message.error(e.message || '上傳失敗');
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.prizeUploading = false;
       }
@@ -1040,15 +1047,15 @@ ${wagerLine}
           data:   { ...this.prizeForm, activity_id: this.currentActivity.id, id: this.editingPrize?.id },
         });
         if (res.code === 200) {
-          this.$message.success('儲存成功');
+          this.$message.success(this.trans.ui.saveSuccess);
           this.prizeModalVisible = false;
           await this.loadPrizeConfigs(this.currentActivity.id);
           await this.loadActivities();
         } else {
-          this.$message.error(res.message || '儲存失敗');
+          this.$message.error(res.message || this.trans.ui.opFailed);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       } finally {
         this.prizeSaving = false;
       }
@@ -1062,21 +1069,24 @@ ${wagerLine}
           data:   { id: cfg.id },
         });
         if (res.code === 200) {
-          this.$message.success('刪除成功');
+          this.$message.success(this.trans.ui.deleteSuccessMsg);
           await this.loadPrizeConfigs(activity.id);
           await this.loadActivities();
         } else {
           this.$message.error(res.message);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       }
     },
 
     prizeTypeText(t) {
       return {
-        balance:'遊戲餘額', points:'積分', lottery_ticket:'摸獎券',
-        physical:'實體獎品', empty:'空紅包',
+        balance:        this.trans.prizeTypeBalance,
+        points:         this.trans.prizeTypePoints,
+        lottery_ticket: this.trans.prizeTypeLottery,
+        physical:       this.trans.prizeTypePhysical,
+        empty:          this.trans.prizeTypeEmpty,
       }[t] || t;
     },
     prizeTypeColor(t) {
@@ -1099,7 +1109,7 @@ ${wagerLine}
           this.$message.error(res.message);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       }
     },
 
@@ -1113,13 +1123,13 @@ ${wagerLine}
           data:   { activity_id: record.id },
         });
         if (res.code === 200) {
-          this.$message.success(this.trans.msgEndSuccess || '活動已結束');
+          this.$message.success(this.trans.msgEndSuccess);
           this.loadActivities();
         } else {
           this.$message.error(res.message);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       }
     },
 
@@ -1144,7 +1154,7 @@ ${wagerLine}
           });
         }
       } catch {
-        this.$message.error('載入範圍設定失敗');
+        this.$message.error(this.trans.ui.loadFailed);
       }
       this.scopeModalVisible = true;
     },
@@ -1169,7 +1179,7 @@ ${wagerLine}
           this.$message.error(res.message);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       } finally {
         this.scopeSaving = false;
       }
@@ -1185,7 +1195,7 @@ ${wagerLine}
 
     async submitIssueChance() {
       if (!this.issueChanceForm.player_uuid) {
-        this.$message.error('請輸入玩家 UUID');
+        this.$message.error(this.trans.errUuidRequired);
         return;
       }
       this.issueChanceSaving = true;
@@ -1206,7 +1216,7 @@ ${wagerLine}
           this.$message.error(res.message);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       } finally {
         this.issueChanceSaving = false;
       }
@@ -1243,10 +1253,10 @@ ${wagerLine}
           this.recordList  = res.data.list  || [];
           this.recordTotal = res.data.total || 0;
         } else {
-          this.$message.error(res.message || '載入失敗');
+          this.$message.error(res.message || this.trans.ui.loadFailed);
         }
       } catch {
-        this.$message.error('載入失敗');
+        this.$message.error(this.trans.ui.loadFailed);
       } finally {
         this.recordLoading = false;
       }
@@ -1272,13 +1282,13 @@ ${wagerLine}
           data:   { id: record.id },
         });
         if (res.code === 200) {
-          this.$message.success(this.trans.msgMarkDeliveredSuccess || '已標記寄出');
+          this.$message.success(this.trans.msgMarkDeliveredSuccess);
           this.loadRecords();
         } else {
-          this.$message.error(res.message || '操作失敗');
+          this.$message.error(res.message || this.trans.ui.opFailed);
         }
       } catch {
-        this.$message.error('操作失敗');
+        this.$message.error(this.trans.ui.opFailed);
       } finally {
         this.markDelivering = { ...this.markDelivering, [record.id]: false };
       }

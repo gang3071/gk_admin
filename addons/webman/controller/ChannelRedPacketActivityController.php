@@ -69,80 +69,163 @@ class ChannelRedPacketActivityController
             ->get(['id', Db::raw("COALESCE(NULLIF(nickname,''), username) as name")])
             ->toArray();
 
+        // 使用 admin_trans 包裝 red_packet 子鍵（避免傳 closure 到前端）
+        $t = fn(string $k) => admin_trans('red_packet.' . $k);
         $trans = [
-            'ex_admin_title'        => admin_trans('red_packet.title.main'),
-            'tabActivity'           => admin_trans('red_packet.title.activity'),
-            'tabRecords'            => admin_trans('red_packet.title.records'),
-            'createActivity'        => admin_trans('red_packet.action.create'),
-            'edit'                  => admin_trans('red_packet.action.edit'),
-            'delete'                => admin_trans('red_packet.action.delete'),
-            'generate'              => admin_trans('red_packet.action.generate'),
-            'end'                   => admin_trans('red_packet.action.end'),
-            'viewSlots'             => admin_trans('red_packet.action.view_slots'),
-            'addPrize'              => admin_trans('red_packet.action.add_prize'),
-            'issueChance'           => admin_trans('red_packet.action.issue_chance'),
-            'markDelivered'         => admin_trans('red_packet.action.mark_delivered'),
-            'saveWagerScope'        => admin_trans('red_packet.action.save_wager_scope'),
+            'ex_admin_title'        => $t('title.main'),
+            'tabActivity'           => $t('title.activity'),
+            'tabRecords'            => $t('title.records'),
+            'createActivity'        => $t('action.create'),
+            'edit'                  => $t('action.edit'),
+            'delete'                => $t('action.delete'),
+            'generate'              => $t('action.generate'),
+            'end'                   => $t('action.end'),
+            'viewSlots'             => $t('action.view_slots'),
+            'addPrize'              => $t('action.add_prize'),
+            'issueChance'           => $t('action.issue_chance'),
+            'markDelivered'         => $t('action.mark_delivered'),
+            'saveWagerScope'        => $t('action.save_wager_scope'),
             'save'                  => admin_trans('common.save'),
             'cancel'                => admin_trans('common.cancel'),
             'confirm'               => admin_trans('common.confirm'),
             'refresh'               => admin_trans('common.refresh'),
             'loading'               => admin_trans('common.loading'),
-            'statusDraft'           => admin_trans('red_packet.status.draft'),
-            'statusActive'          => admin_trans('red_packet.status.active'),
-            'statusEnded'           => admin_trans('red_packet.status.ended'),
-            'fieldName'             => admin_trans('red_packet.fields.name'),
-            'fieldWagerPerChance'   => admin_trans('red_packet.fields.wager_per_chance'),
-            'fieldTotalSlots'       => admin_trans('red_packet.fields.total_slots'),
-            'fieldClaimedCount'     => admin_trans('red_packet.fields.claimed_count'),
-            'fieldChanceIssued'     => admin_trans('red_packet.fields.chance_issued_count'),
-            'fieldStartAt'          => admin_trans('red_packet.fields.start_at'),
-            'fieldEndAt'            => admin_trans('red_packet.fields.end_at'),
-            'fieldStatus'           => admin_trans('red_packet.fields.status'),
-            'fieldGeneratedAt'      => admin_trans('red_packet.fields.generated_at'),
-            'fieldCreatedAt'        => admin_trans('red_packet.fields.created_at'),
-            'prizeType'             => admin_trans('red_packet.prize.type'),
-            'prizeValue'            => admin_trans('red_packet.prize.value'),
-            'prizeName'             => admin_trans('red_packet.prize.name'),
-            'prizeQuantity'         => admin_trans('red_packet.prize.quantity'),
-            'prizeSort'             => admin_trans('red_packet.prize.sort'),
-            'prizeTypeBalance'      => admin_trans('red_packet.prize.type_balance'),
-            'prizeTypePoints'       => admin_trans('red_packet.prize.type_points'),
-            'prizeTypeLottery'      => admin_trans('red_packet.prize.type_lottery'),
-            'prizeTypePhysical'     => admin_trans('red_packet.prize.type_physical'),
-            'prizeTypeEmpty'        => admin_trans('red_packet.prize.type_empty'),
-            'recordPlayerUuid'      => admin_trans('red_packet.record.player_uuid'),
-            'recordPlayerName'      => admin_trans('red_packet.record.player_name'),
-            'recordActivityName'    => admin_trans('red_packet.record.activity_name'),
-            'recordPrizeType'       => admin_trans('red_packet.record.prize_type'),
-            'recordPrizeValue'      => admin_trans('red_packet.record.prize_value'),
-            'recordPrizeName'       => admin_trans('red_packet.record.prize_name'),
-            'recordClaimedAt'       => admin_trans('red_packet.record.claimed_at'),
-            'recordPhysical'        => admin_trans('red_packet.record.physical_delivered'),
-            'recordSource'          => admin_trans('red_packet.record.source'),
-            'wagerScopeHint'        => admin_trans('red_packet.wager_scope.hint'),
-            'wagerScopeMachineCat'  => admin_trans('red_packet.wager_scope.machine_cat'),
-            'wagerScopeGamePlatform'=> admin_trans('red_packet.wager_scope.game_platform'),
-            'wagerScopeAllGames'    => admin_trans('red_packet.wager_scope.all_games'),
-            'wagerScopeSelectGames' => admin_trans('red_packet.wager_scope.select_games'),
-            'confirmDelete'         => admin_trans('red_packet.confirm.delete'),
-            'confirmGenerate'       => admin_trans('red_packet.confirm.generate'),
-            'confirmEnd'            => admin_trans('red_packet.confirm.end'),
-            'msgActivityNotFound'   => admin_trans('red_packet.message.activity_not_found'),
-            'msgConfigRequired'     => admin_trans('red_packet.message.config_required'),
-            'msgQuantityMismatch'   => admin_trans('red_packet.message.quantity_mismatch'),
-            'msgGenerateSuccess'    => admin_trans('red_packet.message.generate_success'),
-            'msgEndSuccess'         => admin_trans('red_packet.message.end_success'),
-            'msgSaveScopeSuccess'   => admin_trans('red_packet.message.save_scope_success'),
-            'msgIssueChanceSuccess' => admin_trans('red_packet.message.issue_chance_success'),
-            'msgMarkDeliveredSuccess' => admin_trans('red_packet.message.mark_delivered_success'),
-            'msgDeleteSuccess'      => admin_trans('red_packet.message.delete_success'),
-            'errNameRequired'       => admin_trans('red_packet.error.name_required'),
-            'errTotalSlotsMin'      => admin_trans('red_packet.error.total_slots_min'),
-            'phName'                => admin_trans('red_packet.placeholder.name'),
-            'phWagerPerChance'      => admin_trans('red_packet.placeholder.wager_per_chance'),
-            'phTotalSlots'          => admin_trans('red_packet.placeholder.total_slots'),
-            'phPlayerUuid'          => admin_trans('red_packet.placeholder.player_uuid'),
+            'statusAll'             => $t('ui.status_all'),
+            'statusDraft'           => $t('status.draft'),
+            'statusActive'          => $t('status.active'),
+            'statusEnded'           => $t('status.ended'),
+            'fieldName'             => $t('fields.name'),
+            'fieldWagerPerChance'   => $t('fields.wager_per_chance'),
+            'fieldTotalSlots'       => $t('fields.total_slots'),
+            'fieldClaimedCount'     => $t('fields.claimed_count'),
+            'fieldChanceIssued'     => $t('fields.chance_issued_count'),
+            'fieldStartAt'          => $t('fields.start_at'),
+            'fieldEndAt'            => $t('fields.end_at'),
+            'fieldStatus'           => $t('fields.status'),
+            'fieldGeneratedAt'      => $t('fields.generated_at'),
+            'fieldCreatedAt'        => $t('fields.created_at'),
+            'prizeType'             => $t('prize.type'),
+            'prizeValue'            => $t('prize.value'),
+            'prizeName'             => $t('prize.name'),
+            'prizeQuantity'         => $t('prize.quantity'),
+            'prizeSort'             => $t('prize.sort'),
+            'prizeTypeBalance'      => $t('prize.type_balance'),
+            'prizeTypePoints'       => $t('prize.type_points'),
+            'prizeTypeLottery'      => $t('prize.type_lottery'),
+            'prizeTypePhysical'     => $t('prize.type_physical'),
+            'prizeTypeEmpty'        => $t('prize.type_empty'),
+            'recordPlayerUuid'      => $t('record.player_uuid'),
+            'recordPlayerName'      => $t('record.player_name'),
+            'recordActivityName'    => $t('record.activity_name'),
+            'recordPrizeType'       => $t('record.prize_type'),
+            'recordPrizeValue'      => $t('record.prize_value'),
+            'recordPrizeName'       => $t('record.prize_name'),
+            'recordClaimedAt'       => $t('record.claimed_at'),
+            'recordPhysical'        => $t('record.physical_delivered'),
+            'recordSource'          => $t('record.source'),
+            'wagerScopeHint'        => $t('wager_scope.hint'),
+            'wagerScopeMachineCat'  => $t('wager_scope.machine_cat'),
+            'wagerScopeGamePlatform'=> $t('wager_scope.game_platform'),
+            'wagerScopeAllGames'    => $t('wager_scope.all_games'),
+            'wagerScopeSelectGames' => $t('wager_scope.select_games'),
+            'confirmDelete'         => $t('confirm.delete'),
+            'confirmGenerate'       => $t('confirm.generate'),
+            'confirmEnd'            => $t('confirm.end'),
+            'confirmDeletePrize'    => $t('confirm.delete_prize_config'),
+            'confirmMarkDelivered'  => $t('confirm.mark_delivered'),
+            'msgActivityNotFound'   => $t('message.activity_not_found'),
+            'msgConfigRequired'     => $t('message.config_required'),
+            'msgQuantityMismatch'   => $t('message.quantity_mismatch'),
+            'msgGenerateSuccess'    => $t('message.generate_success'),
+            'msgEndSuccess'         => $t('message.end_success'),
+            'msgSaveScopeSuccess'   => $t('message.save_scope_success'),
+            'msgIssueChanceSuccess' => $t('message.issue_chance_success'),
+            'msgMarkDeliveredSuccess'=> $t('message.mark_delivered_success'),
+            'msgDeleteSuccess'      => $t('message.delete_success'),
+            'errNameRequired'       => $t('error.name_required'),
+            'errTotalSlotsMin'      => $t('error.total_slots_min'),
+            'phName'                => $t('placeholder.name'),
+            'phWagerPerChance'      => $t('placeholder.wager_per_chance'),
+            'phTotalSlots'          => $t('placeholder.total_slots'),
+            'phPlayerUuid'          => $t('placeholder.player_uuid'),
+            'phPrizeName'           => $t('placeholder.prize_name'),
+            'errUuidRequired'       => $t('error.uuid_required'),
+            // ui 子群組
+            'ui'                    => [
+                'emptyTip'           => $t('ui.empty_tip'),
+                'tooltipGenerated'   => $t('ui.tooltip_generated'),
+                'menuScope'          => $t('ui.menu_scope'),
+                'menuRecords'        => $t('ui.menu_records'),
+                'progressLabel'      => $t('ui.progress_label'),
+                'slotUnit'           => $t('ui.slot_unit'),
+                'wagerLabel'         => $t('ui.wager_label'),
+                'wagerUnit'          => $t('ui.wager_unit'),
+                'wagerManual'        => $t('ui.wager_manual'),
+                'slotCountLabel'     => $t('ui.slot_count_label'),
+                'timeStart'          => $t('ui.time_start'),
+                'timeImmediately'    => $t('ui.time_immediately'),
+                'timeEnd'            => $t('ui.time_end'),
+                'timePermanent'      => $t('ui.time_permanent'),
+                'prizeLabel'         => $t('ui.prize_label'),
+                'collapseBtn'        => $t('ui.collapse_btn'),
+                'expandBtn'          => $t('ui.expand_btn'),
+                'prizeShortfall'     => $t('ui.prize_shortfall'),
+                'addBtn'             => $t('ui.add_btn'),
+                'noPrizeConfig'      => $t('ui.no_prize_config'),
+                'generatedBadge'     => $t('ui.generated_badge'),
+                'bannerLabel'        => $t('ui.banner_label'),
+                'bannerBtn'          => $t('ui.banner_btn'),
+                'bannerHint'         => $t('ui.banner_hint'),
+                'wagerZeroHint'      => $t('ui.wager_zero_hint'),
+                'descLabel'          => $t('ui.desc_label'),
+                'descHint'           => $t('ui.desc_hint'),
+                'descDefaultBtn'     => $t('ui.desc_default_btn'),
+                'descPlaceholder'    => $t('ui.desc_placeholder'),
+                'startPlaceholder'   => $t('ui.start_placeholder'),
+                'endPlaceholder'     => $t('ui.end_placeholder'),
+                'prizeTypeLabel'     => $t('ui.prize_type_label'),
+                'prizeValueLabel'    => $t('ui.prize_value_label'),
+                'prizeQtyLabel'      => $t('ui.prize_qty_label'),
+                'prizeNameLabel'     => $t('ui.prize_name_label'),
+                'prizeSortLabel'     => $t('ui.prize_sort_label'),
+                'prizeImageLabel'    => $t('ui.prize_image_label'),
+                'prizeImageBtn'      => $t('ui.prize_image_btn'),
+                'prizeImageHint'     => $t('ui.prize_image_hint'),
+                'scopeTitle'         => $t('ui.scope_title'),
+                'scopeAlert'         => $t('ui.scope_alert'),
+                'scopeDeptTitle'     => $t('ui.scope_dept_title'),
+                'scopeDeptHint'      => $t('ui.scope_dept_hint'),
+                'scopeNoDept'        => $t('ui.scope_no_dept'),
+                'scopeSourceTitle'   => $t('ui.scope_source_title'),
+                'scopeSourceHint'    => $t('ui.scope_source_hint'),
+                'scopeMachineTitle'  => $t('ui.scope_machine_title'),
+                'scopeSteelBall'     => $t('ui.scope_steel_ball'),
+                'scopeSlotMachine'   => $t('ui.scope_slot_machine'),
+                'scopePlatformTitle' => $t('ui.scope_platform_title'),
+                'scopeNoSteelBall'   => $t('ui.scope_no_steel_ball'),
+                'scopeNoSlot'        => $t('ui.scope_no_slot'),
+                'scopeNoPlatform'    => $t('ui.scope_no_platform'),
+                'issueChanceTitle'   => $t('ui.issue_chance_title'),
+                'issueUuidLabel'     => $t('ui.issue_uuid_label'),
+                'issueCountLabel'    => $t('ui.issue_count_label'),
+                'countUnit'          => $t('ui.count_unit'),
+                'recordSearchBtn'    => $t('ui.record_search_btn'),
+                'recordResetBtn'     => $t('ui.record_reset_btn'),
+                'recordDelivered'    => $t('ui.record_delivered'),
+                'recordMarkBtn'      => $t('ui.record_mark_btn'),
+                'colAction'          => $t('ui.col_action'),
+                'saveSuccess'        => $t('ui.save_success'),
+                'deleteSuccessMsg'   => $t('ui.delete_success_msg'),
+                'opFailed'           => $t('ui.op_failed'),
+                'loadFailed'         => $t('ui.load_failed'),
+                'uploadSuccessBanner'=> $t('ui.upload_success_banner'),
+                'uploadSuccessPrize' => $t('ui.upload_success_prize'),
+                'imgTypeError'       => $t('ui.img_type_error'),
+                'imgSizeError'       => $t('ui.img_size_error'),
+                'tooltipAlreadyGen'  => $t('ui.tooltip_already_gen'),
+                'tooltipQtyMismatch' => $t('ui.tooltip_qty_mismatch'),
+                'recordTotalFmt'     => $t('ui.record_total_fmt'),
+            ],
         ];
 
         return admin_view(plugin()->webman->getPath() . '/views/red_packet_wall.vue')
@@ -481,10 +564,11 @@ class ChannelRedPacketActivityController
             foreach ($configs as $cfg) {
                 for ($i = 0; $i < $cfg->quantity; $i++) {
                     $pool[] = [
-                        'prize_type'  => $cfg->prize_type,
-                        'prize_value' => $cfg->prize_value,
-                        'prize_name'  => $cfg->prize_name,
-                        'prize_image' => $cfg->prize_image,
+                        'prize_type'        => $cfg->prize_type,
+                        'prize_value'       => $cfg->prize_value,
+                        'prize_name'        => $cfg->prize_name,
+                        'prize_description' => $cfg->prize_description ?? '',
+                        'prize_image'       => $cfg->prize_image,
                     ];
                 }
             }
@@ -501,15 +585,16 @@ class ChannelRedPacketActivityController
             $rows      = [];
             foreach ($pool as $index => $item) {
                 $rows[] = [
-                    'activity_id' => $activityId,
-                    'slot_index'  => $index + 1,
-                    'prize_type'  => $item['prize_type'],
-                    'prize_value' => $item['prize_value'],
-                    'prize_name'  => $item['prize_name'],
-                    'prize_image' => $item['prize_image'],
-                    'status'      => RedPacketSlot::STATUS_AVAILABLE,
-                    'created_at'  => $now,
-                    'updated_at'  => $now,
+                    'activity_id'       => $activityId,
+                    'slot_index'        => $index + 1,
+                    'prize_type'        => $item['prize_type'],
+                    'prize_value'       => $item['prize_value'],
+                    'prize_name'        => $item['prize_name'],
+                    'prize_description' => $item['prize_description'],
+                    'prize_image'       => $item['prize_image'],
+                    'status'            => RedPacketSlot::STATUS_AVAILABLE,
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
                 ];
                 if (count($rows) >= $batchSize) {
                     Db::table('red_packet_slot')->insert($rows);
@@ -965,5 +1050,56 @@ class ChannelRedPacketActivityController
             'slots'       => $slots,
             'total_slots' => $activity->total_slots,
         ]);
+    }
+
+    /**
+     * 上傳紅包牆圖片（宣傳圖 / 實體獎品圖）
+     * 存儲路徑：red_packet/{Ymd}/{filename}
+     * @auth true
+     * @group channel
+     */
+    public function uploadImage()
+    {
+        try {
+            $file = Request::file('file');
+            if (!$file) {
+                return Response::success([], admin_trans('red_packet.error.invalid_file'), 400);
+            }
+
+            $extension    = strtolower($file->getClientOriginalExtension());
+            $allowedTypes = ['jpg', 'jpeg', 'png'];
+            if (!in_array($extension, $allowedTypes)) {
+                return Response::success([], admin_trans('red_packet.error.invalid_image_type'), 400);
+            }
+
+            $mimeType     = $file->getMimeType();
+            $allowedMimes = ['image/jpeg', 'image/jpg', 'image/png'];
+            if (!in_array($mimeType, $allowedMimes)) {
+                return Response::success([], admin_trans('red_packet.error.invalid_image_type'), 400);
+            }
+
+            if ($file->getSize() > 5 * 1024 * 1024) {
+                return Response::success([], admin_trans('red_packet.error.file_too_large'), 400);
+            }
+
+            $filename  = time() . '_' . uniqid() . '.' . $extension;
+            $cloudPath = 'red_packet/' . date('Ymd') . '/' . $filename;
+            $storage   = \addons\webman\filesystem\Filesystem::disk('google_oss');
+            $result    = $storage->put($cloudPath, file_get_contents($file->getPathname()), [
+                'metadata' => [
+                    'contentType' => $mimeType,
+                    'cacheControl' => 'public, max-age=31536000',
+                ],
+            ]);
+
+            if ($result) {
+                return Response::success(['url' => $storage->url($cloudPath)]);
+            }
+            return Response::success([], admin_trans('red_packet.error.upload_failed'), 400);
+
+        } catch (\Exception $e) {
+            Log::error('[RedPacket] uploadImage error', ['error' => $e->getMessage()]);
+            return Response::success([], $e->getMessage(), 500);
+        }
     }
 }
