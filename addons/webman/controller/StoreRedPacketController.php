@@ -45,16 +45,19 @@ class StoreRedPacketController
 
             $filter = Request::input('ex_admin_filter', []);
             if (!empty($filter['player_uuid'])) {
-                $grid->model()->whereHas('player', function ($q) use ($filter) {
-                    $q->where('uuid', 'like', '%' . $filter['player_uuid'] . '%');
+                $uuid = '%' . addcslashes($filter['player_uuid'], '%_\\') . '%';
+                $grid->model()->whereHas('player', function ($q) use ($uuid) {
+                    $q->where('uuid', 'like', $uuid);
                 });
             }
             if (!empty($filter['player_name'])) {
-                $grid->model()->whereHas('player', function ($q) use ($filter) {
-                    $q->where('name', 'like', '%' . $filter['player_name'] . '%');
+                $name = '%' . addcslashes($filter['player_name'], '%_\\') . '%';
+                $grid->model()->whereHas('player', function ($q) use ($name) {
+                    $q->where('name', 'like', $name);
                 });
             }
-            if (!empty($filter['prize_type'])) {
+            $allowedPrizeTypes = ['balance', 'points', 'lottery_ticket', 'physical', 'empty'];
+            if (!empty($filter['prize_type']) && in_array($filter['prize_type'], $allowedPrizeTypes, true)) {
                 $grid->model()->where('prize_type', $filter['prize_type']);
             }
 

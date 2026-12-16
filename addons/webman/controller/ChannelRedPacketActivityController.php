@@ -442,9 +442,17 @@ class ChannelRedPacketActivityController
         }
 
         try {
-            $activity->delete();
+            Db::transaction(function () use ($activity, $id) {
+                // 按依賴順序清理子表（機會、格子、獎品配置、打碼範圍）
+                RedPacketChance::where('activity_id', $id)->delete();
+                RedPacketSlot::where('activity_id', $id)->delete();
+                RedPacketPrizeConfig::where('activity_id', $id)->delete();
+                RedPacketWagerScope::where('activity_id', $id)->delete();
+                // 軟刪除活動本體
+                $activity->delete();
+            });
 
-            // 清除此活動相關的 Redis 快取
+            // commit 後才清快取
             \support\Redis::del("gk_work:red_packet:scope:{$id}");
             \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
 
@@ -832,26 +840,28 @@ class ChannelRedPacketActivityController
             }
         }
 
-        // 驗證門店類型 scope：目標門店 (AdminUser.id = ref_id) 不得已被其他 ACTIVE 活動納入 scope
-        foreach ($scopes as $scope) {
-            if (($scope['scope_type'] ?? '') !== RedPacketWagerScope::TYPE_DEPARTMENT) {
-                continue;
-            }
-            $targetDeptId = intval($scope['ref_id']);
-            $hasConflict  = RedPacketWagerScope::where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
-                ->where('ref_id', $targetDeptId)
-                ->whereHas('activity', function ($q) use ($activityId) {
-                    $q->where('status', RedPacketActivity::STATUS_ACTIVE)
-                      ->where('id', '!=', $activityId);
-                })
-                ->exists();
-            if ($hasConflict) {
-                return Response::success([], admin_trans('red_packet.error.dept_scope_conflict', ['dept_id' => $targetDeptId]), 400);
-            }
-        }
-
         Db::beginTransaction();
         try {
+            // 門店 scope 衝突檢查移入事務內，避免兩個並發請求同時通過衝突檢查後雙重插入
+            foreach ($scopes as $scope) {
+                if (($scope['scope_type'] ?? '') !== RedPacketWagerScope::TYPE_DEPARTMENT) {
+                    continue;
+                }
+                $targetDeptId = intval($scope['ref_id']);
+                $hasConflict  = RedPacketWagerScope::where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
+                    ->where('ref_id', $targetDeptId)
+                    ->whereHas('activity', function ($q) use ($activityId) {
+                        $q->where('status', RedPacketActivity::STATUS_ACTIVE)
+                          ->where('id', '!=', $activityId);
+                    })
+                    ->lockForUpdate()
+                    ->exists();
+                if ($hasConflict) {
+                    Db::rollBack();
+                    return Response::success([], admin_trans('red_packet.error.dept_scope_conflict', ['dept_id' => $targetDeptId]), 400);
+                }
+            }
+
             RedPacketWagerScope::where('activity_id', $activityId)->delete();
 
             foreach ($scopes as $scope) {
@@ -1057,6 +1067,16 @@ class ChannelRedPacketActivityController
 
         Db::beginTransaction();
         try {
+            // 事務內重讀並鎖定活動，防止 endActivity() 在此期間完成導致向已結束活動補發機會
+            $activityLocked = RedPacketActivity::where('id', $activityId)
+                ->where('department_id', $departmentId)
+                ->lockForUpdate()
+                ->first();
+            if (!$activityLocked || $activityLocked->status !== RedPacketActivity::STATUS_ACTIVE) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.issue_chance_active_only'), 400);
+            }
+
             $now  = date('Y-m-d H:i:s');
             $rows = [];
             for ($i = 0; $i < $count; $i++) {
