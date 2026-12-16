@@ -639,11 +639,10 @@ class ChannelRedPacketActivityController
             foreach ($configs as $cfg) {
                 for ($i = 0; $i < $cfg->quantity; $i++) {
                     $pool[] = [
-                        'prize_type'        => $cfg->prize_type,
-                        'prize_value'       => $cfg->prize_value,
-                        'prize_name'        => $cfg->prize_name,
-                        'prize_description' => $cfg->prize_description ?? '',
-                        'prize_image'       => $cfg->prize_image,
+                        'prize_type'  => $cfg->prize_type,
+                        'prize_value' => $cfg->prize_value,
+                        'prize_name'  => $cfg->prize_name,
+                        'prize_image' => $cfg->prize_image,
                     ];
                 }
             }
@@ -660,16 +659,15 @@ class ChannelRedPacketActivityController
             $rows      = [];
             foreach ($pool as $index => $item) {
                 $rows[] = [
-                    'activity_id'       => $activityId,
-                    'slot_index'        => $index + 1,
-                    'prize_type'        => $item['prize_type'],
-                    'prize_value'       => $item['prize_value'],
-                    'prize_name'        => $item['prize_name'],
-                    'prize_description' => $item['prize_description'],
-                    'prize_image'       => $item['prize_image'],
-                    'status'            => RedPacketSlot::STATUS_AVAILABLE,
-                    'created_at'        => $now,
-                    'updated_at'        => $now,
+                    'activity_id' => $activityId,
+                    'slot_index'  => $index + 1,
+                    'prize_type'  => $item['prize_type'],
+                    'prize_value' => $item['prize_value'],
+                    'prize_name'  => $item['prize_name'],
+                    'prize_image' => $item['prize_image'],
+                    'status'      => RedPacketSlot::STATUS_AVAILABLE,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
                 ];
                 if (count($rows) >= $batchSize) {
                     Db::table('red_packet_slot')->insert($rows);
