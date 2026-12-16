@@ -679,27 +679,11 @@ class ChannelRedPacketActivityController
             }
 
             // 標記為已生成；若 start_at 已過（或未設定）則立即啟用，否則保持草稿等待開始
+            // 不再做渠道層級衝突攔截——不同門店可同時有不同活動；衝突由 saveWagerScopes() 在門店 scope 層級管理
             $activity->generated_at = $now;
             $newStatus = (!$activity->start_at || $activity->start_at <= $now)
                 ? RedPacketActivity::STATUS_ACTIVE
                 : RedPacketActivity::STATUS_DRAFT;
-
-            // 即將啟用時，確認同一門店無其他進行中活動（同時只能有一個；以 status 為準，與時間無關）
-            if ($newStatus === RedPacketActivity::STATUS_ACTIVE) {
-                $conflicting = RedPacketActivity::where('department_id', $departmentId)
-                    ->where('id', '!=', $activityId)
-                    ->where('status', RedPacketActivity::STATUS_ACTIVE)
-                    ->first(['id', 'name']);
-                if ($conflicting) {
-                    Db::rollBack();
-                    return Response::success([], sprintf(
-                        '%s（衝突活動 ID: %d, 名稱: %s）',
-                        admin_trans('red_packet.error.another_activity_active'),
-                        $conflicting->id,
-                        $conflicting->name
-                    ), 400);
-                }
-            }
 
             $activity->status = $newStatus;
             $activity->save();
@@ -1100,9 +1084,6 @@ class ChannelRedPacketActivityController
                     ->where('red_packet_chance.is_used', 0)
                     ->where('rpa.department_id', $departmentId)
                     ->where('rpa.status', RedPacketActivity::STATUS_ACTIVE)
-                    ->where(function ($q) {
-                        $q->whereNull('rpa.end_at')->orWhere('rpa.end_at', '>=', now());
-                    })
                     ->count('red_packet_chance.id');
 
                 sendSocketMessage('player-' . $player->id, [
