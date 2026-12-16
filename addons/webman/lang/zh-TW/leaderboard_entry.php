@@ -12,6 +12,9 @@ return [
         'prize_amount' => '獎金',
         'grant_status' => '發放狀態',
         'granted_at' => '發放時間',
+        'grant_way' => '發放方式',
+        'grant_admin_id' => '發放人',
+        'grant_ip' => '發放IP',
         'created_at' => '創建時間',
         'updated_at' => '更新時間'
     ],
@@ -19,6 +22,11 @@ return [
         0 => '未發放',
         1 => '已領取',
         2 => '待領取'
+    ],
+    'grant_way' => [
+        0 => '未發放',
+        1 => '自動發放',
+        2 => '手動發放'
     ],
     'granted_at' => [
         'start' => '發放開始時間',

@@ -12,6 +12,9 @@ return [
         'prize_amount' => 'Prize Amount',
         'grant_status' => 'Distribution Status',
         'granted_at' => 'Distributed At',
+        'grant_way' => 'Distribution Method',
+        'grant_admin_id' => 'Distributed By',
+        'grant_ip' => 'Distribution IP',
         'created_at' => 'Created At',
         'updated_at' => 'Updated At'
     ],
@@ -19,6 +22,11 @@ return [
         0 => 'Pending',
         1 => 'Claimed',
         2 => 'Claimable'
+    ],
+    'grant_way' => [
+        0 => 'Pending',
+        1 => 'Automatic',
+        2 => 'Manual'
     ],
     'granted_at' => [
         'start' => 'Distribution Start Time',
