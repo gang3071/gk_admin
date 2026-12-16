@@ -763,6 +763,7 @@ class ChannelRedPacketActivityController
 
         // commit 後才清快取
         \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
+        \support\Redis::del("gk_work:red_packet:scope:{$activityId}");
 
         return Response::success([], admin_trans('red_packet.message.end_success'));
     }
@@ -1099,12 +1100,10 @@ class ChannelRedPacketActivityController
             // 推送可用紅包機會數量變更 WebSocket 通知
             try {
                 $available = Db::table('red_packet_chance')
-                    ->join('red_packet_activity as rpa', 'red_packet_chance.activity_id', '=', 'rpa.id')
-                    ->where('red_packet_chance.player_id', $player->id)
-                    ->where('red_packet_chance.is_used', 0)
-                    ->where('rpa.department_id', $departmentId)
-                    ->where('rpa.status', RedPacketActivity::STATUS_ACTIVE)
-                    ->count('red_packet_chance.id');
+                    ->where('activity_id', $activityId)
+                    ->where('player_id', $player->id)
+                    ->where('is_used', 0)
+                    ->count();
 
                 sendSocketMessage('player-' . $player->id, [
                     'msg_type'          => 'red_packet_chances',
