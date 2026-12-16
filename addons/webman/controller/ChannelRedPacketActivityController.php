@@ -1057,7 +1057,7 @@ class ChannelRedPacketActivityController
 
         Db::beginTransaction();
         try {
-            $now  = now()->toDateTimeString();
+            $now  = date('Y-m-d H:i:s');
             $rows = [];
             for ($i = 0; $i < $count; $i++) {
                 $rows[] = [
