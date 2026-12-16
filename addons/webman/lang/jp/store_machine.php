@@ -111,6 +111,7 @@ return [
         'purchase_score_setting' => '販売機スコア購入設定',
         'wash_point_setting' => 'ウォッシュポイント設定',
         'activity_config' => 'アクティビティ設定',
+        'vendor_disable' => 'ゲームベンダー無効化',
     ],
 
     // リミットグループ設定フォーム
@@ -236,4 +237,24 @@ return [
     'bind_success' => 'バインド成功',
     'unbind_success' => '解除成功',
     'unbind_failed' => '解除失敗',
+
+    // ゲームベンダー無効化（店舗単位のゲームプラットフォームスイッチ）
+    'vendor_disable' => [
+        'title' => 'ゲームベンダー無効化 - {name}',
+        'platform_name' => 'プラットフォーム名',
+        'game_status' => 'ゲームステータス',
+        'status_normal' => '正常',
+        'status_disabled' => '無効化済み',
+        'status_not_disabled' => '未無効化',
+        'disabled_status' => '無効化状態',
+        'error' => [
+            'store_not_found' => '店舗が見つかりません',
+            'platform_not_found' => 'ゲームプラットフォームが見つかりません',
+            'no_game_platform' => 'チャネルにゲームプラットフォームがありません',
+        ],
+        'message' => [
+            'enabled' => 'プラットフォームを有効化しました',
+            'disabled' => 'プラットフォームを無効化しました',
+        ],
+    ],
 ];

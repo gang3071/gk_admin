@@ -171,11 +171,36 @@ class TicketRecord extends Model
     }
 
     /**
-     * 玩家体验券统计（按 player_id 分组，一条 SQL 补齐一页数据）
+     * 体验券统计聚合查询（按 player_id 分组，一人一行）。
      *
      * 口径与出票校验（ChannelIndexController::saveTicketRecord）一致：
-     * - 已领取 = 体验券票数合计（未删除）
-     * - 已使用 = 状态为「后台使用/机台使用」的票数
+     * - claimed_count = 体验券票数合计（经 SoftDeletes 全局作用域，即「未删除」）
+     * - used_count = 状态为「后台使用/机台使用」的票数
+     *
+     * ⚠️ 体验券统计口径的唯一出处：experienceStatsByPlayer() 与
+     *    ChannelPlayerController 玩家列表的 UNION 批量补齐都必须经由本方法取数，
+     *    禁止在调用方内联 SQL，避免口径漂移。
+     *
+     * @param array $playerIds 玩家ID列表
+     * @return \Illuminate\Database\Eloquent\Builder 聚合查询（列：player_id / claimed_count / used_count）
+     */
+    public static function experienceStatsQuery(array $playerIds)
+    {
+        return static::query()
+            ->selectRaw(
+                'player_id, COUNT(*) as claimed_count, SUM(CASE WHEN status IN ('
+                . self::STATUS_BACKEND_USED . ',' . self::STATUS_MACHINE_USED
+                . ') THEN 1 ELSE 0 END) as used_count'
+            )
+            ->where('ticket_type', self::TYPE_EXPERIENCE)
+            ->whereIn('player_id', $playerIds)
+            ->groupBy('player_id');
+    }
+
+    /**
+     * 玩家体验券统计（一条 SQL 补齐一页数据）
+     *
+     * 口径见 experienceStatsQuery()；本方法只负责把聚合结果映射成调用方数组形态。
      *
      * @param array $playerIds 玩家ID列表
      * @return array [player_id => ['claimed' => int, 'used' => int]]
@@ -186,15 +211,7 @@ class TicketRecord extends Model
             return [];
         }
 
-        return static::query()
-            ->whereIn('player_id', $playerIds)
-            ->where('ticket_type', self::TYPE_EXPERIENCE)
-            ->groupBy('player_id')
-            ->selectRaw(
-                'player_id, COUNT(*) as claimed_count, SUM(CASE WHEN status IN ('
-                . self::STATUS_BACKEND_USED . ',' . self::STATUS_MACHINE_USED
-                . ') THEN 1 ELSE 0 END) as used_count'
-            )
+        return static::experienceStatsQuery($playerIds)
             ->get()
             ->mapWithKeys(function ($row) {
                 return [(int)$row->player_id => [

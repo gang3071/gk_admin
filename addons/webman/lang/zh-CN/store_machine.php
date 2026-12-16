@@ -111,6 +111,7 @@ return [
         'purchase_score_setting' => '储值机购分配置',
         'wash_point_setting' => '洗分配置',
         'activity_config' => '活动配置',
+        'vendor_disable' => '游戏厂商禁用',
     ],
 
     // 限红组配置表单
@@ -236,4 +237,24 @@ return [
     'bind_success' => '绑定成功',
     'unbind_success' => '解绑成功',
     'unbind_failed' => '解绑失败',
+
+    // 游戏厂商禁用（店家维度游戏平台开关）
+    'vendor_disable' => [
+        'title' => '游戏厂商禁用 - {name}',
+        'platform_name' => '平台名称',
+        'game_status' => '游戏状态',
+        'status_normal' => '正常',
+        'status_disabled' => '已禁用',
+        'status_not_disabled' => '未禁用',
+        'disabled_status' => '禁用状态',
+        'error' => [
+            'store_not_found' => '店家不存在',
+            'platform_not_found' => '游戏平台不存在',
+            'no_game_platform' => '渠道未开启游戏平台',
+        ],
+        'message' => [
+            'enabled' => '平台已启用',
+            'disabled' => '平台已禁用',
+        ],
+    ],
 ];

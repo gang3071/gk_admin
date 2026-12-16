@@ -12,6 +12,9 @@ return [
         'prize_amount' => '奖金',
         'grant_status' => '发放状态',
         'granted_at' => '发放时间',
+        'grant_way' => '发放方式',
+        'grant_admin_id' => '发放人',
+        'grant_ip' => '发放IP',
         'created_at' => '创建时间',
         'updated_at' => '更新时间'
     ],
@@ -19,6 +22,11 @@ return [
         0 => '未发放',
         1 => '已领取',
         2 => '待领取'
+    ],
+    'grant_way' => [
+        0 => '未发放',
+        1 => '自动发放',
+        2 => '手动发放'
     ],
     'granted_at' => [
         'start' => '发放开始时间',
