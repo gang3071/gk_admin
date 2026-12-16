@@ -247,6 +247,9 @@ class Machine extends Model
      */
     public function getPictureUrlAttribute()
     {
+        if (!$this->relationLoaded('machineLabel')) {
+            return '';
+        }
         return $this->machineLabel->picture_url ?? '';
     }
     
