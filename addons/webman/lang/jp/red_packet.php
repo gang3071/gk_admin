@@ -120,6 +120,7 @@ return [
         'scope_type_invalid'         => '第%d件のscope_typeが不正です',
         'ref_id_invalid'             => '第%d件のref_idは正の整数でなければなりません',
         'uuid_required'              => 'プレイヤーUUIDを入力してください',
+        'another_activity_active'    => 'この店舗にはすでに進行中の紅包ウォールイベントがあります。先に終了してから新しいイベントを開始してください。',
     ],
     'placeholder' => [
         'name'             => 'イベント名を入力',

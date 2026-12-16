@@ -624,9 +624,26 @@ class ChannelRedPacketActivityController
 
             // 標記為已生成；若 start_at 已過（或未設定）則立即啟用，否則保持草稿等待開始
             $activity->generated_at = $now;
-            $activity->status = (!$activity->start_at || $activity->start_at <= $now)
+            $newStatus = (!$activity->start_at || $activity->start_at <= $now)
                 ? RedPacketActivity::STATUS_ACTIVE
                 : RedPacketActivity::STATUS_DRAFT;
+
+            // 即將啟用時，確認同一門店無其他進行中活動（同時只能有一個）
+            if ($newStatus === RedPacketActivity::STATUS_ACTIVE) {
+                $hasActive = RedPacketActivity::where('department_id', $departmentId)
+                    ->where('id', '!=', $activityId)
+                    ->where('status', RedPacketActivity::STATUS_ACTIVE)
+                    ->where(function ($q) {
+                        $q->whereNull('end_at')->orWhere('end_at', '>=', now());
+                    })
+                    ->exists();
+                if ($hasActive) {
+                    Db::rollBack();
+                    return Response::success([], admin_trans('red_packet.error.another_activity_active'), 400);
+                }
+            }
+
+            $activity->status = $newStatus;
             $activity->save();
 
             Db::commit();
@@ -681,6 +698,11 @@ class ChannelRedPacketActivityController
                 $activity->end_at = date('Y-m-d H:i:s');
             }
             $activity->save();
+
+            // 作廢該活動所有未使用次數，防止活動結束後次數殘留可被誤用
+            RedPacketChance::where('activity_id', $activityId)
+                ->where('is_used', 0)
+                ->delete();
 
             Db::commit();
         } catch (\Exception $e) {
@@ -976,6 +998,30 @@ class ChannelRedPacketActivityController
                 ->increment('chance_issued_count', $count);
 
             Db::commit();
+
+            // 推送可用紅包機會數量變更 WebSocket 通知
+            try {
+                $available = Db::table('red_packet_chance')
+                    ->join('red_packet_activity as rpa', 'red_packet_chance.activity_id', '=', 'rpa.id')
+                    ->where('red_packet_chance.player_id', $player->id)
+                    ->where('red_packet_chance.is_used', 0)
+                    ->where('rpa.department_id', $departmentId)
+                    ->where('rpa.status', RedPacketActivity::STATUS_ACTIVE)
+                    ->where(function ($q) {
+                        $q->whereNull('rpa.end_at')->orWhere('rpa.end_at', '>=', now());
+                    })
+                    ->count('red_packet_chance.id');
+
+                sendSocketMessage('player-' . $player->id, [
+                    'msg_type'          => 'red_packet_chances',
+                    'player_id'         => $player->id,
+                    'available_chances' => $available,
+                    'timestamp'         => time(),
+                ]);
+            } catch (\Exception $e) {
+                // WS 推送失敗不影響主流程
+            }
+
             return Response::success([], admin_trans('red_packet.message.issue_chance_success'));
         } catch (\Exception $e) {
             Db::rollBack();

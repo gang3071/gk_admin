@@ -120,6 +120,7 @@ return [
         'scope_type_invalid'         => '第 %d 条 scope_type 不合法',
         'ref_id_invalid'             => '第 %d 条 ref_id 必须为正整数',
         'uuid_required'              => '请输入玩家 UUID',
+        'another_activity_active'    => '此门店已有一个进行中的红包墙活动，请先结束后再启用新活动',
     ],
     'placeholder' => [
         'name'             => '请输入活动名称',

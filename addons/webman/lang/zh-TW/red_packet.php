@@ -120,6 +120,7 @@ return [
         'scope_type_invalid'         => '第 %d 筆 scope_type 不合法',
         'ref_id_invalid'             => '第 %d 筆 ref_id 必須為正整數',
         'uuid_required'              => '請輸入玩家 UUID',
+        'another_activity_active'    => '此門店已有一個進行中的紅包牆活動，請先結束後再啟用新活動',
     ],
     'placeholder' => [
         'name'             => '請輸入活動名稱',

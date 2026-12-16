@@ -120,6 +120,7 @@ return [
         'scope_type_invalid'         => 'Item %d has an invalid scope_type',
         'ref_id_invalid'             => 'Item %d ref_id must be a positive integer',
         'uuid_required'              => 'Please enter player UUID',
+        'another_activity_active'    => 'This store already has an active red packet wall activity. Please end it before activating a new one.',
     ],
     'placeholder' => [
         'name'             => 'Enter activity name',
