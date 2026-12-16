@@ -111,6 +111,7 @@ return [
         'purchase_score_setting' => '儲值機購分配置',
         'wash_point_setting' => '洗分配置',
         'activity_config' => '活動配置',
+        'vendor_disable' => '遊戲廠商禁用',
     ],
 
     // 限紅組配置表單
@@ -236,4 +237,24 @@ return [
     'bind_success' => '綁定成功',
     'unbind_success' => '解綁成功',
     'unbind_failed' => '解綁失敗',
+
+    // 遊戲廠商禁用（店家維度遊戲平台開關）
+    'vendor_disable' => [
+        'title' => '遊戲廠商禁用 - {name}',
+        'platform_name' => '平台名稱',
+        'game_status' => '遊戲狀態',
+        'status_normal' => '正常',
+        'status_disabled' => '已禁用',
+        'status_not_disabled' => '未禁用',
+        'disabled_status' => '禁用狀態',
+        'error' => [
+            'store_not_found' => '店家不存在',
+            'platform_not_found' => '遊戲平台不存在',
+            'no_game_platform' => '渠道未開啟遊戲平台',
+        ],
+        'message' => [
+            'enabled' => '平台已啟用',
+            'disabled' => '平台已禁用',
+        ],
+    ],
 ];
