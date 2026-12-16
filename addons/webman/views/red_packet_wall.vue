@@ -511,9 +511,21 @@
         <home-outlined style="margin-right:6px" /> {{ trans.ui.scopeDeptTitle }}
         <span class="scope-hint">（{{ trans.ui.scopeDeptHint }}）</span>
       </div>
+      <a-alert
+        v-if="conflictedDepartmentIds.length"
+        :message="trans.ui.scopeDeptConflictAlert"
+        type="warning"
+        show-icon
+        style="margin-bottom:8px"
+      />
       <div v-if="departmentsOptions.length" class="scope-check-wrap">
         <a-checkbox-group v-model:value="scopeDepartmentIds" style="display:flex;flex-wrap:wrap;gap:4px 16px">
-          <a-checkbox v-for="d in departmentsOptions" :key="d.id" :value="d.id">{{ d.name }}</a-checkbox>
+          <template v-for="d in departmentsOptions" :key="d.id">
+            <a-tooltip v-if="conflictedDepartmentIds.includes(d.id)" :title="trans.ui.scopeDeptConflictTip">
+              <a-checkbox :value="d.id" disabled>{{ d.name }}</a-checkbox>
+            </a-tooltip>
+            <a-checkbox v-else :value="d.id">{{ d.name }}</a-checkbox>
+          </template>
         </a-checkbox-group>
       </div>
       <a-empty v-else :description="trans.ui.scopeNoDept" :image-size="40" style="margin-bottom:8px" />
@@ -729,10 +741,11 @@ export default {
       // 打碼範圍 Modal
       scopeModalVisible:    false,
       scopeSaving:          false,
-      scopeActivityId:      null,
-      scopeDepartmentIds:   [],
-      scopeMachineIds:      [],
-      scopePlatformIds:     [],
+      scopeActivityId:        null,
+      scopeDepartmentIds:     [],
+      scopeMachineIds:        [],
+      scopePlatformIds:       [],
+      conflictedDepartmentIds: [],
 
       // 補發機會 Modal
       issueChanceModalVisible: false,
@@ -1142,10 +1155,11 @@ ${wagerLine}
     // ── 打碼範圍 ─────────────────────────────────────────────────────────────
 
     async showScopeModal(record) {
-      this.scopeActivityId    = record.id;
-      this.scopeDepartmentIds = [];
-      this.scopeMachineIds    = [];
-      this.scopePlatformIds   = [];
+      this.scopeActivityId        = record.id;
+      this.scopeDepartmentIds     = [];
+      this.scopeMachineIds        = [];
+      this.scopePlatformIds       = [];
+      this.conflictedDepartmentIds = [];
       try {
         const res = await this.$request({
           url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getWagerScopes',
@@ -1153,7 +1167,10 @@ ${wagerLine}
           params: { activity_id: record.id },
         });
         if (res.code === 200) {
-          (res.data || []).forEach(scope => {
+          const scopes         = Array.isArray(res.data) ? res.data : (res.data?.scopes || []);
+          const conflictedIds  = res.data?.conflicted_department_ids || [];
+          this.conflictedDepartmentIds = conflictedIds.map(Number);
+          scopes.forEach(scope => {
             if (scope.scope_type === 'machine_category') this.scopeMachineIds.push(Number(scope.ref_id));
             else if (scope.scope_type === 'game_platform') this.scopePlatformIds.push(Number(scope.ref_id));
             else if (scope.scope_type === 'department')    this.scopeDepartmentIds.push(Number(scope.ref_id));

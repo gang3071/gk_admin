@@ -121,6 +121,7 @@ return [
         'ref_id_invalid'             => '第%d件のref_idは正の整数でなければなりません',
         'uuid_required'              => 'プレイヤーUUIDを入力してください',
         'another_activity_active'    => 'この店舗にはすでに進行中の紅包ウォールイベントがあります。先に終了してから新しいイベントを開始してください。',
+        'dept_scope_conflict'        => '選択した店舗は同じ期間にすでに進行中の紅包ウォールイベントがあります。先に終了してから設定してください。',
     ],
     'placeholder' => [
         'name'             => 'イベント名を入力',
@@ -215,5 +216,7 @@ return [
         'unit_balance'           => '円',
         'unit_points'            => 'pt',
         'unit_ticket'            => '枚',
+        'scope_dept_conflict_alert' => '一部の店舗はこの期間にすでに進行中の紅包ウォールイベントがあり選択できません。先にそれらのイベントを終了してください。',
+        'scope_dept_conflict_tip'   => 'この店舗は同じ期間にすでに進行中の紅包ウォールイベントがあります。先に終了してから選択してください。',
     ],
 ];

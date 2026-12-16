@@ -226,9 +226,11 @@ class ChannelRedPacketActivityController
                 'tooltipQtyMismatch' => $t('ui.tooltip_qty_mismatch'),
                 'recordTotalFmt'     => $t('ui.record_total_fmt'),
                 'qtyMatch'           => $t('ui.qty_match'),
-                'unitBalance'        => $t('ui.unit_balance'),
-                'unitPoints'         => $t('ui.unit_points'),
-                'unitTicket'         => $t('ui.unit_ticket'),
+                'unitBalance'            => $t('ui.unit_balance'),
+                'unitPoints'             => $t('ui.unit_points'),
+                'unitTicket'             => $t('ui.unit_ticket'),
+                'scopeDeptConflictAlert' => $t('ui.scope_dept_conflict_alert'),
+                'scopeDeptConflictTip'   => $t('ui.scope_dept_conflict_tip'),
             ],
         ];
 
@@ -737,7 +739,25 @@ class ChannelRedPacketActivityController
         }
 
         $scopes = RedPacketWagerScope::where('activity_id', $activityId)->get();
-        return Response::success($scopes->toArray());
+
+        // 找出在本活動時間範圍內已有進行中活動的門店（排除本活動本身）
+        $conflictQuery = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
+            ->where('id', '!=', $activityId);
+        if ($activity->start_at && $activity->end_at) {
+            // 時間重疊：非（對方結束 < 本活動開始 OR 對方開始 > 本活動結束）
+            $conflictQuery->where(function ($q) use ($activity) {
+                $q->whereNull('end_at')->orWhere('end_at', '>=', $activity->start_at);
+            })->where(function ($q) use ($activity) {
+                $q->whereNull('start_at')->orWhere('start_at', '<=', $activity->end_at);
+            });
+        }
+        // 若本活動無時間限制，任何進行中活動都視為衝突
+        $conflictedDeptIds = $conflictQuery->pluck('department_id')->unique()->values()->toArray();
+
+        return Response::success([
+            'scopes'                   => $scopes->toArray(),
+            'conflicted_department_ids' => $conflictedDeptIds,
+        ]);
     }
 
     /**
@@ -770,6 +790,27 @@ class ChannelRedPacketActivityController
             }
             if (!isset($scope['ref_id']) || intval($scope['ref_id']) <= 0) {
                 return Response::success([], sprintf(admin_trans('red_packet.error.ref_id_invalid'), $i + 1), 400);
+            }
+        }
+
+        // 驗證門店類型 scope：該門店在本活動時間範圍內不得已有進行中的活動
+        foreach ($scopes as $scope) {
+            if (($scope['scope_type'] ?? '') !== RedPacketWagerScope::TYPE_DEPARTMENT) {
+                continue;
+            }
+            $targetDeptId   = intval($scope['ref_id']);
+            $conflictQuery  = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
+                ->where('department_id', $targetDeptId)
+                ->where('id', '!=', $activityId);
+            if ($activity->start_at && $activity->end_at) {
+                $conflictQuery->where(function ($q) use ($activity) {
+                    $q->whereNull('end_at')->orWhere('end_at', '>=', $activity->start_at);
+                })->where(function ($q) use ($activity) {
+                    $q->whereNull('start_at')->orWhere('start_at', '<=', $activity->end_at);
+                });
+            }
+            if ($conflictQuery->exists()) {
+                return Response::success([], admin_trans('red_packet.error.dept_scope_conflict', ['dept_id' => $targetDeptId]), 400);
             }
         }
 

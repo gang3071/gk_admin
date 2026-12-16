@@ -121,6 +121,7 @@ return [
         'ref_id_invalid'             => 'Item %d ref_id must be a positive integer',
         'uuid_required'              => 'Please enter player UUID',
         'another_activity_active'    => 'This store already has an active red packet wall activity. Please end it before activating a new one.',
+        'dept_scope_conflict'        => 'The selected store has an active red packet wall activity during the same period. Please end it first.',
     ],
     'placeholder' => [
         'name'             => 'Enter activity name',
@@ -215,5 +216,7 @@ return [
         'unit_balance'           => 'pts',
         'unit_points'            => 'pts',
         'unit_ticket'            => 'tickets',
+        'scope_dept_conflict_alert' => 'Some stores already have an active red packet wall activity during this period and cannot be selected. Please end their activities first.',
+        'scope_dept_conflict_tip'   => 'This store has an active red packet wall activity during the same period. Please end it before selecting.',
     ],
 ];

@@ -121,6 +121,7 @@ return [
         'ref_id_invalid'             => '第 %d 筆 ref_id 必須為正整數',
         'uuid_required'              => '請輸入玩家 UUID',
         'another_activity_active'    => '此門店已有一個進行中的紅包牆活動，請先結束後再啟用新活動',
+        'dept_scope_conflict'        => '所選門店已有進行中的紅包牆活動（時間重疊），請先結束該活動後再設定',
     ],
     'placeholder' => [
         'name'             => '請輸入活動名稱',
@@ -215,5 +216,7 @@ return [
         'unit_balance'           => '元',
         'unit_points'            => '分',
         'unit_ticket'            => '張',
+        'scope_dept_conflict_alert' => '部分門店目前已有進行中的紅包牆活動（時間重疊），這些門店無法被選取，請先結束其活動。',
+        'scope_dept_conflict_tip'   => '此門店在活動期間內已有進行中的紅包牆活動，請先結束後再選取',
     ],
 ];
