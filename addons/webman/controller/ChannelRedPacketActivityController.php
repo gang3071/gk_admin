@@ -793,13 +793,17 @@ class ChannelRedPacketActivityController
 
         $scopes = RedPacketWagerScope::where('activity_id', $activityId)->get();
 
-        // 找出已有進行中活動（STATUS_ACTIVE）的門店，排除本活動自身
-        // 衝突以 status 為準，與 start_at/end_at 時間段無關
-        $conflictedDeptIds = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
-            ->where('id', '!=', $activityId)
-            ->pluck('department_id')
+        // 找出已被其他進行中活動設為門店 scope 的 AdminUser.id（ref_id）
+        // 衝突判斷依據：scope_type=department 且關聯活動 status=active 且非本活動
+        $conflictedDeptIds = RedPacketWagerScope::where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
+            ->whereHas('activity', function ($q) use ($activityId) {
+                $q->where('status', RedPacketActivity::STATUS_ACTIVE)
+                  ->where('id', '!=', $activityId);
+            })
+            ->pluck('ref_id')
             ->unique()
             ->values()
+            ->map(fn($id) => (int) $id)
             ->toArray();
 
         return Response::success([
@@ -841,15 +845,18 @@ class ChannelRedPacketActivityController
             }
         }
 
-        // 驗證門店類型 scope：目標門店不得已有進行中活動（STATUS_ACTIVE 為準，與時間無關）
+        // 驗證門店類型 scope：目標門店 (AdminUser.id = ref_id) 不得已被其他 ACTIVE 活動納入 scope
         foreach ($scopes as $scope) {
             if (($scope['scope_type'] ?? '') !== RedPacketWagerScope::TYPE_DEPARTMENT) {
                 continue;
             }
             $targetDeptId = intval($scope['ref_id']);
-            $hasConflict  = RedPacketActivity::where('status', RedPacketActivity::STATUS_ACTIVE)
-                ->where('department_id', $targetDeptId)
-                ->where('id', '!=', $activityId)
+            $hasConflict  = RedPacketWagerScope::where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
+                ->where('ref_id', $targetDeptId)
+                ->whereHas('activity', function ($q) use ($activityId) {
+                    $q->where('status', RedPacketActivity::STATUS_ACTIVE)
+                      ->where('id', '!=', $activityId);
+                })
                 ->exists();
             if ($hasConflict) {
                 return Response::success([], admin_trans('red_packet.error.dept_scope_conflict', ['dept_id' => $targetDeptId]), 400);
