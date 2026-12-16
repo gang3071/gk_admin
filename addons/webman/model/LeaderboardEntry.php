@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float prize_amount 可領獎勵金額（元；沒獎=0）
  * @property int grant_status 發放狀態：0=未發放 1=已領取 2=待領取
  * @property string granted_at 發放時間
+ * @property int grant_way 發放方式：0=未發放 1=自動發放(排程) 2=手動發放(後台點擊)
+ * @property int grant_admin_id 發放人 admin_users.id（自動發放=0）
+ * @property string grant_ip 發放IP（自動發放為空）
  * @property string created_at 建立時間
  * @property string updated_at 更新時間
  *
@@ -28,6 +31,10 @@ class LeaderboardEntry extends Model
     const GRANT_STATUS_UNISSUED = 0;  // 未發放
     const GRANT_STATUS_ISSUED = 1;  // 已領取
     const GRANT_STATUS_CLAIMABLE = 2;  // 待領取
+
+    const GRANT_WAY_NONE = 0;  // 未發放（尚未執行發放動作）
+    const GRANT_WAY_AUTO = 1;  // 自動發放（LeaderboardGrantTask 排程）
+    const GRANT_WAY_MANUAL = 2;  // 手動發放（後台點擊發放按鈕）
 
     protected $guarded = [];
 
