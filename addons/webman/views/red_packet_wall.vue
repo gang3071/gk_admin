@@ -875,8 +875,8 @@ export default {
         } else {
           this.$message.error(res.message || this.trans.ui.loadFailed);
         }
-      } catch {
-        this.$message.error(this.trans.ui.loadFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.loadFailed);
       } finally {
         this.activityLoading = false;
       }
@@ -917,8 +917,8 @@ export default {
         } else {
           this.$message.error(res.message || this.trans.ui.opFailed);
         }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.activitySaving = false;
       }
@@ -938,8 +938,8 @@ export default {
         } else {
           this.$message.error(res.message || this.trans.ui.opFailed);
         }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       }
     },
 
@@ -1085,7 +1085,7 @@ ${wagerLine}
         if (res.code === 200) {
           this.prizeConfigs = { ...this.prizeConfigs, [activityId]: res.data.configs || [] };
         }
-      } catch {
+      } catch (e) {
         // 載入失敗時保留空陣列，讓展開列顯示空狀態
       } finally {
         this.prizeLoading = { ...this.prizeLoading, [activityId]: false };
@@ -1133,8 +1133,8 @@ ${wagerLine}
         } else {
           this.$message.error(res.message || this.trans.ui.opFailed);
         }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.prizeSaving = false;
       }
@@ -1154,8 +1154,8 @@ ${wagerLine}
         } else {
           this.$message.error(res.message);
         }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       }
     },
 
@@ -1176,19 +1176,15 @@ ${wagerLine}
 
     async doGenerate(record) {
       try {
-        const res = await this.$request({
+        await this.$request({
           url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/generateSlots',
           method: 'post',
           data:   { activity_id: record.id },
         });
-        if (res.code === 200) {
-          this.$message.success(this.trans.msgGenerateSuccess);
-          this.loadActivities();
-        } else {
-          this.$message.error(res.message);
-        }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+        this.$message.success(this.trans.msgGenerateSuccess);
+        this.loadActivities();
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       }
     },
 
@@ -1196,19 +1192,15 @@ ${wagerLine}
 
     async doEndActivity(record) {
       try {
-        const res = await this.$request({
+        await this.$request({
           url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/endActivity',
           method: 'post',
           data:   { activity_id: record.id },
         });
-        if (res.code === 200) {
-          this.$message.success(this.trans.msgEndSuccess);
-          this.loadActivities();
-        } else {
-          this.$message.error(res.message);
-        }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+        this.$message.success(this.trans.msgEndSuccess);
+        this.loadActivities();
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       }
     },
 
@@ -1236,8 +1228,8 @@ ${wagerLine}
             else if (scope.scope_type === 'department')    this.scopeDepartmentIds.push(Number(scope.ref_id));
           });
         }
-      } catch {
-        this.$message.error(this.trans.ui.loadFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.loadFailed);
       }
       this.scopeModalVisible = true;
     },
@@ -1255,14 +1247,10 @@ ${wagerLine}
           method: 'post',
           data:   { activity_id: this.scopeActivityId, scopes },
         });
-        if (res.code === 200) {
-          this.$message.success(this.trans.msgSaveScopeSuccess);
-          this.scopeModalVisible = false;
-        } else {
-          this.$message.error(res.message);
-        }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+        this.$message.success(this.trans.msgSaveScopeSuccess);
+        this.scopeModalVisible = false;
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.scopeSaving = false;
       }
@@ -1298,8 +1286,8 @@ ${wagerLine}
         } else {
           this.$message.error(res.message);
         }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.issueChanceSaving = false;
       }
@@ -1338,8 +1326,8 @@ ${wagerLine}
         } else {
           this.$message.error(res.message || this.trans.ui.loadFailed);
         }
-      } catch {
-        this.$message.error(this.trans.ui.loadFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.loadFailed);
       } finally {
         this.recordLoading = false;
       }
@@ -1370,8 +1358,8 @@ ${wagerLine}
         } else {
           this.$message.error(res.message || this.trans.ui.opFailed);
         }
-      } catch {
-        this.$message.error(this.trans.ui.opFailed);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.markDelivering = { ...this.markDelivering, [record.id]: false };
       }
