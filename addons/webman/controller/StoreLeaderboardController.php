@@ -232,22 +232,7 @@ class StoreLeaderboardController
 
             $grid->actions(function (Actions $actions, $data) {
                 $actions->hideDel();
-
-                if (
-                    $data['grant_status'] == LeaderboardEntry::GRANT_STATUS_UNISSUED &&
-                    $data['prize_amount'] > 0 &&
-                    ! empty($data['leaderboard']['settle_at'])
-                ) {
-                    $actions->prepend(
-                        Button::create(admin_trans('leaderboard_entry.buttonGrant'))
-                            ->type('primary')
-                            ->icon(Icon::create('CaretRightFilled'))
-                            ->confirm(
-                                admin_trans('leaderboard_entry.confirmGrant'), [$this, 'grantOne'], ['id' => $data['id']]
-                            )
-                            ->gridRefresh()
-                    );
-                }
+                // 手動派發按鈕已取消：派發統一由 LeaderboardGrantTask 自動執行
             });
         });
     }
