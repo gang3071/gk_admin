@@ -320,23 +320,32 @@ class ChannelRedPacketActivityController
         }
 
         if (!empty($data['id'])) {
-            $activity = RedPacketActivity::where('id', $data['id'])
-                ->where('department_id', $departmentId)
-                ->first();
+            // lockForUpdate 防止 generateSlots 在 isGenerated() 判斷與 save() 之間完成生成，
+            // 導致 total_slots 被改成與已生成 slot 數不一致的值
+            $activity = Db::transaction(function () use ($data, $departmentId) {
+                $act = RedPacketActivity::where('id', $data['id'])
+                    ->where('department_id', $departmentId)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$act) {
+                    return null;
+                }
+                // 已生成的活動只能改名稱、時間、玩法說明、宣傳圖
+                $act->name        = $data['name'];
+                $act->description = $data['description'] ?? $act->description;
+                $act->banner_url  = $data['banner_url']  ?? $act->banner_url;
+                $act->start_at    = $data['start_at'] ?? $act->start_at;
+                $act->end_at      = $data['end_at']   ?? $act->end_at;
+                if (!$act->isGenerated()) {
+                    $act->wager_per_chance = $data['wager_per_chance'] ?? $act->wager_per_chance;
+                    $act->total_slots      = (int)$data['total_slots'];
+                }
+                $act->save();
+                return $act;
+            });
             if (!$activity) {
                 return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
             }
-            // 已生成的活動只能改名稱、時間、玩法說明、宣傳圖
-            $activity->name        = $data['name'];
-            $activity->description = $data['description'] ?? $activity->description;
-            $activity->banner_url  = $data['banner_url']  ?? $activity->banner_url;
-            $activity->start_at    = $data['start_at'] ?? $activity->start_at;
-            $activity->end_at      = $data['end_at']   ?? $activity->end_at;
-            if (!$activity->isGenerated()) {
-                $activity->wager_per_chance = $data['wager_per_chance'] ?? $activity->wager_per_chance;
-                $activity->total_slots      = (int)$data['total_slots'];
-            }
-            $activity->save();
         } else {
             $activity = RedPacketActivity::create([
                 'department_id'   => $departmentId,
