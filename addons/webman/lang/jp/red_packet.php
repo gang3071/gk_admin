@@ -225,5 +225,9 @@ return [
         'scope_all_source'          => '全ソース',
         'scope_dept_label'          => '参加店舗',
         'scope_source_label'        => 'ベット来源',
+        'scope_dept_count'          => '%d 店舗',
+        'scope_source_count'        => '%d ソース',
+        'scope_collapse_btn'        => '▲ 収起',
+        'scope_expand_btn'          => '▼ 展開',
     ],
 ];

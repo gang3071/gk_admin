@@ -225,5 +225,9 @@ return [
         'scope_all_source'          => '全部來源',
         'scope_dept_label'          => '參與門店',
         'scope_source_label'        => '打碼來源',
+        'scope_dept_count'          => '%d 間門店',
+        'scope_source_count'        => '%d 個來源',
+        'scope_collapse_btn'        => '▲ 收起',
+        'scope_expand_btn'          => '▼ 展開',
     ],
 ];

@@ -145,23 +145,51 @@
                 <span class="rpw-meta-cell-lbl">{{ trans.ui.timeEnd }}&nbsp;</span>
                 <span class="rpw-meta-cell-time">{{ activity.end_at ? activity.end_at.slice(0,16) : trans.ui.timePermanent }}</span>
               </div>
-              <!-- 參與門店 -->
-              <div class="rpw-meta-cell rpw-meta-cell--wide">
-                <home-outlined style="font-size:11px;flex-shrink:0;margin-right:3px;color:#8c8c8c" />
-                <span class="rpw-meta-cell-lbl">{{ trans.ui.scopeDeptLabel }}&nbsp;</span>
-                <span class="rpw-meta-cell-time">
-                  <template v-if="!activity.scope_departments || !activity.scope_departments.length">{{ trans.ui.scopeAllDept }}</template>
-                  <template v-else>{{ activity.scope_departments.map(d => d.name).join('、') }}</template>
+            </div>
+
+            <!-- 範圍摘要列（可展開） -->
+            <div class="rpw-prize-row" style="margin-top:4px">
+              <span class="rpw-prize-row-info" style="font-size:12px;color:#595959;gap:12px">
+                <span>
+                  <home-outlined style="margin-right:3px;color:#8c8c8c" />
+                  <span style="color:#8c8c8c">{{ trans.ui.scopeDeptLabel }}：</span>
+                  <span>
+                    <template v-if="!activity.scope_departments || !activity.scope_departments.length">{{ trans.ui.scopeAllDept }}</template>
+                    <template v-else>{{ sprintf(trans.ui.scopeDeptCount, activity.scope_departments.length) }}</template>
+                  </span>
                 </span>
+                <span>
+                  <control-outlined style="margin-right:3px;color:#8c8c8c" />
+                  <span style="color:#8c8c8c">{{ trans.ui.scopeSourceLabel }}：</span>
+                  <span>
+                    <template v-if="(!activity.scope_machine_cats || !activity.scope_machine_cats.length) && (!activity.scope_platforms || !activity.scope_platforms.length)">{{ trans.ui.scopeAllSource }}</template>
+                    <template v-else>{{ sprintf(trans.ui.scopeSourceCount, (activity.scope_machine_cats || []).length + (activity.scope_platforms || []).length) }}</template>
+                  </span>
+                </span>
+              </span>
+              <a-button
+                v-if="(activity.scope_departments && activity.scope_departments.length) || (activity.scope_machine_cats && activity.scope_machine_cats.length) || (activity.scope_platforms && activity.scope_platforms.length)"
+                size="small" type="link" style="padding:0;font-size:12px"
+                @click.stop="expandedScopeCardId = expandedScopeCardId === activity.id ? null : activity.id"
+              >
+                {{ expandedScopeCardId === activity.id ? trans.ui.scopeCollapseBtn : trans.ui.scopeExpandBtn }}
+              </a-button>
+            </div>
+
+            <!-- 展開：範圍詳情 -->
+            <div v-if="expandedScopeCardId === activity.id" class="rpw-scope-panel">
+              <div v-if="activity.scope_departments && activity.scope_departments.length" class="rpw-scope-panel-row">
+                <span class="rpw-scope-panel-lbl"><home-outlined /> {{ trans.ui.scopeDeptLabel }}</span>
+                <div class="rpw-scope-panel-tags">
+                  <a-tag v-for="d in activity.scope_departments" :key="d.id" color="blue" style="margin:2px">{{ d.name }}</a-tag>
+                </div>
               </div>
-              <!-- 打碼來源 -->
-              <div class="rpw-meta-cell rpw-meta-cell--wide">
-                <control-outlined style="font-size:11px;flex-shrink:0;margin-right:3px;color:#8c8c8c" />
-                <span class="rpw-meta-cell-lbl">{{ trans.ui.scopeSourceLabel }}&nbsp;</span>
-                <span class="rpw-meta-cell-time">
-                  <template v-if="(!activity.scope_machine_cats || !activity.scope_machine_cats.length) && (!activity.scope_platforms || !activity.scope_platforms.length)">{{ trans.ui.scopeAllSource }}</template>
-                  <template v-else>{{ [...(activity.scope_machine_cats || []), ...(activity.scope_platforms || [])].map(s => s.name).join('、') }}</template>
-                </span>
+              <div v-if="(activity.scope_machine_cats && activity.scope_machine_cats.length) || (activity.scope_platforms && activity.scope_platforms.length)" class="rpw-scope-panel-row">
+                <span class="rpw-scope-panel-lbl"><control-outlined /> {{ trans.ui.scopeSourceLabel }}</span>
+                <div class="rpw-scope-panel-tags">
+                  <a-tag v-for="s in (activity.scope_machine_cats || [])" :key="'mc'+s.id" color="purple" style="margin:2px">{{ s.name }}</a-tag>
+                  <a-tag v-for="s in (activity.scope_platforms || [])"    :key="'gp'+s.id" color="cyan"   style="margin:2px">{{ s.name }}</a-tag>
+                </div>
               </div>
             </div>
 
@@ -762,6 +790,7 @@ export default {
       // 打碼範圍 Modal
       scopeModalVisible:    false,
       scopeSaving:          false,
+      expandedScopeCardId:    null,
       scopeActivityId:        null,
       scopeDepartmentIds:     [],
       scopeMachineIds:        [],
@@ -1488,6 +1517,13 @@ ${wagerLine}
 
 /* 展開：獎品面板 */
 .rpw-prize-panel { margin-top: 12px; padding: 12px 16px; background: #fafafa; border-radius: 8px; }
+
+/* 範圍展開面板 */
+.rpw-scope-panel { margin-top: 8px; padding: 10px 14px; background: #f5f5f5; border-radius: 8px; }
+.rpw-scope-panel-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.rpw-scope-panel-row:last-child { margin-bottom: 0; }
+.rpw-scope-panel-lbl { flex-shrink: 0; font-size: 12px; color: #8c8c8c; min-width: 68px; padding-top: 2px; }
+.rpw-scope-panel-tags { display: flex; flex-wrap: wrap; gap: 0; }
 .rpw-prize-panel-head {
   display: flex;
   justify-content: space-between;

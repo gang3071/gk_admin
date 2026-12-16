@@ -237,6 +237,10 @@ class ChannelRedPacketActivityController
                 'scopeAllSource'         => $t('ui.scope_all_source'),
                 'scopeDeptLabel'         => $t('ui.scope_dept_label'),
                 'scopeSourceLabel'       => $t('ui.scope_source_label'),
+                'scopeDeptCount'         => $t('ui.scope_dept_count'),
+                'scopeSourceCount'       => $t('ui.scope_source_count'),
+                'scopeCollapseBtn'       => $t('ui.scope_collapse_btn'),
+                'scopeExpandBtn'         => $t('ui.scope_expand_btn'),
             ],
         ];
 

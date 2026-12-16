@@ -225,5 +225,9 @@ return [
         'scope_all_source'          => 'All Sources',
         'scope_dept_label'          => 'Stores',
         'scope_source_label'        => 'Wager Source',
+        'scope_dept_count'          => '%d stores',
+        'scope_source_count'        => '%d sources',
+        'scope_collapse_btn'        => '▲ Collapse',
+        'scope_expand_btn'          => '▼ Expand',
     ],
 ];
