@@ -63,8 +63,11 @@
           <!-- 卡片標題 -->
           <template #title>
             <div class="rpw-card-head">
-              <a-tag :color="statusColor(activity.status)" style="margin-right:6px">
+              <a-tag :color="statusColor(activity.status)" style="margin-right:4px">
                 {{ statusText(activity.status) }}
+              </a-tag>
+              <a-tag v-if="wagerStatusInfo(activity)" :color="wagerStatusInfo(activity).color" style="margin-right:4px">
+                {{ wagerStatusInfo(activity).text }}
               </a-tag>
               <span class="rpw-card-name">{{ activity.name }}</span>
               <check-circle-outlined
@@ -141,6 +144,24 @@
                 <clock-circle-outlined style="color:#ff4d4f;font-size:11px;flex-shrink:0;margin-right:3px" />
                 <span class="rpw-meta-cell-lbl">{{ trans.ui.timeEnd }}&nbsp;</span>
                 <span class="rpw-meta-cell-time">{{ activity.end_at ? activity.end_at.slice(0,16) : trans.ui.timePermanent }}</span>
+              </div>
+              <!-- 參與門店 -->
+              <div class="rpw-meta-cell rpw-meta-cell--wide">
+                <home-outlined style="font-size:11px;flex-shrink:0;margin-right:3px;color:#8c8c8c" />
+                <span class="rpw-meta-cell-lbl">{{ trans.ui.scopeDeptLabel }}&nbsp;</span>
+                <span class="rpw-meta-cell-time">
+                  <template v-if="!activity.scope_departments || !activity.scope_departments.length">{{ trans.ui.scopeAllDept }}</template>
+                  <template v-else>{{ activity.scope_departments.map(d => d.name).join('、') }}</template>
+                </span>
+              </div>
+              <!-- 打碼來源 -->
+              <div class="rpw-meta-cell rpw-meta-cell--wide">
+                <control-outlined style="font-size:11px;flex-shrink:0;margin-right:3px;color:#8c8c8c" />
+                <span class="rpw-meta-cell-lbl">{{ trans.ui.scopeSourceLabel }}&nbsp;</span>
+                <span class="rpw-meta-cell-time">
+                  <template v-if="(!activity.scope_machine_cats || !activity.scope_machine_cats.length) && (!activity.scope_platforms || !activity.scope_platforms.length)">{{ trans.ui.scopeAllSource }}</template>
+                  <template v-else>{{ [...(activity.scope_machine_cats || []), ...(activity.scope_platforms || [])].map(s => s.name).join('、') }}</template>
+                </span>
               </div>
             </div>
 
@@ -906,6 +927,16 @@ export default {
       return { draft: this.trans.statusDraft, active: this.trans.statusActive, ended: this.trans.statusEnded }[s] || s;
     },
     statusColor(s) { return { draft:'default', active:'green', ended:'red' }[s] || 'default'; },
+
+    wagerStatusInfo(activity) {
+      if (activity.status !== 'active') return null;
+      const now   = new Date();
+      const start = activity.start_at ? new Date(activity.start_at) : null;
+      const end   = activity.end_at   ? new Date(activity.end_at)   : null;
+      if (start && start > now) return { text: this.trans.ui.wagerStatusPending, color: 'orange' };
+      if (end   && end   < now) return { text: this.trans.ui.wagerStatusEnded,   color: 'volcano' };
+      return { text: this.trans.ui.wagerStatusActive, color: 'blue' };
+    },
 
     getDefaultDescription() {
       const wager = parseFloat(this.activityForm.wager_per_chance) || 0;

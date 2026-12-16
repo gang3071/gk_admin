@@ -230,6 +230,13 @@ class ChannelRedPacketActivityController
                 'unitTicket'             => $t('ui.unit_ticket'),
                 'scopeDeptConflictAlert' => $t('ui.scope_dept_conflict_alert'),
                 'scopeDeptConflictTip'   => $t('ui.scope_dept_conflict_tip'),
+                'wagerStatusActive'      => $t('ui.wager_status_active'),
+                'wagerStatusPending'     => $t('ui.wager_status_pending'),
+                'wagerStatusEnded'       => $t('ui.wager_status_ended'),
+                'scopeAllDept'           => $t('ui.scope_all_dept'),
+                'scopeAllSource'         => $t('ui.scope_all_source'),
+                'scopeDeptLabel'         => $t('ui.scope_dept_label'),
+                'scopeSourceLabel'       => $t('ui.scope_source_label'),
             ],
         ];
 
@@ -280,11 +287,57 @@ class ChannelRedPacketActivityController
             ->keyBy('activity_id')
             ->toArray();
 
-        $result = $activities->map(function ($activity) use ($claimedCounts, $prizeSummaries) {
+        // 批量載入 scope（用於面板顯示參與門店 / 遊戲來源）
+        $allScopes = RedPacketWagerScope::whereIn('activity_id', $activityIds)->get();
+
+        // 門店名稱 map（TYPE_DEPARTMENT ref_id = AdminUser.id）
+        $deptRefIds = $allScopes->where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
+            ->pluck('ref_id')->unique()->values()->toArray();
+        $deptNames = $deptRefIds
+            ? AdminUser::whereIn('id', $deptRefIds)
+                ->get(['id', Db::raw("COALESCE(NULLIF(nickname,''), username) as name")])
+                ->pluck('name', 'id')->toArray()
+            : [];
+
+        // 機台類別名稱 map
+        $machineCatRefIds = $allScopes->where('scope_type', RedPacketWagerScope::TYPE_MACHINE_CATEGORY)
+            ->pluck('ref_id')->unique()->values()->toArray();
+        $machineCatNames = $machineCatRefIds
+            ? MachineCategory::whereIn('id', $machineCatRefIds)
+                ->pluck('name', 'id')->toArray()
+            : [];
+
+        // 電子平台名稱 map
+        $platformRefIds = $allScopes->where('scope_type', RedPacketWagerScope::TYPE_GAME_PLATFORM)
+            ->pluck('ref_id')->unique()->values()->toArray();
+        $platformNames = $platformRefIds
+            ? GamePlatform::whereIn('id', $platformRefIds)
+                ->pluck('name', 'id')->toArray()
+            : [];
+
+        // 按 activity_id 分組 scope
+        $scopesByActivity = $allScopes->groupBy('activity_id');
+
+        $result = $activities->map(function ($activity) use (
+            $claimedCounts, $prizeSummaries, $scopesByActivity,
+            $deptNames, $machineCatNames, $platformNames
+        ) {
             $arr = $activity->toArray();
             $arr['real_claimed_count'] = (int)($claimedCounts[$activity->id] ?? 0);
             $arr['prize_types_count']  = (int)($prizeSummaries[$activity->id]['types'] ?? 0);
             $arr['prize_total_qty']    = (int)($prizeSummaries[$activity->id]['total_qty'] ?? 0);
+
+            $scopes = $scopesByActivity[$activity->id] ?? collect();
+            $arr['scope_departments'] = $scopes->where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
+                ->map(fn($s) => ['id' => $s->ref_id, 'name' => $deptNames[$s->ref_id] ?? "#{$s->ref_id}"])
+                ->values()->toArray();
+            $arr['scope_machine_cats'] = $scopes->where('scope_type', RedPacketWagerScope::TYPE_MACHINE_CATEGORY)
+                ->map(fn($s) => ['id' => $s->ref_id, 'name' => $machineCatNames[$s->ref_id] ?? "#{$s->ref_id}"])
+                ->values()->toArray();
+            $arr['scope_platforms'] = $scopes->where('scope_type', RedPacketWagerScope::TYPE_GAME_PLATFORM)
+                ->map(fn($s) => ['id' => $s->ref_id, 'name' => $platformNames[$s->ref_id] ?? "#{$s->ref_id}"])
+                ->values()->toArray();
+
             return $arr;
         });
 
