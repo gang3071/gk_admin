@@ -111,6 +111,7 @@ return [
         'purchase_score_setting' => 'Vending Machine Score Purchase Config',
         'wash_point_setting' => 'Wash Point Config',
         'activity_config' => 'Activity Config',
+        'vendor_disable' => 'Game Vendor Disable',
     ],
 
     // Limit Group Config Form
@@ -236,4 +237,24 @@ return [
     'bind_success' => 'Binding successful',
     'unbind_success' => 'Unbinding successful',
     'unbind_failed' => 'Unbinding failed',
+
+    // Game vendor disable (store-level game platform switch)
+    'vendor_disable' => [
+        'title' => 'Game Vendor Disable - {name}',
+        'platform_name' => 'Platform',
+        'game_status' => 'Status',
+        'status_normal' => 'Enabled',
+        'status_disabled' => 'Disabled',
+        'status_not_disabled' => 'Not disabled',
+        'disabled_status' => 'Disable status',
+        'error' => [
+            'store_not_found' => 'Store not found',
+            'platform_not_found' => 'Game platform not found',
+            'no_game_platform' => 'No game platform enabled for this channel',
+        ],
+        'message' => [
+            'enabled' => 'Platform enabled',
+            'disabled' => 'Platform disabled',
+        ],
+    ],
 ];

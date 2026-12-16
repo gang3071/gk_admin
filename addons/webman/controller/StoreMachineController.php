@@ -11,22 +11,27 @@ use addons\webman\model\Channel;
 use addons\webman\model\GamePlatform;
 use addons\webman\model\PlatformLimitGroup;
 use addons\webman\model\PlatformLimitGroupConfig;
+use addons\webman\model\StoreDisabledPlatform;
 use addons\webman\model\StoreSetting;
 use Carbon\Carbon;
 use ExAdmin\ui\component\common\Button;
 use ExAdmin\ui\component\common\Html;
 use ExAdmin\ui\component\common\Icon;
 use ExAdmin\ui\component\form\Form;
+use ExAdmin\ui\component\form\field\Switches;
 use ExAdmin\ui\component\grid\avatar\Avatar;
 use ExAdmin\ui\component\grid\card\Card;
 use ExAdmin\ui\component\grid\grid\Actions;
 use ExAdmin\ui\component\grid\grid\Editable;
 use ExAdmin\ui\component\grid\grid\Filter;
 use ExAdmin\ui\component\grid\grid\Grid;
+use ExAdmin\ui\component\grid\image\Image;
 use ExAdmin\ui\component\grid\tag\Tag;
+use ExAdmin\ui\response\Msg;
 use ExAdmin\ui\response\Response;
 use ExAdmin\ui\support\Arr;
 use support\Db;
+use support\Log;
 
 /**
  * 店家管理（线下渠道）
@@ -314,6 +319,11 @@ class StoreMachineController
                 $dropdown->prepend(admin_trans('store_machine.actions.wash_point_setting'), 'fas fa-arrow-down')
                     ->modal([$this, 'washPointSettingList'], ['store_id' => $data['id']])
                     ->width('90%');
+
+                // 游戏厂商禁用
+                $dropdown->prepend(admin_trans('store_machine.actions.vendor_disable'), 'fas fa-gamepad')
+                    ->modal([$this, 'storePlatformList'], ['store_id' => $data['id']])
+                    ->width('800px');
 
                 // 活动配置（已隐藏）
                 // $dropdown->prepend(admin_trans('store_machine.actions.activity_config'), 'fas fa-gift')
@@ -2696,6 +2706,200 @@ class StoreMachineController
                 return message_success(admin_trans('store_machine.activity_config.message.update_success'));
             });
         });
+    }
+
+    /**
+     * 游戏厂商禁用（店家维度游戏平台开关）
+     * 参考 ChannelPlayerController::playerPlatformList 玩家清单百家禁用
+     * @param int $store_id
+     * @return Grid
+     */
+    public function storePlatformList(int $store_id): Grid
+    {
+        /** @var AdminUser $store */
+        $store = AdminUser::query()->find($store_id);
+
+        if (empty($store)) {
+            return Grid::create([], function (Grid $grid) {
+                $grid->title(admin_trans('store_machine.vendor_disable.error.store_not_found'));
+            });
+        }
+
+        // 获取渠道开启的游戏平台（游戏厂商）
+        $channel = Channel::where('department_id', Admin::user()->department_id)->first();
+        if (empty($channel) || empty($channel->game_platform)) {
+            return Grid::create([], function (Grid $grid) {
+                $grid->title(admin_trans('store_machine.vendor_disable.error.no_game_platform'));
+            });
+        }
+
+        $channelGamePlatformIds = json_decode($channel->game_platform, true);
+        if (empty($channelGamePlatformIds)) {
+            return Grid::create([], function (Grid $grid) {
+                $grid->title(admin_trans('store_machine.vendor_disable.error.no_game_platform'));
+            });
+        }
+
+        // 获取店家已禁用的游戏平台ID
+        $disabledPlatformIds = StoreDisabledPlatform::query()
+            ->where('store_admin_id', $store_id)
+            ->where('status', 1)
+            ->pluck('platform_id')
+            ->toArray();
+
+        return Grid::create(new GamePlatform(), function (Grid $grid) use ($disabledPlatformIds, $store_id, $channelGamePlatformIds, $store) {
+            $grid->title(admin_trans('store_machine.vendor_disable.title', ['name' => $store->nickname ?: $store->username]));
+
+            $exAdminFilter = \ExAdmin\ui\support\Request::input('ex_admin_filter', []);
+
+            // 只显示渠道开启的游戏平台（厂商）
+            $grid->model()->whereIn('id', $channelGamePlatformIds)
+                ->where('status', 1)
+                ->orderBy('id', 'asc');
+
+            // 处理禁用状态筛选
+            if (isset($exAdminFilter['disabled_status']) && $exAdminFilter['disabled_status'] !== '') {
+                if ($exAdminFilter['disabled_status'] == 1) {
+                    // 只显示已禁用的平台
+                    $grid->model()->whereIn('id', $disabledPlatformIds);
+                } elseif ($exAdminFilter['disabled_status'] == 0) {
+                    // 只显示未禁用的平台
+                    if (!empty($disabledPlatformIds)) {
+                        $grid->model()->whereNotIn('id', $disabledPlatformIds);
+                    }
+                }
+            }
+
+            $grid->driver()->setPk('id');
+            $grid->autoHeight();
+            $grid->bordered(true);
+
+            // 平台名称（带图标）
+            $grid->column('name', admin_trans('store_machine.vendor_disable.platform_name'))->display(function ($val, GamePlatform $data) {
+                if ($data->logo) {
+                    $image = Image::create()
+                        ->width(50)
+                        ->height(50)
+                        ->style(['border-radius' => '8px', 'objectFit' => 'cover'])
+                        ->src($data->logo);
+                    return Html::create()->content([
+                        $image,
+                        Html::div()->content($val)->style(['margin-left' => '12px', 'font-weight' => '500'])
+                    ])->style(['display' => 'flex', 'align-items' => 'center']);
+                }
+                return $val;
+            })->align('left');
+
+            $grid->actions(function (Actions $actions) {
+                $actions->hideDel();
+                $actions->hideEdit();
+            })->hide();
+
+            // 状态开关列（开启=展示给店家玩家，禁用=隐藏）
+            $grid->column('status_switch', admin_trans('store_machine.vendor_disable.game_status'))->display(function ($val, $data) use ($disabledPlatformIds, $store_id) {
+                // 判断当前平台是否被店家禁用：0=禁用，1=正常
+                $isDisabled = in_array($data->id, $disabledPlatformIds);
+                $status = $isDisabled ? 0 : 1;
+
+                return Switches::create(null, $status)
+                    ->options([
+                        [1 => admin_trans('store_machine.vendor_disable.status_normal')],
+                        [0 => admin_trans('store_machine.vendor_disable.status_disabled')]
+                    ])
+                    ->ajax([$this, 'toggleStorePlatformDisableSwitch'], [
+                        'store_id' => $store_id,
+                        'platform_id' => $data->id
+                    ]);
+            })->align('center')->fixed('right')->width(120);
+
+            $grid->pagination()->pageSize(50);
+            $grid->hideDelete();
+            $grid->hideDeleteSelection();
+            $grid->hideTrashed();
+            $grid->filter(function (Filter $filter) {
+                $filter->eq()->select('disabled_status')
+                    ->placeholder(admin_trans('store_machine.vendor_disable.disabled_status'))
+                    ->style(['width' => '120px'])
+                    ->dropdownMatchSelectWidth()
+                    ->options([
+                        1 => admin_trans('store_machine.vendor_disable.status_disabled'),
+                        0 => admin_trans('store_machine.vendor_disable.status_not_disabled')
+                    ]);
+            });
+
+            $grid->expandFilter(false);
+            $grid->hideSelection();
+        });
+    }
+
+    /**
+     * 切换店家游戏厂商（平台）禁用状态
+     * 参考 ChannelPlayerController::togglePlatformDisableSwitch 玩家百家禁用开关
+     * @auth true
+     * @group channel
+     * @param int $store_id
+     * @param int $platform_id
+     * @return Msg
+     */
+    public function toggleStorePlatformDisableSwitch(int $store_id, int $platform_id): Msg
+    {
+        try {
+            /** @var AdminUser $store */
+            $store = AdminUser::query()->find($store_id);
+
+            if (empty($store)) {
+                return message_error(admin_trans('store_machine.vendor_disable.error.store_not_found'));
+            }
+
+            // 验证平台是否存在
+            $platform = GamePlatform::query()->find($platform_id);
+            if (empty($platform)) {
+                return message_error(admin_trans('store_machine.vendor_disable.error.platform_not_found'));
+            }
+
+            // 查询当前是否已禁用
+            $currentDisabled = StoreDisabledPlatform::query()
+                ->where('store_admin_id', $store_id)
+                ->where('platform_id', $platform_id)
+                ->where('status', 1)
+                ->exists();
+
+            Db::beginTransaction();
+            try {
+                if ($currentDisabled) {
+                    // 当前是禁用状态，切换为启用 - 删除记录
+                    StoreDisabledPlatform::query()
+                        ->where('store_admin_id', $store_id)
+                        ->where('platform_id', $platform_id)
+                        ->delete();
+                    $message = admin_trans('store_machine.vendor_disable.message.enabled');
+                } else {
+                    // 当前是启用状态，切换为禁用 - 添加记录（status=1）
+                    StoreDisabledPlatform::query()->updateOrCreate(
+                        [
+                            'store_admin_id' => $store_id,
+                            'platform_id' => $platform_id,
+                        ],
+                        [
+                            'status' => 1,
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ]
+                    );
+                    $message = admin_trans('store_machine.vendor_disable.message.disabled');
+                }
+
+                Db::commit();
+                // 返回成功消息，Switches组件会自动更新显示状态
+                return message_success($message);
+            } catch (\Exception $e) {
+                Db::rollBack();
+                Log::error('toggle_store_platform_disable_switch', [$e->getMessage(), $e->getTrace()]);
+                return message_error($e->getMessage() ?? '操作失败');
+            }
+        } catch (\Exception $e) {
+            Log::error('toggle_store_platform_disable_switch', [$e->getMessage(), $e->getTrace()]);
+            return message_error(admin_trans('common.error.operation_failed') . ': ' . $e->getMessage());
+        }
     }
 
 }
