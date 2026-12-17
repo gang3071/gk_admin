@@ -2567,6 +2567,15 @@ return [
         'title'  => '生成紅包格子',
     ],
     [
+        'id'     => 'addons\webman\controller\ChannelRedPacketActivityController\activateActivity',
+        'pid'    => 'addons\webman\controller\ChannelRedPacketActivityController\index',
+        'action' => 'activateActivity',
+        'method' => 'post',
+        'group'  => 'channel',
+        'url'    => 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/activateActivity',
+        'title'  => '啟用活動',
+    ],
+    [
         'id'     => 'addons\webman\controller\ChannelRedPacketActivityController\endActivity',
         'pid'    => 'addons\webman\controller\ChannelRedPacketActivityController\index',
         'action' => 'endActivity',

@@ -731,6 +731,50 @@ class ChannelRedPacketActivityController
      * @auth true
      * @group channel
      */
+    /**
+     * 啟用草稿活動（已生成紅包但尚未開始者）
+     * @auth true
+     * @group channel
+     */
+    public function activateActivity()
+    {
+        $activityId   = Request::input('activity_id');
+        $departmentId = Admin::user()->department_id;
+
+        Db::beginTransaction();
+        try {
+            $activity = RedPacketActivity::where('id', $activityId)
+                ->where('department_id', $departmentId)
+                ->lockForUpdate()
+                ->first();
+            if (!$activity) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+            }
+            if ($activity->status !== RedPacketActivity::STATUS_DRAFT) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.activate_not_draft'), 400);
+            }
+            if (!$activity->generated_at) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.activate_not_generated'), 400);
+            }
+
+            $activity->status = RedPacketActivity::STATUS_ACTIVE;
+            $activity->save();
+
+            Db::commit();
+        } catch (\Exception $e) {
+            Db::rollBack();
+            Log::error('[RedPacket] activateActivity error', ['id' => $activityId, 'error' => $e->getMessage()]);
+            return Response::success([], $e->getMessage(), 500);
+        }
+
+        \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
+
+        return Response::success([], admin_trans('red_packet.message.activate_success'));
+    }
+
     public function endActivity()
     {
         $activityId   = Request::input('activity_id');
