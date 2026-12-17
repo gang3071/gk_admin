@@ -135,7 +135,7 @@ return [
     'placeholder' => [
         'name'             => '请输入活动名称',
         'wager_per_chance'    => '例：100，打码满 100 元获得 1 次选包机会',
-        'max_pending_chances' => '0 表示不限制，例：5 表示累积未领取 5 次后暂停发放',
+        'max_pending_chances' => '0 = 不限制次数；设为 N = 玩家待领取达 N 次时暂停发放，领取后继续累积',
         'total_slots'      => '默认 1000',
         'player_uuid'      => '输入玩家 UUID 搜索',
         'prize_name'       => '选填，实体奖品才需要填写',
@@ -253,5 +253,6 @@ return [
         'chances_col_pending'       => '待领取',
         'chances_no_data'           => '暂无数据',
         'chances_refresh'           => '刷新',
+        'pending_unlimited'         => '不限制',
     ],
 ];

@@ -135,7 +135,7 @@ return [
     'placeholder' => [
         'name'             => '請輸入活動名稱',
         'wager_per_chance'    => '例：100，打碼滿 100 元獲得 1 次選包機會',
-        'max_pending_chances' => '0 表示不限制，例：5 表示累積未領取 5 次後暫停發放',
+        'max_pending_chances' => '0 = 不限制次數；設為 N = 玩家待領取達 N 次時暫停發放，領取後繼續累積',
         'total_slots'      => '預設 1000',
         'player_uuid'      => '輸入玩家 UUID 搜尋',
         'prize_name'       => '選填，實體獎品才需要填寫',
@@ -253,5 +253,6 @@ return [
         'chances_col_pending'       => '待領取',
         'chances_no_data'           => '暫無資料',
         'chances_refresh'           => '重新整理',
+        'pending_unlimited'         => '不限制',
     ],
 ];

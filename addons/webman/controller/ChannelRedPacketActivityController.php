@@ -260,6 +260,7 @@ class ChannelRedPacketActivityController
                 'chancesColPending'      => $t('ui.chances_col_pending'),
                 'chancesNoData'          => $t('ui.chances_no_data'),
                 'chancesRefresh'         => $t('ui.chances_refresh'),
+                'pendingUnlimited'       => $t('ui.pending_unlimited'),
             ],
         ];
 

@@ -411,7 +411,7 @@
             :min="0"
             :precision="0"
             style="width:100%"
-            addon-after="次"
+            :addon-after="activityForm.max_pending_chances === 0 ? trans.ui.pendingUnlimited : trans.ui.countUnit"
           />
           <div class="field-hint">{{ trans.phMaxPendingChances }}</div>
         </a-form-item>

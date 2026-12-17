@@ -135,7 +135,7 @@ return [
     'placeholder' => [
         'name'             => 'イベント名を入力',
         'wager_per_chance'    => '例: 100（NT$100ベットで1チャンス）',
-        'max_pending_chances' => '0=無制限。例: 5=未使用5回でチャンス発行停止',
+        'max_pending_chances' => '0=無制限。N 設定時、未使用チャンスが N 回達したら発行停止（取得後再開）',
         'total_slots'      => 'デフォルト: 1000',
         'player_uuid'      => 'UUID で検索',
         'prize_name'       => '任意、実物賞品のみ必要',
@@ -253,5 +253,6 @@ return [
         'chances_col_pending'       => '未使用',
         'chances_no_data'           => 'データなし',
         'chances_refresh'           => '更新',
+        'pending_unlimited'         => '無制限',
     ],
 ];

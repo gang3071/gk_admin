@@ -135,7 +135,7 @@ return [
     'placeholder' => [
         'name'             => 'Enter activity name',
         'wager_per_chance'    => 'e.g. 100 (earn 1 chance per NT$100 wagered)',
-        'max_pending_chances' => '0 = unlimited; e.g. 5 pauses issuance when 5 unused chances remain',
+        'max_pending_chances' => '0 = unlimited; set N to pause issuance when player has N unclaimed chances, resumes after claiming',
         'total_slots'      => 'Default: 1000',
         'player_uuid'      => 'Search by player UUID',
         'prize_name'       => 'Optional, for physical prizes only',
@@ -253,5 +253,6 @@ return [
         'chances_col_pending'       => 'Pending',
         'chances_no_data'           => 'No data',
         'chances_refresh'           => 'Refresh',
+        'pending_unlimited'         => 'Unlimited',
     ],
 ];
