@@ -36,6 +36,7 @@ return [
         'id'                  => 'ID',
         'name'                => '活动名称',
         'wager_per_chance'    => '打码门槛（元/次）',
+        'max_pending_chances' => '未使用次数上限',
         'total_slots'         => '红包总数',
         'claimed_count'       => '已领取数',
         'chance_issued_count' => '已发放机会数',
@@ -128,7 +129,8 @@ return [
     ],
     'placeholder' => [
         'name'             => '请输入活动名称',
-        'wager_per_chance' => '例：100，打码满 100 元获得 1 次选包机会',
+        'wager_per_chance'    => '例：100，打码满 100 元获得 1 次选包机会',
+        'max_pending_chances' => '0 表示不限制，例：5 表示累积未领取 5 次后暂停发放',
         'total_slots'      => '默认 1000',
         'player_uuid'      => '输入玩家 UUID 搜索',
         'prize_name'       => '选填，实体奖品才需要填写',

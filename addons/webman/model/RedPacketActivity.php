@@ -18,13 +18,15 @@ class RedPacketActivity extends Model
     protected $table = 'red_packet_activity';
 
     protected $fillable = [
-        'department_id', 'name', 'description', 'banner_url', 'wager_per_chance', 'total_slots',
+        'department_id', 'name', 'description', 'banner_url', 'wager_per_chance',
+        'max_pending_chances', 'total_slots',
         'claimed_count', 'chance_issued_count', 'start_at', 'end_at',
         'status', 'generated_at',
     ];
 
     protected $casts = [
-        'wager_per_chance' => 'decimal:2',
+        'wager_per_chance'    => 'decimal:2',
+        'max_pending_chances' => 'integer',
     ];
 
     public function prizeConfigs(): HasMany

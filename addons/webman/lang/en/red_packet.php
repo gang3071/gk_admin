@@ -36,6 +36,7 @@ return [
         'id'                  => 'ID',
         'name'                => 'Activity Name',
         'wager_per_chance'    => 'Wager per Chance (NT$)',
+        'max_pending_chances' => 'Max Pending Chances',
         'total_slots'         => 'Total Packets',
         'claimed_count'       => 'Claimed Count',
         'chance_issued_count' => 'Chances Issued',
@@ -128,7 +129,8 @@ return [
     ],
     'placeholder' => [
         'name'             => 'Enter activity name',
-        'wager_per_chance' => 'e.g. 100 (earn 1 chance per NT$100 wagered)',
+        'wager_per_chance'    => 'e.g. 100 (earn 1 chance per NT$100 wagered)',
+        'max_pending_chances' => '0 = unlimited; e.g. 5 pauses issuance when 5 unused chances remain',
         'total_slots'      => 'Default: 1000',
         'player_uuid'      => 'Search by player UUID',
         'prize_name'       => 'Optional, for physical prizes only',

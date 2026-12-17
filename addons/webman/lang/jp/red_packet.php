@@ -36,6 +36,7 @@ return [
         'id'                  => 'ID',
         'name'                => 'イベント名',
         'wager_per_chance'    => 'チャンス獲得ベット額（NT$）',
+        'max_pending_chances' => '未使用チャンス上限',
         'total_slots'         => '総パケット数',
         'claimed_count'       => '受取済み数',
         'chance_issued_count' => '発行済みチャンス',
@@ -128,7 +129,8 @@ return [
     ],
     'placeholder' => [
         'name'             => 'イベント名を入力',
-        'wager_per_chance' => '例: 100（NT$100ベットで1チャンス）',
+        'wager_per_chance'    => '例: 100（NT$100ベットで1チャンス）',
+        'max_pending_chances' => '0=無制限。例: 5=未使用5回でチャンス発行停止',
         'total_slots'      => 'デフォルト: 1000',
         'player_uuid'      => 'UUID で検索',
         'prize_name'       => '任意、実物賞品のみ必要',

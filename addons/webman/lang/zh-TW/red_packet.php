@@ -36,6 +36,7 @@ return [
         'id'                  => 'ID',
         'name'                => '活動名稱',
         'wager_per_chance'    => '打碼門檻（元/次）',
+        'max_pending_chances' => '未使用次數上限',
         'total_slots'         => '紅包總數',
         'claimed_count'       => '已領取數',
         'chance_issued_count' => '已發放機會數',
@@ -128,7 +129,8 @@ return [
     ],
     'placeholder' => [
         'name'             => '請輸入活動名稱',
-        'wager_per_chance' => '例：100，打碼滿 100 元獲得 1 次選包機會',
+        'wager_per_chance'    => '例：100，打碼滿 100 元獲得 1 次選包機會',
+        'max_pending_chances' => '0 表示不限制，例：5 表示累積未領取 5 次後暫停發放',
         'total_slots'      => '預設 1000',
         'player_uuid'      => '輸入玩家 UUID 搜尋',
         'prize_name'       => '選填，實體獎品才需要填寫',

@@ -94,7 +94,8 @@ class ChannelRedPacketActivityController
             'statusActive'          => $t('status.active'),
             'statusEnded'           => $t('status.ended'),
             'fieldName'             => $t('fields.name'),
-            'fieldWagerPerChance'   => $t('fields.wager_per_chance'),
+            'fieldWagerPerChance'       => $t('fields.wager_per_chance'),
+            'fieldMaxPendingChances'    => $t('fields.max_pending_chances'),
             'fieldTotalSlots'       => $t('fields.total_slots'),
             'fieldClaimedCount'     => $t('fields.claimed_count'),
             'fieldChanceIssued'     => $t('fields.chance_issued_count'),
@@ -144,7 +145,8 @@ class ChannelRedPacketActivityController
             'errNameRequired'       => $t('error.name_required'),
             'errTotalSlotsMin'      => $t('error.total_slots_min'),
             'phName'                => $t('placeholder.name'),
-            'phWagerPerChance'      => $t('placeholder.wager_per_chance'),
+            'phWagerPerChance'          => $t('placeholder.wager_per_chance'),
+            'phMaxPendingChances'       => $t('placeholder.max_pending_chances'),
             'phTotalSlots'          => $t('placeholder.total_slots'),
             'phPlayerUuid'          => $t('placeholder.player_uuid'),
             'phPrizeName'           => $t('placeholder.prize_name'),
@@ -394,6 +396,10 @@ class ChannelRedPacketActivityController
                 $act->banner_url  = $data['banner_url']  ?? $act->banner_url;
                 $act->start_at    = $data['start_at'] ?? $act->start_at;
                 $act->end_at      = $data['end_at']   ?? $act->end_at;
+                // max_pending_chances 是運行時配置，已生成後仍可修改
+                if (array_key_exists('max_pending_chances', $data)) {
+                    $act->max_pending_chances = max(0, (int)$data['max_pending_chances']);
+                }
                 if (!$act->isGenerated()) {
                     $act->wager_per_chance = $data['wager_per_chance'] ?? $act->wager_per_chance;
                     $act->total_slots      = (int)$data['total_slots'];
@@ -408,15 +414,16 @@ class ChannelRedPacketActivityController
             \support\Redis::del("gk_work:red_packet:active_dept:{$departmentId}");
         } else {
             $activity = RedPacketActivity::create([
-                'department_id'   => $departmentId,
-                'name'            => $data['name'],
-                'description'     => $data['description'] ?? '',
-                'banner_url'      => $data['banner_url'] ?? null,
-                'wager_per_chance'=> $data['wager_per_chance'] ?? 0,
-                'total_slots'     => (int)$data['total_slots'],
-                'start_at'        => $data['start_at'] ?? null,
-                'end_at'          => $data['end_at'] ?? null,
-                'status'          => RedPacketActivity::STATUS_DRAFT,
+                'department_id'       => $departmentId,
+                'name'                => $data['name'],
+                'description'         => $data['description'] ?? '',
+                'banner_url'          => $data['banner_url'] ?? null,
+                'wager_per_chance'    => $data['wager_per_chance'] ?? 0,
+                'max_pending_chances' => max(0, (int)($data['max_pending_chances'] ?? 0)),
+                'total_slots'         => (int)$data['total_slots'],
+                'start_at'            => $data['start_at'] ?? null,
+                'end_at'              => $data['end_at'] ?? null,
+                'status'              => RedPacketActivity::STATUS_DRAFT,
             ]);
         }
 

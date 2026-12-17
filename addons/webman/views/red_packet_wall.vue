@@ -395,6 +395,18 @@
           </a-col>
         </a-row>
 
+        <!-- 未使用次數上限 -->
+        <a-form-item :label="trans.fieldMaxPendingChances">
+          <a-input-number
+            v-model:value="activityForm.max_pending_chances"
+            :min="0"
+            :precision="0"
+            style="width:100%"
+            addon-after="次"
+          />
+          <div class="field-hint">{{ trans.phMaxPendingChances }}</div>
+        </a-form-item>
+
         <!-- 開始 & 結束時間（並排） -->
         <a-row :gutter="16">
           <a-col :span="12">
@@ -763,13 +775,14 @@ export default {
       editingActivity:      null,
       bannerUploading:      false,
       activityForm: {
-        name:             '',
-        description:      '',
-        banner_url:       '',
-        wager_per_chance: 100,
-        total_slots:      1000,
-        start_at:         null,
-        end_at:           null,
+        name:                '',
+        description:         '',
+        banner_url:          '',
+        wager_per_chance:    100,
+        max_pending_chances: 0,
+        total_slots:         1000,
+        start_at:            null,
+        end_at:              null,
       },
 
       // 獎品 Modal
@@ -889,12 +902,13 @@ export default {
             name:             record.name,
             description:      record.description || '',
             banner_url:       record.banner_url || '',
-            wager_per_chance: parseFloat(record.wager_per_chance),
-            total_slots:      record.total_slots,
-            start_at:         record.start_at,
-            end_at:           record.end_at,
+            wager_per_chance:    parseFloat(record.wager_per_chance),
+            max_pending_chances: parseInt(record.max_pending_chances) || 0,
+            total_slots:         record.total_slots,
+            start_at:            record.start_at,
+            end_at:              record.end_at,
           }
-        : { name: '', description: '', banner_url: '', wager_per_chance: 100, total_slots: 1000, start_at: null, end_at: null };
+        : { name: '', description: '', banner_url: '', wager_per_chance: 100, max_pending_chances: 0, total_slots: 1000, start_at: null, end_at: null };
       this.activityModalVisible = true;
     },
 
