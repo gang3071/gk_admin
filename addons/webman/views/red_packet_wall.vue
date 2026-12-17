@@ -896,18 +896,46 @@
       v-model:visible="chancesDrawerVisible"
       :title="chancesActivity ? (chancesActivity.name + ' — ' + trans.ui.chancesDrawerTitle) : trans.ui.chancesDrawerTitle"
       placement="right"
-      width="560"
+      width="680"
       destroyOnClose
       @close="chancesDrawerVisible = false"
     >
-      <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
-        <a-button size="small" :loading="chancesLoading" @click="loadPlayerChances">
+      <!-- 搜尋列 -->
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
+        <a-input-search
+          v-model:value="chancesSearchText"
+          :placeholder="trans.ui.chancesSearchPh"
+          style="flex:1"
+          allow-clear
+        />
+        <a-button :loading="chancesLoading" @click="loadPlayerChances">
           <reload-outlined /> {{ trans.ui.chancesRefresh }}
         </a-button>
       </div>
+
+      <!-- 彙總統計 -->
+      <div v-if="!chancesLoading && chancesList.length" class="rpw-chances-summary">
+        <div class="rpw-chances-stat">
+          <div class="rpw-chances-stat-val">{{ chancesSummary.players }}</div>
+          <div class="rpw-chances-stat-lbl">{{ trans.ui.chancesStatPlayers }}</div>
+        </div>
+        <div class="rpw-chances-stat">
+          <div class="rpw-chances-stat-val">{{ chancesSummary.total }}</div>
+          <div class="rpw-chances-stat-lbl">{{ trans.ui.chancesColTotal }}</div>
+        </div>
+        <div class="rpw-chances-stat">
+          <div class="rpw-chances-stat-val">{{ chancesSummary.used }}</div>
+          <div class="rpw-chances-stat-lbl">{{ trans.ui.chancesColUsed }}</div>
+        </div>
+        <div class="rpw-chances-stat rpw-chances-stat--pending">
+          <div class="rpw-chances-stat-val">{{ chancesSummary.pending }}</div>
+          <div class="rpw-chances-stat-lbl">{{ trans.ui.chancesColPending }}</div>
+        </div>
+      </div>
+
       <a-spin :spinning="chancesLoading">
         <a-table
-          :data-source="chancesList"
+          :data-source="filteredChancesList"
           :columns="chancesColumns"
           :pagination="{ pageSize: 20, showSizeChanger: false, size: 'small' }"
           row-key="player_id"
@@ -917,12 +945,18 @@
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'player'">
               <div style="font-size:12px">
-                <div>{{ record.player_uuid }}</div>
-                <div v-if="record.player_name" style="color:#8c8c8c">{{ record.player_name }}</div>
+                <div style="font-family:monospace;letter-spacing:0.3px">{{ record.player_uuid }}</div>
+                <div v-if="record.player_name" style="color:#8c8c8c;margin-top:1px">{{ record.player_name }}</div>
               </div>
             </template>
+            <template v-else-if="column.key === 'total'">
+              <span style="font-weight:600;color:#262626">{{ record.total }}</span>
+            </template>
+            <template v-else-if="column.key === 'used'">
+              <span style="color:#595959">{{ record.used }}</span>
+            </template>
             <template v-else-if="column.key === 'pending'">
-              <a-tag :color="record.pending > 0 ? 'orange' : 'default'">{{ record.pending }}</a-tag>
+              <a-tag :color="record.pending > 0 ? 'orange' : 'default'" style="font-weight:600">{{ record.pending }}</a-tag>
             </template>
           </template>
         </a-table>
@@ -1021,6 +1055,7 @@ export default {
       chancesActivity:      null,
       chancesLoading:       false,
       chancesList:          [],
+      chancesSearchText:    '',
 
       // 中獎記錄 Drawer
       recordDrawerVisible: false,
@@ -1090,11 +1125,41 @@ export default {
     },
     chancesColumns() {
       return [
-        { title: this.trans.ui.chancesColPlayer,  key: 'player',  dataIndex: 'player_uuid', width: 180 },
-        { title: this.trans.ui.chancesColTotal,   key: 'total',   dataIndex: 'total',   width: 90, align: 'center' },
-        { title: this.trans.ui.chancesColUsed,    key: 'used',    dataIndex: 'used',    width: 90, align: 'center' },
-        { title: this.trans.ui.chancesColPending, key: 'pending', dataIndex: 'pending', width: 90, align: 'center' },
+        { title: this.trans.ui.chancesColPlayer,  key: 'player',  dataIndex: 'player_uuid', width: 220 },
+        {
+          title: this.trans.ui.chancesColTotal,
+          key: 'total', dataIndex: 'total', width: 100, align: 'center',
+          sorter: (a, b) => a.total - b.total,
+        },
+        {
+          title: this.trans.ui.chancesColUsed,
+          key: 'used', dataIndex: 'used', width: 100, align: 'center',
+          sorter: (a, b) => a.used - b.used,
+        },
+        {
+          title: this.trans.ui.chancesColPending,
+          key: 'pending', dataIndex: 'pending', width: 110, align: 'center',
+          sorter: (a, b) => a.pending - b.pending,
+          defaultSortOrder: 'descend',
+        },
       ];
+    },
+    filteredChancesList() {
+      const q = (this.chancesSearchText || '').trim().toLowerCase();
+      if (!q) return this.chancesList;
+      return this.chancesList.filter(r =>
+        (r.player_uuid || '').toLowerCase().includes(q) ||
+        (r.player_name || '').toLowerCase().includes(q)
+      );
+    },
+    chancesSummary() {
+      const list = this.chancesList;
+      return {
+        players: list.length,
+        total:   list.reduce((s, r) => s + (r.total || 0), 0),
+        used:    list.reduce((s, r) => s + (r.used  || 0), 0),
+        pending: list.reduce((s, r) => s + (r.pending || 0), 0),
+      };
     },
   },
 
@@ -1667,6 +1732,7 @@ ${wagerLine}
     showChancesDrawer(activity) {
       this.chancesActivity     = activity;
       this.chancesList         = [];
+      this.chancesSearchText   = '';
       this.chancesDrawerVisible = true;
       this.loadPlayerChances();
     },
@@ -1961,6 +2027,36 @@ ${wagerLine}
 .scope-check-wrap        { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px 12px; }
 .scope-chk-row           { padding: 4px 0; line-height: 1.4; }
 .scope-machine-type-label { font-size: 11px; color: #8c8c8c; font-weight: 600; margin-bottom: 4px; letter-spacing: 0.5px; }
+
+/* 玩家次數彙總統計 */
+.rpw-chances-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+}
+.rpw-chances-stat {
+  text-align: center;
+  padding: 4px 0;
+}
+.rpw-chances-stat-val {
+  font-size: 26px;
+  font-weight: 700;
+  color: #262626;
+  line-height: 1.1;
+}
+.rpw-chances-stat-lbl {
+  font-size: 11px;
+  color: #8c8c8c;
+  margin-top: 3px;
+}
+.rpw-chances-stat--pending .rpw-chances-stat-val {
+  color: #fa8c16;
+}
 
 /* 紅包牆格子 */
 .rpw-wall-cell {

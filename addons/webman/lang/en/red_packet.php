@@ -253,6 +253,8 @@ return [
         'chances_col_pending'       => 'Pending',
         'chances_no_data'           => 'No data',
         'chances_refresh'           => 'Refresh',
+        'chances_search_ph'         => 'Search by UUID or name',
+        'chances_stat_players'      => 'Players',
         'pending_unlimited'         => 'Unlimited',
     ],
 ];

@@ -253,6 +253,8 @@ return [
         'chances_col_pending'       => '未使用',
         'chances_no_data'           => 'データなし',
         'chances_refresh'           => '更新',
+        'chances_search_ph'         => 'UUID または名前で検索',
+        'chances_stat_players'      => '人数',
         'pending_unlimited'         => '無制限',
     ],
 ];

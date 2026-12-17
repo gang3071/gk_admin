@@ -253,6 +253,8 @@ return [
         'chances_col_pending'       => '待领取',
         'chances_no_data'           => '暂无数据',
         'chances_refresh'           => '刷新',
+        'chances_search_ph'         => '输入 UUID 或昵称搜索',
+        'chances_stat_players'      => '人数',
         'pending_unlimited'         => '不限制',
     ],
 ];
