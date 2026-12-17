@@ -790,34 +790,34 @@ class ChannelRedPacketActivityController
             $prizeName  = $data['prize_name'] ?? '';
             $prizeImage = $data['prize_image'] ?? '';
 
-            // 取得目前最大 slot_index
-            $maxIndex = Db::table('red_packet_slot')
+            // 隨機選取 N 個未領取的 slot（不足時取全部）
+            $slotIds = Db::table('red_packet_slot')
                 ->where('activity_id', $activityId)
-                ->max('slot_index') ?? 0;
+                ->where('status', RedPacketSlot::STATUS_AVAILABLE)
+                ->inRandomOrder()
+                ->limit($quantity)
+                ->pluck('id')
+                ->toArray();
 
-            // 插入新 slot
-            $now  = date('Y-m-d H:i:s');
-            $rows = [];
-            for ($i = 1; $i <= $quantity; $i++) {
-                $rows[] = [
-                    'activity_id' => $activityId,
-                    'slot_index'  => $maxIndex + $i,
+            if (empty($slotIds)) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.error.no_available_slots'), 400);
+            }
+
+            $actual = count($slotIds); // 實際替換數量（可能少於請求數）
+
+            // 替換選中 slot 的獎品內容（total_slots 不變）
+            Db::table('red_packet_slot')
+                ->whereIn('id', $slotIds)
+                ->update([
                     'prize_type'  => $prizeType,
                     'prize_value' => $prizeValue,
                     'prize_name'  => $prizeName,
                     'prize_image' => $prizeImage,
-                    'status'      => RedPacketSlot::STATUS_AVAILABLE,
-                    'created_at'  => $now,
-                    'updated_at'  => $now,
-                ];
-            }
-            Db::table('red_packet_slot')->insert($rows);
+                    'updated_at'  => date('Y-m-d H:i:s'),
+                ]);
 
-            // 更新 total_slots
-            $activity->total_slots += $quantity;
-            $activity->save();
-
-            // 同步建立 prize_config 記錄（供統計查閱用）
+            // 建立 prize_config 記錄（供統計查閱，記錄實際注入數）
             RedPacketPrizeConfig::create([
                 'activity_id'       => $activityId,
                 'prize_type'        => $prizeType,
@@ -825,14 +825,14 @@ class ChannelRedPacketActivityController
                 'prize_name'        => $prizeName,
                 'prize_description' => $data['prize_description'] ?? '',
                 'prize_image'       => $prizeImage,
-                'quantity'          => $quantity,
+                'quantity'          => $actual,
                 'sort'              => (int)($data['sort'] ?? 99),
             ]);
 
             Db::commit();
 
             return Response::success([
-                'injected'    => $quantity,
+                'replaced'    => $actual,
                 'total_slots' => $activity->total_slots,
             ], admin_trans('red_packet.message.inject_success'));
 

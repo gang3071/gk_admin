@@ -116,6 +116,7 @@ return [
         'player_not_found'           => 'Player not found',
         'invalid_prize_type'         => 'Invalid prize type',
         'inject_not_active'          => 'Only active activities can have prizes injected',
+        'no_available_slots'         => 'No unclaimed slots available to replace',
         'prize_quantity_zero'        => 'Prize quantity must be greater than 0',
         'prize_value_required'       => 'Prize value must be greater than 0 for this prize type',
         'prize_config_not_found'     => 'Prize configuration not found',

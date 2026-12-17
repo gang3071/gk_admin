@@ -116,6 +116,7 @@ return [
         'player_not_found'           => '玩家不存在',
         'invalid_prize_type'         => '不合法的奖品类型',
         'inject_not_active'          => '只有进行中的活动才能注入奖项',
+        'no_available_slots'         => '目前没有可替换的未领取格子',
         'prize_quantity_zero'        => '奖品数量必须大于 0',
         'prize_value_required'       => '此奖品类型的奖品数值必须大于 0',
         'prize_config_not_found'     => '奖品配置不存在',

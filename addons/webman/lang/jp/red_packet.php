@@ -116,6 +116,7 @@ return [
         'player_not_found'           => 'プレイヤーが見つかりません',
         'invalid_prize_type'         => '無効な賞品タイプ',
         'inject_not_active'          => '進行中の活動にのみ賞品を注入できます',
+        'no_available_slots'         => '置き換え可能な未受取スロットがありません',
         'prize_quantity_zero'        => '賞品数量は0より大きい必要があります',
         'prize_value_required'       => 'この賞品タイプでは数値は0より大きい必要があります',
         'prize_config_not_found'     => '賞品設定が見つかりません',
