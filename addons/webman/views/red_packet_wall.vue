@@ -705,6 +705,31 @@
         <a-form-item :label="trans.prizeName">
           <a-input v-model:value="injectPrizeForm.prize_name" :placeholder="trans.phPrizeName" />
         </a-form-item>
+        <a-form-item v-if="injectPrizeForm.prize_type === 'physical'" :label="trans.ui.prizeImageLabel">
+          <a-upload
+            :before-upload="beforePrizeImageUpload"
+            :custom-request="handleInjectPrizeImageUpload"
+            :show-upload-list="false"
+            accept="image/jpeg,image/png,image/jpg"
+          >
+            <a-button type="dashed" block>
+              <upload-outlined /> {{ trans.ui.prizeImageBtn }}
+            </a-button>
+          </a-upload>
+          <div class="field-hint">{{ trans.ui.prizeImageHint }}</div>
+          <a-spin :spinning="injectPrizeUploading" style="display:block;margin-top:8px">
+            <div v-if="injectPrizeForm.prize_image" class="rpw-preview-wrap">
+              <img :src="injectPrizeForm.prize_image" class="rpw-prize-preview-img" />
+              <a-button
+                type="text"
+                danger
+                size="small"
+                class="rpw-preview-del"
+                @click="injectPrizeForm.prize_image = ''"
+              ><delete-outlined /></a-button>
+            </div>
+          </a-spin>
+        </a-form-item>
         <a-form-item :label="trans.prizeQuantity" required>
           <a-input-number
             v-model:value="injectPrizeForm.quantity"
@@ -868,8 +893,9 @@ export default {
 
       injectPrizeModalVisible: false,
       injectPrizeSaving:       false,
+      injectPrizeUploading:    false,
       injectPrizeActivityId:   null,
-      injectPrizeForm: { prize_type: 'balance', prize_value: 0, prize_name: '', quantity: 1 },
+      injectPrizeForm: { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1 },
 
       // 中獎記錄 Drawer
       recordDrawerVisible: false,
@@ -1125,6 +1151,18 @@ ${wagerLine}
       }
     },
 
+    async handleInjectPrizeImageUpload({ file }) {
+      this.injectPrizeUploading = true;
+      try {
+        this.injectPrizeForm.prize_image = await this.doImageUpload(file);
+        this.$message.success(this.trans.ui.uploadSuccessPrize);
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
+      } finally {
+        this.injectPrizeUploading = false;
+      }
+    },
+
     handleCardMenu({ key }, activity) {
       if (key === 'edit')    this.showActivityModal(activity);
       if (key === 'scope')   this.showScopeModal(activity);
@@ -1367,7 +1405,7 @@ ${wagerLine}
 
     showInjectPrizeModal(record) {
       this.injectPrizeActivityId   = record.id;
-      this.injectPrizeForm         = { prize_type: 'balance', prize_value: 0, prize_name: '', quantity: 1 };
+      this.injectPrizeForm         = { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1 };
       this.injectPrizeModalVisible = true;
     },
 
