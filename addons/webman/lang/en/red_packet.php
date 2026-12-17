@@ -23,7 +23,7 @@ return [
         'view_slots'       => 'View Wall',
         'add_prize'        => 'Add Prize',
         'issue_chance'     => 'Issue Chance',
-        'inject_prize'     => 'Inject Prize',
+        'inject_prize'     => 'Replace Prize',
         'mark_delivered'   => 'Mark Delivered',
         'save_wager_scope' => 'Save Wager Scope',
     ],

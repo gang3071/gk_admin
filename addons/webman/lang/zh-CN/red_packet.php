@@ -23,7 +23,7 @@ return [
         'view_slots'          => '查看红包墙',
         'add_prize'           => '新增奖品',
         'issue_chance'        => '补发机会',
-        'inject_prize'        => '注入大奖',
+        'inject_prize'        => '替换奖项',
         'mark_delivered'      => '标记已寄出',
         'save_wager_scope'    => '保存打码范围',
     ],

@@ -2618,7 +2618,7 @@ return [
         'method' => 'post',
         'group'  => 'channel',
         'url'    => 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/injectPrize',
-        'title'  => '注入大獎',
+        'title'  => '替換獎項',
     ],
     [
         'id'     => 'addons\webman\controller\ChannelRedPacketActivityController\records',

@@ -23,7 +23,7 @@ return [
         'view_slots'       => 'ウォール表示',
         'add_prize'        => '賞品追加',
         'issue_chance'     => 'チャンス付与',
-        'inject_prize'     => '賞品注入',
+        'inject_prize'     => '賞品交換',
         'mark_delivered'   => '発送済みにする',
         'save_wager_scope' => 'ベット範囲保存',
     ],
