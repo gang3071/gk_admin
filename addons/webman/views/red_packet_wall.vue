@@ -93,6 +93,9 @@
                   <a-menu-item key="issue" :disabled="activity.status !== 'active'">
                     <send-outlined /> {{ trans.issueChance }}
                   </a-menu-item>
+                  <a-menu-item key="inject" :disabled="activity.status !== 'active'">
+                    <gift-outlined /> {{ trans.injectPrize }}
+                  </a-menu-item>
                   <a-menu-item key="records">
                     <file-text-outlined /> {{ trans.ui.menuRecords }}
                   </a-menu-item>
@@ -667,6 +670,53 @@
         </a-form-item>
       </a-form>
     </a-modal>
+    <!-- ── 注入大獎 Modal ─────────────────────────────────────────────────────── -->
+    <a-modal
+      v-model:visible="injectPrizeModalVisible"
+      :title="trans.injectPrize"
+      :confirmLoading="injectPrizeSaving"
+      @ok="submitInjectPrize"
+      @cancel="injectPrizeModalVisible = false"
+      width="480px"
+      destroyOnClose
+    >
+      <a-form :model="injectPrizeForm" :label-col="{span:8}" :wrapper-col="{span:14}">
+        <a-form-item :label="trans.prizeType" required>
+          <a-select v-model:value="injectPrizeForm.prize_type" style="width:100%">
+            <a-select-option value="balance">{{ trans.prizeTypeBalance }}</a-select-option>
+            <a-select-option value="points">{{ trans.prizeTypePoints }}</a-select-option>
+            <a-select-option value="lottery_ticket">{{ trans.prizeTypeLottery }}</a-select-option>
+            <a-select-option value="physical">{{ trans.prizeTypePhysical }}</a-select-option>
+            <a-select-option value="empty">{{ trans.prizeTypeEmpty }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item
+          v-if="['balance','points','lottery_ticket'].includes(injectPrizeForm.prize_type)"
+          :label="trans.prizeValue"
+          required
+        >
+          <a-input-number
+            v-model:value="injectPrizeForm.prize_value"
+            :min="0.01"
+            :precision="2"
+            style="width:100%"
+          />
+        </a-form-item>
+        <a-form-item :label="trans.prizeName">
+          <a-input v-model:value="injectPrizeForm.prize_name" :placeholder="trans.phPrizeName" />
+        </a-form-item>
+        <a-form-item :label="trans.prizeQuantity" required>
+          <a-input-number
+            v-model:value="injectPrizeForm.quantity"
+            :min="1"
+            :max="1000"
+            style="width:100%"
+            addon-after="格"
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
     <!-- ── 中獎記錄 Drawer ──────────────────────────────────────────────────── -->
     <a-drawer
       v-model:visible="recordDrawerVisible"
@@ -815,6 +865,11 @@ export default {
       issueChanceSaving:       false,
       issueChanceActivityId:   null,
       issueChanceForm: { player_uuid: '', count: 1 },
+
+      injectPrizeModalVisible: false,
+      injectPrizeSaving:       false,
+      injectPrizeActivityId:   null,
+      injectPrizeForm: { prize_type: 'balance', prize_value: 0, prize_name: '', quantity: 1 },
 
       // 中獎記錄 Drawer
       recordDrawerVisible: false,
@@ -1074,6 +1129,7 @@ ${wagerLine}
       if (key === 'edit')    this.showActivityModal(activity);
       if (key === 'scope')   this.showScopeModal(activity);
       if (key === 'issue')   this.showIssueChanceModal(activity);
+      if (key === 'inject')  this.showInjectPrizeModal(activity);
       if (key === 'records') this.showRecordDrawer(activity);
     },
 
@@ -1304,6 +1360,55 @@ ${wagerLine}
         this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
         this.issueChanceSaving = false;
+      }
+    },
+
+    // ── 注入大獎 ─────────────────────────────────────────────────────────────
+
+    showInjectPrizeModal(record) {
+      this.injectPrizeActivityId   = record.id;
+      this.injectPrizeForm         = { prize_type: 'balance', prize_value: 0, prize_name: '', quantity: 1 };
+      this.injectPrizeModalVisible = true;
+    },
+
+    async submitInjectPrize() {
+      const form = this.injectPrizeForm;
+      if (!form.prize_type) {
+        this.$message.error(this.trans.prizeType + ' 為必填');
+        return;
+      }
+      if (['balance','points','lottery_ticket'].includes(form.prize_type) && !(form.prize_value > 0)) {
+        this.$message.error(this.trans.prizeValue + ' 必須大於 0');
+        return;
+      }
+      if (!(form.quantity >= 1)) {
+        this.$message.error(this.trans.prizeQuantity + ' 至少為 1');
+        return;
+      }
+      this.injectPrizeSaving = true;
+      try {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/injectPrize',
+          method: 'post',
+          data:   {
+            activity_id: this.injectPrizeActivityId,
+            prize_type:  form.prize_type,
+            prize_value: form.prize_value,
+            prize_name:  form.prize_name,
+            quantity:    form.quantity,
+          },
+        });
+        if (res.code === 200) {
+          this.$message.success(this.trans.msgInjectSuccess);
+          this.injectPrizeModalVisible = false;
+          this.loadActivities();
+        } else {
+          this.$message.error(res.message);
+        }
+      } catch (e) {
+        this.$message.error(e.message || this.trans.ui.opFailed);
+      } finally {
+        this.injectPrizeSaving = false;
       }
     },
 

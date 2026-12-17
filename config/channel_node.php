@@ -2612,6 +2612,15 @@ return [
         'title'  => '補發選包機會',
     ],
     [
+        'id'     => 'addons\webman\controller\ChannelRedPacketActivityController\injectPrize',
+        'pid'    => 'addons\webman\controller\ChannelRedPacketActivityController\index',
+        'action' => 'injectPrize',
+        'method' => 'post',
+        'group'  => 'channel',
+        'url'    => 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/injectPrize',
+        'title'  => '注入大獎',
+    ],
+    [
         'id'     => 'addons\webman\controller\ChannelRedPacketActivityController\records',
         'pid'    => 'addons\webman\controller\ChannelRedPacketActivityController\index',
         'action' => 'records',

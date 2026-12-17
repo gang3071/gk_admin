@@ -82,6 +82,7 @@ class ChannelRedPacketActivityController
             'viewSlots'             => $t('action.view_slots'),
             'addPrize'              => $t('action.add_prize'),
             'issueChance'           => $t('action.issue_chance'),
+            'injectPrize'           => $t('action.inject_prize'),
             'markDelivered'         => $t('action.mark_delivered'),
             'saveWagerScope'        => $t('action.save_wager_scope'),
             'save'                  => admin_trans('common.save'),
@@ -140,6 +141,7 @@ class ChannelRedPacketActivityController
             'msgEndSuccess'         => $t('message.end_success'),
             'msgSaveScopeSuccess'   => $t('message.save_scope_success'),
             'msgIssueChanceSuccess' => $t('message.issue_chance_success'),
+            'msgInjectSuccess'      => $t('message.inject_success'),
             'msgMarkDeliveredSuccess'=> $t('message.mark_delivered_success'),
             'msgDeleteSuccess'      => $t('message.delete_success'),
             'errNameRequired'       => $t('error.name_required'),
@@ -729,6 +731,114 @@ class ChannelRedPacketActivityController
         } catch (\Exception $e) {
             Db::rollBack();
             Log::error('[RedPacket] generateSlots error', ['activity_id' => $activityId, 'error' => $e->getMessage()]);
+            return Response::success([], $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * 向進行中活動注入額外獎項（中途加入大獎）
+     * @auth true
+     * @group channel
+     */
+    public function injectPrize()
+    {
+        $data         = Request::input();
+        $departmentId = Admin::user()->department_id;
+        $activityId   = (int)($data['activity_id'] ?? 0);
+
+        $allowedTypes = [
+            RedPacketPrizeConfig::TYPE_BALANCE,
+            RedPacketPrizeConfig::TYPE_POINTS,
+            RedPacketPrizeConfig::TYPE_LOTTERY_TICKET,
+            RedPacketPrizeConfig::TYPE_PHYSICAL,
+            RedPacketPrizeConfig::TYPE_EMPTY,
+        ];
+        if (!in_array($data['prize_type'] ?? '', $allowedTypes)) {
+            return Response::success([], admin_trans('red_packet.error.invalid_prize_type'), 400);
+        }
+        $quantity = (int)($data['quantity'] ?? 0);
+        if ($quantity < 1) {
+            return Response::success([], admin_trans('red_packet.error.prize_quantity_zero'), 400);
+        }
+        $valueRequired = [
+            RedPacketPrizeConfig::TYPE_BALANCE,
+            RedPacketPrizeConfig::TYPE_POINTS,
+            RedPacketPrizeConfig::TYPE_LOTTERY_TICKET,
+        ];
+        if (in_array($data['prize_type'], $valueRequired, true) && floatval($data['prize_value'] ?? 0) <= 0) {
+            return Response::success([], admin_trans('red_packet.error.prize_value_required'), 400);
+        }
+
+        Db::beginTransaction();
+        try {
+            $activity = RedPacketActivity::where('id', $activityId)
+                ->where('department_id', $departmentId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$activity) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+            }
+            if ($activity->status !== RedPacketActivity::STATUS_ACTIVE) {
+                Db::rollBack();
+                return Response::success([], admin_trans('red_packet.error.inject_not_active'), 400);
+            }
+
+            $prizeType  = $data['prize_type'];
+            $prizeValue = floatval($data['prize_value'] ?? 0);
+            $prizeName  = $data['prize_name'] ?? '';
+            $prizeImage = $data['prize_image'] ?? '';
+
+            // 取得目前最大 slot_index
+            $maxIndex = Db::table('red_packet_slot')
+                ->where('activity_id', $activityId)
+                ->max('slot_index') ?? 0;
+
+            // 插入新 slot
+            $now  = date('Y-m-d H:i:s');
+            $rows = [];
+            for ($i = 1; $i <= $quantity; $i++) {
+                $rows[] = [
+                    'activity_id' => $activityId,
+                    'slot_index'  => $maxIndex + $i,
+                    'prize_type'  => $prizeType,
+                    'prize_value' => $prizeValue,
+                    'prize_name'  => $prizeName,
+                    'prize_image' => $prizeImage,
+                    'status'      => RedPacketSlot::STATUS_AVAILABLE,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ];
+            }
+            Db::table('red_packet_slot')->insert($rows);
+
+            // 更新 total_slots
+            $activity->total_slots += $quantity;
+            $activity->save();
+
+            // 同步建立 prize_config 記錄（供統計查閱用）
+            RedPacketPrizeConfig::create([
+                'activity_id'       => $activityId,
+                'prize_type'        => $prizeType,
+                'prize_value'       => $prizeValue,
+                'prize_name'        => $prizeName,
+                'prize_description' => $data['prize_description'] ?? '',
+                'prize_image'       => $prizeImage,
+                'quantity'          => $quantity,
+                'sort'              => (int)($data['sort'] ?? 99),
+            ]);
+
+            Db::commit();
+
+            return Response::success([
+                'injected'    => $quantity,
+                'total_slots' => $activity->total_slots,
+            ], admin_trans('red_packet.message.inject_success'));
+
+        } catch (\Exception $e) {
+            Db::rollBack();
+            Log::error('[RedPacket] injectPrize error', ['activity_id' => $activityId, 'error' => $e->getMessage()]);
             return Response::success([], $e->getMessage(), 500);
         }
     }
