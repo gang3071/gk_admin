@@ -96,6 +96,12 @@
                   <a-menu-item key="inject" :disabled="activity.status !== 'active'">
                     <gift-outlined /> {{ trans.injectPrize }}
                   </a-menu-item>
+                  <a-menu-item key="wall" :disabled="!activity.generated_at">
+                    <appstore-outlined /> {{ trans.viewSlots }}
+                  </a-menu-item>
+                  <a-menu-item key="chances" :disabled="!activity.generated_at">
+                    <team-outlined /> {{ trans.playerChances }}
+                  </a-menu-item>
                   <a-menu-item key="records">
                     <file-text-outlined /> {{ trans.ui.menuRecords }}
                   </a-menu-item>
@@ -824,6 +830,104 @@
         </template>
       </a-table>
     </a-drawer>
+
+    <!-- ── 紅包牆格子視圖 Drawer ────────────────────────────────────────────── -->
+    <a-drawer
+      v-model:visible="wallDrawerVisible"
+      :title="wallActivity ? (wallActivity.name + ' — ' + trans.ui.wallDrawerTitle) : trans.ui.wallDrawerTitle"
+      placement="right"
+      width="640"
+      destroyOnClose
+      @close="wallDrawerVisible = false"
+    >
+      <a-spin :spinning="wallLoading">
+        <template v-if="!wallLoading && !wallSlots.length">
+          <a-empty :description="trans.ui.wallNotGenerated" />
+        </template>
+        <template v-else>
+          <!-- 圖例 -->
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center">
+            <span v-for="t in wallLegend" :key="t.type" style="display:flex;align-items:center;gap:4px;font-size:12px">
+              <span :style="{width:'14px',height:'14px',borderRadius:'3px',background:t.color,display:'inline-block'}"></span>
+              {{ t.label }}
+            </span>
+            <span style="display:flex;align-items:center;gap:4px;font-size:12px">
+              <span style="width:14px;height:14px;border-radius:3px;background:#bfbfbf;display:inline-block;opacity:0.5"></span>
+              {{ trans.ui.wallSlotClaimed }}
+            </span>
+          </div>
+
+          <!-- 格子 Grid (5 列) -->
+          <div
+            style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"
+          >
+            <a-tooltip
+              v-for="slot in wallPageSlots"
+              :key="slot.slot_index"
+              :title="wallCellTooltip(slot)"
+              placement="top"
+            >
+              <div :class="['rpw-wall-cell', slot.status === 'claimed' ? 'rpw-wall-cell--claimed' : '']"
+                   :style="wallCellStyle(slot)">
+                <span class="rpw-wall-cell-num">{{ slot.slot_index }}</span>
+                <span v-if="slot.status === 'claimed'" class="rpw-wall-cell-icon">✓</span>
+              </div>
+            </a-tooltip>
+          </div>
+
+          <!-- 分頁 -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+            <a-button size="small" :disabled="wallPage <= 1" @click="wallPage--">
+              ‹ {{ trans.ui.wallPrev }}
+            </a-button>
+            <span style="font-size:12px;color:#595959">
+              {{ sprintf(trans.ui.wallPageInfo, wallPage, wallTotalPages) }}
+            </span>
+            <a-button size="small" :disabled="wallPage >= wallTotalPages" @click="wallPage++">
+              {{ trans.ui.wallNext }} ›
+            </a-button>
+          </div>
+        </template>
+      </a-spin>
+    </a-drawer>
+
+    <!-- ── 玩家次數 Drawer ────────────────────────────────────────────────────── -->
+    <a-drawer
+      v-model:visible="chancesDrawerVisible"
+      :title="chancesActivity ? (chancesActivity.name + ' — ' + trans.ui.chancesDrawerTitle) : trans.ui.chancesDrawerTitle"
+      placement="right"
+      width="560"
+      destroyOnClose
+      @close="chancesDrawerVisible = false"
+    >
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+        <a-button size="small" :loading="chancesLoading" @click="loadPlayerChances">
+          <reload-outlined /> {{ trans.ui.chancesRefresh }}
+        </a-button>
+      </div>
+      <a-spin :spinning="chancesLoading">
+        <a-table
+          :data-source="chancesList"
+          :columns="chancesColumns"
+          :pagination="{ pageSize: 20, showSizeChanger: false, size: 'small' }"
+          row-key="player_id"
+          size="small"
+          :locale="{ emptyText: trans.ui.chancesNoData }"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'player'">
+              <div style="font-size:12px">
+                <div>{{ record.player_uuid }}</div>
+                <div v-if="record.player_name" style="color:#8c8c8c">{{ record.player_name }}</div>
+              </div>
+            </template>
+            <template v-else-if="column.key === 'pending'">
+              <a-tag :color="record.pending > 0 ? 'orange' : 'default'">{{ record.pending }}</a-tag>
+            </template>
+          </template>
+        </a-table>
+      </a-spin>
+    </a-drawer>
   </div>
 </template>
 
@@ -904,6 +1008,20 @@ export default {
       injectPrizeActivityId:   null,
       injectPrizeForm: { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1 },
 
+      // 紅包牆格子視圖 Drawer
+      wallDrawerVisible: false,
+      wallActivity:      null,
+      wallLoading:       false,
+      wallSlots:         [],
+      wallPage:          1,
+      wallPageSize:      30,
+
+      // 玩家次數 Drawer
+      chancesDrawerVisible: false,
+      chancesActivity:      null,
+      chancesLoading:       false,
+      chancesList:          [],
+
       // 中獎記錄 Drawer
       recordDrawerVisible: false,
       recordActivity:      null,
@@ -954,6 +1072,30 @@ export default {
     activeCount() { return this.activities.filter(a => a.status === 'active').length; },
     draftCount()  { return this.activities.filter(a => a.status === 'draft').length; },
     endedCount()  { return this.activities.filter(a => a.status === 'ended').length; },
+    wallTotalPages() {
+      return Math.max(1, Math.ceil(this.wallSlots.length / this.wallPageSize));
+    },
+    wallPageSlots() {
+      const start = (this.wallPage - 1) * this.wallPageSize;
+      return this.wallSlots.slice(start, start + this.wallPageSize);
+    },
+    wallLegend() {
+      return [
+        { type: 'balance',        label: this.trans.prizeTypeBalance,  color: '#95de64' },
+        { type: 'points',         label: this.trans.prizeTypePoints,   color: '#69c0ff' },
+        { type: 'lottery_ticket', label: this.trans.prizeTypeLottery,  color: '#b37feb' },
+        { type: 'physical',       label: this.trans.prizeTypePhysical, color: '#ffd591' },
+        { type: 'empty',          label: this.trans.prizeTypeEmpty,    color: '#f0f0f0' },
+      ];
+    },
+    chancesColumns() {
+      return [
+        { title: this.trans.ui.chancesColPlayer,  key: 'player',  dataIndex: 'player_uuid', width: 180 },
+        { title: this.trans.ui.chancesColTotal,   key: 'total',   dataIndex: 'total',   width: 90, align: 'center' },
+        { title: this.trans.ui.chancesColUsed,    key: 'used',    dataIndex: 'used',    width: 90, align: 'center' },
+        { title: this.trans.ui.chancesColPending, key: 'pending', dataIndex: 'pending', width: 90, align: 'center' },
+      ];
+    },
   },
 
   mounted() {
@@ -1175,6 +1317,8 @@ ${wagerLine}
       if (key === 'scope')   this.showScopeModal(activity);
       if (key === 'issue')   this.showIssueChanceModal(activity);
       if (key === 'inject')  this.showInjectPrizeModal(activity);
+      if (key === 'wall')    this.showWallDrawer(activity);
+      if (key === 'chances') this.showChancesDrawer(activity);
       if (key === 'records') this.showRecordDrawer(activity);
     },
 
@@ -1464,6 +1608,88 @@ ${wagerLine}
       }
     },
 
+    // ── 紅包牆格子視圖 ───────────────────────────────────────────────────────
+
+    showWallDrawer(activity) {
+      this.wallActivity = activity;
+      this.wallPage     = 1;
+      this.wallSlots    = [];
+      this.wallDrawerVisible = true;
+      this.loadWallSlots();
+    },
+
+    async loadWallSlots() {
+      this.wallLoading = true;
+      try {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getSlots',
+          params: { activity_id: this.wallActivity.id },
+        });
+        if (res.code === 200) {
+          this.wallSlots = res.data.slots || [];
+        } else {
+          this.$message.error(res.message || this.trans.ui.loadFailed);
+        }
+      } catch (e) {
+        this.$message.error(this.trans.ui.loadFailed);
+      } finally {
+        this.wallLoading = false;
+      }
+    },
+
+    wallCellStyle(slot) {
+      const colorMap = {
+        balance:        '#95de64',
+        points:         '#69c0ff',
+        lottery_ticket: '#b37feb',
+        physical:       '#ffd591',
+        empty:          '#f0f0f0',
+      };
+      const bg = colorMap[slot.prize_type] || '#f0f0f0';
+      return slot.status === 'claimed'
+        ? { background: '#d9d9d9', opacity: '0.55' }
+        : { background: bg };
+    },
+
+    wallCellTooltip(slot) {
+      const typeText = this.prizeTypeText(slot.prize_type);
+      let tip = `#${slot.slot_index} · ${typeText}`;
+      if (slot.prize_value > 0) tip += ` · ${slot.prize_value}`;
+      if (slot.prize_name)      tip += ` · ${slot.prize_name}`;
+      if (slot.status === 'claimed' && slot.claimed_at) {
+        tip += ` · ${this.trans.ui.wallSlotClaimed} ${slot.claimed_at.slice(0, 16)}`;
+      }
+      return tip;
+    },
+
+    // ── 玩家次數 ─────────────────────────────────────────────────────────────
+
+    showChancesDrawer(activity) {
+      this.chancesActivity     = activity;
+      this.chancesList         = [];
+      this.chancesDrawerVisible = true;
+      this.loadPlayerChances();
+    },
+
+    async loadPlayerChances() {
+      this.chancesLoading = true;
+      try {
+        const res = await this.$request({
+          url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getPlayerChances',
+          params: { activity_id: this.chancesActivity.id },
+        });
+        if (res.code === 200) {
+          this.chancesList = res.data.players || [];
+        } else {
+          this.$message.error(res.message || this.trans.ui.loadFailed);
+        }
+      } catch (e) {
+        this.$message.error(this.trans.ui.loadFailed);
+      } finally {
+        this.chancesLoading = false;
+      }
+    },
+
     // ── 中獎記錄 ─────────────────────────────────────────────────────────────
 
     showRecordDrawer(activity) {
@@ -1735,4 +1961,29 @@ ${wagerLine}
 .scope-check-wrap        { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px 12px; }
 .scope-chk-row           { padding: 4px 0; line-height: 1.4; }
 .scope-machine-type-label { font-size: 11px; color: #8c8c8c; font-weight: 600; margin-bottom: 4px; letter-spacing: 0.5px; }
+
+/* 紅包牆格子 */
+.rpw-wall-cell {
+  position: relative;
+  border-radius: 6px;
+  height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: transform 0.1s;
+  border: 1px solid rgba(0,0,0,0.06);
+}
+.rpw-wall-cell:hover { transform: scale(1.05); z-index: 1; }
+.rpw-wall-cell--claimed { opacity: 0.55; }
+.rpw-wall-cell-num {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 10px;
+  color: rgba(0,0,0,0.45);
+  line-height: 1;
+}
+.rpw-wall-cell-icon { font-size: 18px; color: rgba(0,0,0,0.3); }
 </style>

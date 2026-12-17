@@ -80,6 +80,7 @@ class ChannelRedPacketActivityController
             'generate'              => $t('action.generate'),
             'end'                   => $t('action.end'),
             'viewSlots'             => $t('action.view_slots'),
+            'playerChances'         => $t('action.player_chances'),
             'addPrize'              => $t('action.add_prize'),
             'issueChance'           => $t('action.issue_chance'),
             'injectPrize'           => $t('action.inject_prize'),
@@ -245,6 +246,20 @@ class ChannelRedPacketActivityController
                 'scopeSourceCount'       => $t('ui.scope_source_count'),
                 'scopeCollapseBtn'       => $t('ui.scope_collapse_btn'),
                 'scopeExpandBtn'         => $t('ui.scope_expand_btn'),
+                'wallDrawerTitle'        => $t('ui.wall_drawer_title'),
+                'wallPageInfo'           => $t('ui.wall_page_info'),
+                'wallSlotAvailable'      => $t('ui.wall_slot_available'),
+                'wallSlotClaimed'        => $t('ui.wall_slot_claimed'),
+                'wallNotGenerated'       => $t('ui.wall_not_generated'),
+                'wallPrev'               => $t('ui.wall_prev'),
+                'wallNext'               => $t('ui.wall_next'),
+                'chancesDrawerTitle'     => $t('ui.chances_drawer_title'),
+                'chancesColPlayer'       => $t('ui.chances_col_player'),
+                'chancesColTotal'        => $t('ui.chances_col_total'),
+                'chancesColUsed'         => $t('ui.chances_col_used'),
+                'chancesColPending'      => $t('ui.chances_col_pending'),
+                'chancesNoData'          => $t('ui.chances_no_data'),
+                'chancesRefresh'         => $t('ui.chances_refresh'),
             ],
         ];
 
@@ -1378,15 +1393,67 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
         }
 
-        // 只回傳 slot_index + status + prize_type（牆面展示用，不回傳獎品數值）
         $slots = RedPacketSlot::where('activity_id', $activityId)
             ->orderBy('slot_index')
-            ->get(['slot_index', 'status', 'prize_type'])
+            ->get(['slot_index', 'status', 'prize_type', 'prize_value', 'prize_name', 'prize_image', 'claimed_at'])
             ->toArray();
 
         return Response::success([
             'slots'       => $slots,
             'total_slots' => $activity->total_slots,
+        ]);
+    }
+
+    /**
+     * 取得各玩家選包次數統計
+     * @auth true
+     * @group channel
+     */
+    public function getPlayerChances()
+    {
+        $activityId   = Request::input('activity_id');
+        $departmentId = Admin::user()->department_id;
+
+        $activity = RedPacketActivity::where('id', $activityId)
+            ->where('department_id', $departmentId)
+            ->first();
+        if (!$activity) {
+            return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+        }
+
+        $rows = Db::table('red_packet_chance')
+            ->where('activity_id', $activityId)
+            ->select(
+                'player_id',
+                Db::raw('COUNT(*) as total'),
+                Db::raw('SUM(is_used) as used'),
+                Db::raw('SUM(CASE WHEN is_used=0 THEN 1 ELSE 0 END) as pending')
+            )
+            ->groupBy('player_id')
+            ->orderByDesc('pending')
+            ->orderByDesc('total')
+            ->get();
+
+        $playerIds = $rows->pluck('player_id')->filter()->values()->toArray();
+        $players   = $playerIds
+            ? Player::whereIn('id', $playerIds)->get(['id', 'uuid', 'name'])->keyBy('id')
+            : collect();
+
+        $result = $rows->map(function ($row) use ($players) {
+            $p = $players[$row->player_id] ?? null;
+            return [
+                'player_id'   => $row->player_id,
+                'player_uuid' => $p ? $p->uuid : "#{$row->player_id}",
+                'player_name' => $p ? $p->name : '',
+                'total'       => (int)$row->total,
+                'used'        => (int)$row->used,
+                'pending'     => (int)$row->pending,
+            ];
+        });
+
+        return Response::success([
+            'players' => $result->values()->toArray(),
+            'total'   => $result->count(),
         ]);
     }
 
