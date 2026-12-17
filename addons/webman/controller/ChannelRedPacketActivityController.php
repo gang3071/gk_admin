@@ -419,7 +419,7 @@ class ChannelRedPacketActivityController
                 'description'         => $data['description'] ?? '',
                 'banner_url'          => $data['banner_url'] ?? null,
                 'wager_per_chance'    => $data['wager_per_chance'] ?? 0,
-                'max_pending_chances' => max(0, (int)($data['max_pending_chances'] ?? 0)),
+                'max_pending_chances' => max(0, (int)($data['max_pending_chances'] ?? 5)),
                 'total_slots'         => (int)$data['total_slots'],
                 'start_at'            => $data['start_at'] ?? null,
                 'end_at'              => $data['end_at'] ?? null,

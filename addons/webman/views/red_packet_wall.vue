@@ -779,7 +779,7 @@ export default {
         description:         '',
         banner_url:          '',
         wager_per_chance:    100,
-        max_pending_chances: 0,
+        max_pending_chances: 5,
         total_slots:         1000,
         start_at:            null,
         end_at:              null,
@@ -908,7 +908,7 @@ export default {
             start_at:            record.start_at,
             end_at:              record.end_at,
           }
-        : { name: '', description: '', banner_url: '', wager_per_chance: 100, max_pending_chances: 0, total_slots: 1000, start_at: null, end_at: null };
+        : { name: '', description: '', banner_url: '', wager_per_chance: 100, max_pending_chances: 5, total_slots: 1000, start_at: null, end_at: null };
       this.activityModalVisible = true;
     },
 
