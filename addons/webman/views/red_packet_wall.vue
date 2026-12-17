@@ -670,18 +670,19 @@
         </a-form-item>
       </a-form>
     </a-modal>
-    <!-- ── 注入大獎 Modal ─────────────────────────────────────────────────────── -->
+    <!-- ── 替換獎項 Modal ─────────────────────────────────────────────────────── -->
     <a-modal
       v-model:visible="injectPrizeModalVisible"
       :title="trans.injectPrize"
       :confirmLoading="injectPrizeSaving"
       @ok="submitInjectPrize"
       @cancel="injectPrizeModalVisible = false"
-      width="480px"
+      width="520px"
       destroyOnClose
     >
-      <a-form :model="injectPrizeForm" :label-col="{span:8}" :wrapper-col="{span:14}">
-        <a-form-item :label="trans.prizeType" required>
+      <a-form :model="injectPrizeForm" layout="vertical">
+        <!-- 類型 -->
+        <a-form-item :label="trans.ui.prizeTypeLabel" required>
           <a-select v-model:value="injectPrizeForm.prize_type" style="width:100%">
             <a-select-option value="balance">{{ trans.prizeTypeBalance }}</a-select-option>
             <a-select-option value="points">{{ trans.prizeTypePoints }}</a-select-option>
@@ -690,21 +691,36 @@
             <a-select-option value="empty">{{ trans.prizeTypeEmpty }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item
-          v-if="['balance','points','lottery_ticket'].includes(injectPrizeForm.prize_type)"
-          :label="trans.prizeValue"
-          required
-        >
-          <a-input-number
-            v-model:value="injectPrizeForm.prize_value"
-            :min="0.01"
-            :precision="2"
-            style="width:100%"
-          />
-        </a-form-item>
-        <a-form-item :label="trans.prizeName">
+
+        <!-- 數值 & 數量（並排） -->
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item
+              v-if="!['physical','empty'].includes(injectPrizeForm.prize_type)"
+              :label="trans.ui.prizeValueLabel"
+              required
+            >
+              <a-input-number
+                v-model:value="injectPrizeForm.prize_value"
+                :min="0.01"
+                :precision="2"
+                style="width:100%"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item :label="trans.ui.prizeQtyLabel" required>
+              <a-input-number v-model:value="injectPrizeForm.quantity" :min="1" :max="1000" style="width:100%" addon-after="格" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <!-- 名稱 -->
+        <a-form-item :label="trans.ui.prizeNameLabel">
           <a-input v-model:value="injectPrizeForm.prize_name" :placeholder="trans.phPrizeName" />
         </a-form-item>
+
+        <!-- 實物禮品圖片 -->
         <a-form-item v-if="injectPrizeForm.prize_type === 'physical'" :label="trans.ui.prizeImageLabel">
           <a-upload
             :before-upload="beforePrizeImageUpload"
@@ -729,15 +745,6 @@
               ><delete-outlined /></a-button>
             </div>
           </a-spin>
-        </a-form-item>
-        <a-form-item :label="trans.prizeQuantity" required>
-          <a-input-number
-            v-model:value="injectPrizeForm.quantity"
-            :min="1"
-            :max="1000"
-            style="width:100%"
-            addon-after="格"
-          />
         </a-form-item>
       </a-form>
     </a-modal>
