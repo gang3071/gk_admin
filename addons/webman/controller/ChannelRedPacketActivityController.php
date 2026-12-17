@@ -333,7 +333,10 @@ class ChannelRedPacketActivityController
             $arr = $activity->toArray();
             $arr['real_claimed_count'] = (int)($claimedCounts[$activity->id] ?? 0);
             $arr['prize_types_count']  = (int)($prizeSummaries[$activity->id]['types'] ?? 0);
-            $arr['prize_total_qty']    = (int)($prizeSummaries[$activity->id]['total_qty'] ?? 0);
+            // 已生成的活動以 total_slots 為準，避免 injectPrize 導致 config 統計膨脹
+            $arr['prize_total_qty'] = $activity->isGenerated()
+                ? $activity->total_slots
+                : (int)($prizeSummaries[$activity->id]['total_qty'] ?? 0);
 
             $scopes = $scopesByActivity[$activity->id] ?? collect();
             $arr['scope_departments'] = $scopes->where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
@@ -504,12 +507,26 @@ class ChannelRedPacketActivityController
             return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
         }
 
-        $configs = RedPacketPrizeConfig::where('activity_id', $activityId)
-            ->orderBy('sort')
-            ->get();
+        // 已生成後從實際 slot 資料取分佈，避免 injectPrize 後 config 統計膨脹
+        if ($activity->isGenerated()) {
+            $slotRows = Db::table('red_packet_slot')
+                ->where('activity_id', $activityId)
+                ->select('prize_type', 'prize_value', 'prize_name', 'prize_image',
+                    Db::raw('COUNT(*) as quantity'))
+                ->groupBy('prize_type', 'prize_value', 'prize_name', 'prize_image')
+                ->orderBy('prize_type')
+                ->get();
+            $configs = $slotRows->values()->map(function ($row, $i) {
+                return array_merge((array)$row, ['id' => 'slot_' . $i]);
+            })->toArray();
+        } else {
+            $configs = RedPacketPrizeConfig::where('activity_id', $activityId)
+                ->orderBy('sort')
+                ->get()->toArray();
+        }
 
         return Response::success([
-            'configs'      => $configs->toArray(),
+            'configs'      => $configs,
             'total_slots'  => $activity->total_slots,
             'is_generated' => $activity->isGenerated(),
         ]);
@@ -816,18 +833,6 @@ class ChannelRedPacketActivityController
                     'prize_image' => $prizeImage,
                     'updated_at'  => date('Y-m-d H:i:s'),
                 ]);
-
-            // 建立 prize_config 記錄（供統計查閱，記錄實際注入數）
-            RedPacketPrizeConfig::create([
-                'activity_id'       => $activityId,
-                'prize_type'        => $prizeType,
-                'prize_value'       => $prizeValue,
-                'prize_name'        => $prizeName,
-                'prize_description' => $data['prize_description'] ?? '',
-                'prize_image'       => $prizeImage,
-                'quantity'          => $actual,
-                'sort'              => (int)($data['sort'] ?? 99),
-            ]);
 
             Db::commit();
 
