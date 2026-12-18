@@ -132,6 +132,7 @@ return [
         'uuid_required'              => 'Please enter player UUID',
         'another_activity_active'    => 'This store already has an active red packet wall activity. Please end it before activating a new one.',
         'dept_scope_conflict'        => 'The selected store has an active red packet wall activity during the same period. Please end it first.',
+        'inject_no_target_types'     => 'Please select at least one prize type to replace',
     ],
     'placeholder' => [
         'name'             => 'Enter activity name',
@@ -259,6 +260,9 @@ return [
         'chances_refresh'           => 'Refresh',
         'chances_search_ph'         => 'Search by UUID or name',
         'chances_stat_players'      => 'Players',
-        'pending_unlimited'         => 'Unlimited',
+        'pending_unlimited'              => 'Unlimited',
+        'inject_target_types_label'      => 'Target Prize Types',
+        'inject_target_types_hint'       => 'Only replace unclaimed slots of selected types to avoid overwriting jackpots',
+        'inject_no_available_types'      => 'No unclaimed slots available for replacement in this activity',
     ],
 ];

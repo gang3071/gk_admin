@@ -132,6 +132,7 @@ return [
         'uuid_required'              => '請輸入玩家 UUID',
         'another_activity_active'    => '此門店已有一個進行中的紅包牆活動，請先結束後再啟用新活動',
         'dept_scope_conflict'        => '所選門店已有進行中的紅包牆活動（時間重疊），請先結束該活動後再設定',
+        'inject_no_target_types'     => '請至少選擇一個可替換的獎項類型',
     ],
     'placeholder' => [
         'name'             => '請輸入活動名稱',
@@ -259,6 +260,9 @@ return [
         'chances_refresh'           => '重新整理',
         'chances_search_ph'         => '輸入 UUID 或暱稱搜尋',
         'chances_stat_players'      => '人數',
-        'pending_unlimited'         => '不限制',
+        'pending_unlimited'              => '不限制',
+        'inject_target_types_label'      => '可替換的獎項類型',
+        'inject_target_types_hint'       => '僅替換所選類型的未領取格子，防止意外替換大獎',
+        'inject_no_available_types'      => '此活動目前沒有可替換的未領取格子',
     ],
 ];

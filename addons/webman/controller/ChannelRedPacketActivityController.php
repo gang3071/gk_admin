@@ -157,7 +157,8 @@ class ChannelRedPacketActivityController
             'phTotalSlots'          => $t('placeholder.total_slots'),
             'phPlayerUuid'          => $t('placeholder.player_uuid'),
             'phPrizeName'           => $t('placeholder.prize_name'),
-            'errUuidRequired'       => $t('error.uuid_required'),
+            'errUuidRequired'           => $t('error.uuid_required'),
+            'errInjectNoTargetTypes'    => $t('error.inject_no_target_types'),
             // ui 子群組
             'ui'                    => [
                 'emptyTip'           => $t('ui.empty_tip'),
@@ -269,7 +270,10 @@ class ChannelRedPacketActivityController
                 'chancesRefresh'         => $t('ui.chances_refresh'),
                 'chancesSearchPh'        => $t('ui.chances_search_ph'),
                 'chancesStatPlayers'     => $t('ui.chances_stat_players'),
-                'pendingUnlimited'       => $t('ui.pending_unlimited'),
+                'pendingUnlimited'           => $t('ui.pending_unlimited'),
+                'injectTargetTypesLabel'     => $t('ui.inject_target_types_label'),
+                'injectTargetTypesHint'      => $t('ui.inject_target_types_hint'),
+                'injectNoAvailableTypes'     => $t('ui.inject_no_available_types'),
             ],
         ];
 
@@ -832,11 +836,15 @@ class ChannelRedPacketActivityController
             $prizeName  = $data['prize_name'] ?? '';
             $prizeImage = $data['prize_image'] ?? '';
 
-            // 隨機選取 N 個未領取的 slot（不足時取全部）
-            $slotIds = Db::table('red_packet_slot')
+            // 隨機選取 N 個未領取的 slot（不足時取全部），可依指定類型篩選
+            $targetTypes = array_values(array_filter((array)($data['target_prize_types'] ?? [])));
+            $slotQuery = Db::table('red_packet_slot')
                 ->where('activity_id', $activityId)
-                ->where('status', RedPacketSlot::STATUS_AVAILABLE)
-                ->inRandomOrder()
+                ->where('status', RedPacketSlot::STATUS_AVAILABLE);
+            if (!empty($targetTypes)) {
+                $slotQuery->whereIn('prize_type', $targetTypes);
+            }
+            $slotIds = $slotQuery->inRandomOrder()
                 ->limit($quantity)
                 ->pluck('id')
                 ->toArray();
@@ -871,6 +879,39 @@ class ChannelRedPacketActivityController
             Log::error('[RedPacket] injectPrize error', ['activity_id' => $activityId, 'error' => $e->getMessage()]);
             return Response::success([], $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * 取得活動可替換的獎項類型（依 slot 庫存分組）
+     * @auth true
+     * @group channel
+     */
+    public function getAvailablePrizeTypes()
+    {
+        $activityId   = (int)Request::input('activity_id');
+        $departmentId = Admin::user()->department_id;
+
+        $activity = RedPacketActivity::where('id', $activityId)
+            ->where('department_id', $departmentId)
+            ->first();
+
+        if (!$activity) {
+            return Response::success([], admin_trans('red_packet.message.activity_not_found'), 404);
+        }
+
+        $available = RedPacketSlot::STATUS_AVAILABLE;
+        $types = Db::table('red_packet_slot')
+            ->where('activity_id', $activityId)
+            ->select(
+                'prize_type',
+                Db::raw('COUNT(*) as total_count'),
+                Db::raw("SUM(CASE WHEN status = {$available} THEN 1 ELSE 0 END) as available_count")
+            )
+            ->groupBy('prize_type')
+            ->get()
+            ->toArray();
+
+        return Response::success(['types' => $types]);
     }
 
     /**

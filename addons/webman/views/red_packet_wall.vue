@@ -742,6 +742,40 @@
           <a-input v-model:value="injectPrizeForm.prize_name" :placeholder="trans.phPrizeName" />
         </a-form-item>
 
+        <!-- 可替換的獎項類型 -->
+        <a-form-item :label="trans.ui.injectTargetTypesLabel" required>
+          <a-spin :spinning="injectPrizeTypesLoading">
+            <template v-if="!injectPrizeTypesLoading">
+              <a-alert
+                v-if="availablePrizeTypes.every(t => t.available_count === 0)"
+                type="warning"
+                show-icon
+                :message="trans.ui.injectNoAvailableTypes"
+                style="margin-bottom:4px"
+              />
+              <a-checkbox-group
+                v-else
+                v-model:value="injectPrizeForm.target_prize_types"
+                style="display:flex;flex-direction:column;gap:6px"
+              >
+                <a-checkbox
+                  v-for="t in availablePrizeTypes"
+                  :key="t.prize_type"
+                  :value="t.prize_type"
+                  :disabled="t.available_count === 0"
+                >
+                  {{ prizeTypeLabel(t.prize_type) }}
+                  <a-tag
+                    :color="t.available_count > 0 ? 'blue' : 'default'"
+                    style="margin-left:4px;font-size:11px"
+                  >{{ t.available_count }} / {{ t.total_count }} 格</a-tag>
+                </a-checkbox>
+              </a-checkbox-group>
+            </template>
+          </a-spin>
+          <div class="field-hint">{{ trans.ui.injectTargetTypesHint }}</div>
+        </a-form-item>
+
         <!-- 實物禮品圖片 -->
         <a-form-item v-if="injectPrizeForm.prize_type === 'physical'" :label="trans.ui.prizeImageLabel">
           <a-upload
@@ -1052,11 +1086,13 @@ export default {
       issueChanceActivityId:   null,
       issueChanceForm: { player_uuid: '', count: 1 },
 
-      injectPrizeModalVisible: false,
-      injectPrizeSaving:       false,
-      injectPrizeUploading:    false,
-      injectPrizeActivityId:   null,
-      injectPrizeForm: { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1 },
+      injectPrizeModalVisible:  false,
+      injectPrizeSaving:        false,
+      injectPrizeUploading:     false,
+      injectPrizeActivityId:    null,
+      injectPrizeTypesLoading:  false,
+      availablePrizeTypes:      [],
+      injectPrizeForm: { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1, target_prize_types: [] },
 
       // 紅包牆格子視圖 Drawer
       wallDrawerVisible: false,
@@ -1379,6 +1415,17 @@ ${pendingLine}
     beforeBannerUpload(file) { return this.beforeImageUpload(file); },
     beforePrizeImageUpload(file) { return this.beforeImageUpload(file); },
 
+    prizeTypeLabel(type) {
+      const map = {
+        balance:        this.trans.prizeTypeBalance,
+        points:         this.trans.prizeTypePoints,
+        lottery_ticket: this.trans.prizeTypeLottery,
+        physical:       this.trans.prizeTypePhysical,
+        empty:          this.trans.prizeTypeEmpty,
+      };
+      return map[type] || type;
+    },
+
     async doImageUpload(file) {
       const form = new FormData();
       form.append('file', file);
@@ -1683,8 +1730,24 @@ ${pendingLine}
 
     showInjectPrizeModal(record) {
       this.injectPrizeActivityId   = record.id;
-      this.injectPrizeForm         = { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1 };
+      this.injectPrizeForm         = { prize_type: 'balance', prize_value: 0, prize_name: '', prize_image: '', quantity: 1, target_prize_types: [] };
+      this.availablePrizeTypes     = [];
+      this.injectPrizeTypesLoading = true;
       this.injectPrizeModalVisible = true;
+      this.$request({
+        url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getAvailablePrizeTypes',
+        method: 'get',
+        params: { activity_id: record.id },
+      }).then(res => {
+        if (res.code === 200) {
+          this.availablePrizeTypes = res.data.types || [];
+          this.injectPrizeForm.target_prize_types = this.availablePrizeTypes
+            .filter(t => t.available_count > 0)
+            .map(t => t.prize_type);
+        }
+      }).finally(() => {
+        this.injectPrizeTypesLoading = false;
+      });
     },
 
     async submitInjectPrize() {
@@ -1701,18 +1764,23 @@ ${pendingLine}
         this.$message.error(this.trans.prizeQuantity + ' 至少為 1');
         return;
       }
+      if (!form.target_prize_types || form.target_prize_types.length === 0) {
+        this.$message.error(this.trans.errInjectNoTargetTypes);
+        return;
+      }
       this.injectPrizeSaving = true;
       try {
         const res = await this.$request({
           url:    '/ex-admin/addons-webman-controller-ChannelRedPacketActivityController/injectPrize',
           method: 'post',
           data:   {
-            activity_id: this.injectPrizeActivityId,
-            prize_type:  form.prize_type,
-            prize_value: form.prize_value,
-            prize_name:  form.prize_name,
-            prize_image: form.prize_image || '',
-            quantity:    form.quantity,
+            activity_id:       this.injectPrizeActivityId,
+            prize_type:        form.prize_type,
+            prize_value:       form.prize_value,
+            prize_name:        form.prize_name,
+            prize_image:       form.prize_image || '',
+            quantity:          form.quantity,
+            target_prize_types: form.target_prize_types,
           },
         });
         if (res.code === 200) {

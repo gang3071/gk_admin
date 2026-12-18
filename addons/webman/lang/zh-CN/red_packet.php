@@ -132,6 +132,7 @@ return [
         'uuid_required'              => '请输入玩家 UUID',
         'another_activity_active'    => '此门店已有一个进行中的红包墙活动，请先结束后再启用新活动',
         'dept_scope_conflict'        => '所选门店已有进行中的红包墙活动（时间重叠），请先结束该活动后再设定',
+        'inject_no_target_types'     => '请至少选择一个可替换的奖项类型',
     ],
     'placeholder' => [
         'name'             => '请输入活动名称',
@@ -259,6 +260,9 @@ return [
         'chances_refresh'           => '刷新',
         'chances_search_ph'         => '输入 UUID 或昵称搜索',
         'chances_stat_players'      => '人数',
-        'pending_unlimited'         => '不限制',
+        'pending_unlimited'              => '不限制',
+        'inject_target_types_label'      => '可替换的奖项类型',
+        'inject_target_types_hint'       => '仅替换所选类型的未领取格子，防止意外替换大奖',
+        'inject_no_available_types'      => '此活动目前没有可替换的未领取格子',
     ],
 ];

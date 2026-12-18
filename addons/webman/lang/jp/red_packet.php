@@ -132,6 +132,7 @@ return [
         'uuid_required'              => 'プレイヤーUUIDを入力してください',
         'another_activity_active'    => 'この店舗にはすでに進行中の紅包ウォールイベントがあります。先に終了してから新しいイベントを開始してください。',
         'dept_scope_conflict'        => '選択した店舗は同じ期間にすでに進行中の紅包ウォールイベントがあります。先に終了してから設定してください。',
+        'inject_no_target_types'     => '少なくとも1つの交換可能な賞品タイプを選択してください',
     ],
     'placeholder' => [
         'name'             => 'イベント名を入力',
@@ -259,6 +260,9 @@ return [
         'chances_refresh'           => '更新',
         'chances_search_ph'         => 'UUID または名前で検索',
         'chances_stat_players'      => '人数',
-        'pending_unlimited'         => '無制限',
+        'pending_unlimited'              => '無制限',
+        'inject_target_types_label'      => '交換対象の賞品タイプ',
+        'inject_target_types_hint'       => '選択したタイプの未受取格子のみを交換し、大賞の誤上書きを防止します',
+        'inject_no_available_types'      => 'このイベントには現在交換可能な未受取格子がありません',
     ],
 ];
