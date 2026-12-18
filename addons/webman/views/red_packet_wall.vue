@@ -927,8 +927,8 @@
           <div class="rpw-chances-stat-val">{{ chancesSummary.used }}</div>
           <div class="rpw-chances-stat-lbl">{{ trans.ui.chancesColUsed }}</div>
         </div>
-        <div class="rpw-chances-stat rpw-chances-stat--pending">
-          <div class="rpw-chances-stat-val">{{ chancesSummary.pending }}</div>
+        <div class="rpw-chances-stat">
+          <div class="rpw-chances-stat-val-pending">{{ chancesSummary.pending }}</div>
           <div class="rpw-chances-stat-lbl">{{ trans.ui.chancesColPending }}</div>
         </div>
       </div>
@@ -2054,8 +2054,11 @@ ${wagerLine}
   color: #8c8c8c;
   margin-top: 3px;
 }
-.rpw-chances-stat--pending .rpw-chances-stat-val {
+.rpw-chances-stat-val-pending {
+  font-size: 26px;
+  font-weight: 700;
   color: #fa8c16;
+  line-height: 1.1;
 }
 
 /* 紅包牆格子 */
