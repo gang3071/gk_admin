@@ -2656,4 +2656,13 @@ return [
         'url'    => 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getPlayerChances',
         'title'  => '玩家選包次數統計',
     ],
+    [
+        'id'     => 'addons\webman\controller\ChannelRedPacketActivityController\getAvailablePrizeTypes',
+        'pid'    => 'addons\webman\controller\ChannelRedPacketActivityController\index',
+        'action' => 'getAvailablePrizeTypes',
+        'method' => 'get',
+        'group'  => 'channel',
+        'url'    => 'ex-admin/addons-webman-controller-ChannelRedPacketActivityController/getAvailablePrizeTypes',
+        'title'  => '取得可替換獎項類型',
+    ],
 ];
