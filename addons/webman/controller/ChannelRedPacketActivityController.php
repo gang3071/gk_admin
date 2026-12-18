@@ -1200,6 +1200,7 @@ class ChannelRedPacketActivityController
                             ->type('link')
                             ->size('small')
                             ->confirm(admin_trans('red_packet.confirm.mark_delivered'), [$this, 'markPhysicalDelivered'], ['id' => $row['id']])
+                            ->gridRefresh()
                     );
                 }
             });
