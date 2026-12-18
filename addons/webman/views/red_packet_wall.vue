@@ -1228,6 +1228,10 @@ export default {
     this.loadActivities();
   },
 
+  activated() {
+    this.loadActivities();
+  },
+
   methods: {
     // ── 活動 ────────────────────────────────────────────────────────────────
 
