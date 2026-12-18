@@ -1226,13 +1226,48 @@ export default {
 
   mounted() {
     this.loadActivities();
+    this._bindExAdminRefresh();
   },
 
   activated() {
     this.loadActivities();
+    this._bindExAdminRefresh();
+  },
+
+  beforeUnmount() {
+    this._cleanupExAdminRefresh();
+  },
+
+  deactivated() {
+    this._cleanupExAdminRefresh();
   },
 
   methods: {
+    // ── ExAdmin 頭部刷新按鈕偵測 ────────────────────────────────────────────
+    _bindExAdminRefresh() {
+      if (this._exAdminRefreshUnwatch) return;
+      try {
+        const syms = Object.getOwnPropertySymbols(window.$app?._context?.provides || {});
+        const stateSym = syms.find(s => s.description === 'state');
+        if (!stateSym) return;
+        const state = window.$app._context.provides[stateSym];
+        let wasLoading = false;
+        this._exAdminRefreshUnwatch = this.$watch(
+          () => state.loading,
+          (newVal) => {
+            if (!newVal && wasLoading) this.loadActivities();
+            wasLoading = !!newVal;
+          }
+        );
+      } catch (_) {}
+    },
+    _cleanupExAdminRefresh() {
+      if (this._exAdminRefreshUnwatch) {
+        this._exAdminRefreshUnwatch();
+        this._exAdminRefreshUnwatch = null;
+      }
+    },
+
     // ── 活動 ────────────────────────────────────────────────────────────────
 
     async loadActivities() {
