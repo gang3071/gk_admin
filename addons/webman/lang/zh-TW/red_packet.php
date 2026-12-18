@@ -4,14 +4,14 @@ return [
     'title' => [
         'main'         => '紅包牆',
         'activity'     => '活動管理',
-        'records'      => '紅包牆中獎記錄',
+        'records'      => '紅包中獎記錄',
         'prize_config' => '獎品配置',
         'wager_scope'  => '打碼來源範圍',
         'slot_preview' => '紅包牆預覽',
     ],
     'menu' => [
         'activity_list'   => '活動管理',
-        'winning_records' => '紅包牆中獎記錄',
+        'winning_records' => '紅包中獎記錄',
     ],
     'action' => [
         'create'              => '新增活動',
@@ -152,7 +152,7 @@ return [
         'empty_tip'           => '暫無活動，請新增第一個紅包牆活動',
         'tooltip_generated'   => '紅包已生成',
         'menu_scope'          => '打碼範圍',
-        'menu_records'        => '紅包牆中獎記錄',
+        'menu_records'        => '紅包中獎記錄',
         'progress_label'      => '領取進度',
         'slot_unit'           => '格',
         'wager_label'         => '打碼門檻',

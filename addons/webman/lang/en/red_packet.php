@@ -4,14 +4,14 @@ return [
     'title' => [
         'main'         => 'Red Packet Wall',
         'activity'     => 'Activity Management',
-        'records'      => 'Red Packet Winning Records',
+        'records'      => 'Red Packet Records',
         'prize_config' => 'Prize Configuration',
         'wager_scope'  => 'Wager Source Scope',
         'slot_preview' => 'Red Packet Wall Preview',
     ],
     'menu' => [
         'activity_list'   => 'Activity Management',
-        'winning_records' => 'Red Packet Winning Records',
+        'winning_records' => 'Red Packet Records',
     ],
     'action' => [
         'create'           => 'Create Activity',

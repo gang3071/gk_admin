@@ -4,14 +4,14 @@ return [
     'title' => [
         'main'         => '赤いパケットウォール',
         'activity'     => 'イベント管理',
-        'records'      => '紅包ウォール当選記録',
+        'records'      => '紅包当選記録',
         'prize_config' => '賞品設定',
         'wager_scope'  => 'ベット来源範囲',
         'slot_preview' => '赤いパケットウォールプレビュー',
     ],
     'menu' => [
         'activity_list'   => 'イベント管理',
-        'winning_records' => '紅包ウォール当選記録',
+        'winning_records' => '紅包当選記録',
     ],
     'action' => [
         'create'           => 'イベント作成',
@@ -152,7 +152,7 @@ return [
         'empty_tip'           => 'イベントがありません。最初の赤封筒ウォールを追加してください。',
         'tooltip_generated'   => 'パケット生成済み',
         'menu_scope'          => 'ベット範囲',
-        'menu_records'        => '紅包ウォール当選記録',
+        'menu_records'        => '紅包当選記録',
         'progress_label'      => '受け取り進捗',
         'slot_unit'           => 'マス',
         'wager_label'         => 'ベット閾値',
