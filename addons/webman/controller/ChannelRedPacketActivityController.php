@@ -1105,7 +1105,7 @@ class ChannelRedPacketActivityController
             $departmentId = Admin::user()->department_id;
 
             $grid->model()
-                ->with(['player', 'activity'])
+                ->with(['player.storeAdmin', 'activity'])
                 ->whereHas('activity', function ($q) use ($departmentId) {
                     $q->where('department_id', $departmentId);
                 })
@@ -1148,6 +1148,13 @@ class ChannelRedPacketActivityController
                 ->width(160)->align('center')->copy();
             $grid->column('player.name', admin_trans('red_packet.record.player_name'))
                 ->width(120)->align('center');
+            $grid->column('player.storeAdmin.nickname', admin_trans('player_delivery_record.fields.store'))
+                ->width(130)->align('center')
+                ->display(function ($val, RedPacketSlot $row) {
+                    $store = $row->player->storeAdmin ?? null;
+                    if (!$store) return '-';
+                    return ($store->nickname ?: $store->username);
+                });
 
             $grid->column('prize_type', admin_trans('red_packet.record.prize_type'))
                 ->width(120)->align('center')
@@ -1211,6 +1218,7 @@ class ChannelRedPacketActivityController
 
             $grid->hideAdd();
             $grid->hideDelete();
+            $grid->hideSelection();
 
             $grid->actions(function (Actions $actions, $row) {
                 $actions->hideDel();
