@@ -496,6 +496,15 @@
           </a-select>
         </a-form-item>
 
+        <!-- 摸獎券提示 -->
+        <a-alert
+          v-if="prizeForm.prize_type === 'lottery_ticket'"
+          type="warning"
+          show-icon
+          style="margin-bottom:16px"
+          :message="trans.ui.lotteryTicketHint"
+        />
+
         <!-- 數值 & 數量（並排） -->
         <a-row :gutter="16">
           <a-col :span="12">
@@ -697,6 +706,15 @@
             <a-select-option value="empty">{{ trans.prizeTypeEmpty }}</a-select-option>
           </a-select>
         </a-form-item>
+
+        <!-- 摸獎券提示 -->
+        <a-alert
+          v-if="injectPrizeForm.prize_type === 'lottery_ticket'"
+          type="warning"
+          show-icon
+          style="margin-bottom:16px"
+          :message="trans.ui.lotteryTicketHint"
+        />
 
         <!-- 數值 & 數量（並排） -->
         <a-row :gutter="16">
@@ -1159,6 +1177,15 @@ export default {
     },
   },
 
+  watch: {
+    'activityForm.wager_per_chance'() {
+      this.autoRefreshDescription();
+    },
+    'activityForm.max_pending_chances'() {
+      this.autoRefreshDescription();
+    },
+  },
+
   mounted() {
     this.loadActivities();
   },
@@ -1273,14 +1300,23 @@ export default {
     },
 
     getDefaultDescription() {
-      const wager = parseFloat(this.activityForm.wager_per_chance) || 0;
+      const wager   = parseFloat(this.activityForm.wager_per_chance) || 0;
+      const maxPend = parseInt(this.activityForm.max_pending_chances) || 0;
+
       const wagerLine = wager > 0
         ? `活動期間，每消費滿 ${wager} 元打碼，即可獲得 1 次抽取紅包的機會，機會累積不清零。`
         : '活動期間，由工作人員依活動規則手動發放抽取紅包的機會。';
+
+      const pendingLine = maxPend > 0
+        ? `每位玩家最多可同時持有 ${maxPend} 次未使用機會，超過上限後新獲得的機會將不再累積，請把握機會及時領取！`
+        : '未使用機會無上限，可持續累積。';
+
       return `🧧 紅包牆活動玩法說明
 
 【參與方式】
 ${wagerLine}
+
+${pendingLine}
 
 【領取流程】
 獲得機會後，前往紅包牆點擊任意紅包格即可領取，每格先到先得。機會有效期至活動結束為止。
@@ -1288,7 +1324,7 @@ ${wagerLine}
 【獎品種類】
 • 🎮 遊戲餘額 — 立即入帳，可繼續暢玩使用
 • ⭐ 積分 — 累積可至積分商城兌換獎品或優惠
-• 🎟 摸獎券 — 可參與定期大型摸獎活動抽好禮
+• 🎟 摸獎券 — 系統自動綁定當時門店進行中的摸獎券活動，可參與大型摸獎抽好禮
 • 🎁 實體獎品 — 請出示憑證至指定地點或聯繫客服安排領取
 • 🧧 感謝參與 — 感謝您的熱情，請繼續努力加油！
 
@@ -1300,6 +1336,13 @@ ${wagerLine}
 
     fillDefaultDescription() {
       this.activityForm.description = this.getDefaultDescription();
+    },
+
+    autoRefreshDescription() {
+      const desc = (this.activityForm.description || '').trim();
+      if (!desc || desc.startsWith('🧧 紅包牆活動玩法說明')) {
+        this.activityForm.description = this.getDefaultDescription();
+      }
     },
 
     generateTooltip(record) {

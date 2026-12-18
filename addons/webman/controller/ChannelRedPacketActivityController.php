@@ -195,6 +195,7 @@ class ChannelRedPacketActivityController
                 'prizeImageLabel'    => $t('ui.prize_image_label'),
                 'prizeImageBtn'      => $t('ui.prize_image_btn'),
                 'prizeImageHint'     => $t('ui.prize_image_hint'),
+                'lotteryTicketHint'  => $t('ui.lottery_ticket_hint'),
                 'scopeTitle'         => $t('ui.scope_title'),
                 'scopeAlert'         => $t('ui.scope_alert'),
                 'scopeDeptTitle'     => $t('ui.scope_dept_title'),

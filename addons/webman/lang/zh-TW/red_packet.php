@@ -188,6 +188,7 @@ return [
         'prize_image_label'   => '禮品圖片',
         'prize_image_btn'     => '選擇禮品圖片',
         'prize_image_hint'    => '支援 JPG / PNG，5MB 以內',
+        'lottery_ticket_hint' => '注意：玩家領取摸獎券時，系統會自動綁定當時門店內「進行中」的摸獎券活動。若領取當下無進行中的活動，摸獎券將不會發放，請確保紅包活動期間有對應的摸獎券活動正在進行。',
         'scope_title'         => '打碼來源範圍設定',
         'scope_alert'         => '不勾選任何選項，表示該維度不限制。勾選後只有符合條件的打碼才會累積紅包機會。',
         'scope_dept_title'    => '參與門店',

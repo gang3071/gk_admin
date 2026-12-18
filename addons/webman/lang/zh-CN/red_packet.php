@@ -188,6 +188,7 @@ return [
         'prize_image_label'   => '礼品图片',
         'prize_image_btn'     => '选择礼品图片',
         'prize_image_hint'    => '支持 JPG / PNG，5MB 以内',
+        'lottery_ticket_hint' => '注意：玩家领取摸奖券时，系统会自动绑定当时门店内「进行中」的摸奖券活动。若领取当下无进行中的活动，摸奖券将不会发放，请确保红包活动期间有对应的摸奖券活动正在进行。',
         'scope_title'         => '打码来源范围设定',
         'scope_alert'         => '不勾选任何选项，表示该维度不限制。勾选后只有符合条件的打码才会累积红包机会。',
         'scope_dept_title'    => '参与门店',
