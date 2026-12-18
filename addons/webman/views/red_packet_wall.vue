@@ -1694,14 +1694,17 @@ ${pendingLine}
         if (res.code === 200) {
           this.$message.success(this.trans.msgInjectSuccess);
           this.injectPrizeModalVisible = false;
-          // 清除快取，讓展開面板重新從 slot 資料載入正確分佈
+          // 清除快取，重新載入活動與獎品配置
           const aid = this.injectPrizeActivityId;
           if (this.prizeConfigs[aid]) {
             const updated = { ...this.prizeConfigs };
             delete updated[aid];
             this.prizeConfigs = updated;
           }
-          this.loadActivities();
+          await this.loadActivities();
+          if (this.expandedCardId === aid) {
+            await this.loadPrizeConfigs(aid);
+          }
         } else {
           this.$message.error(res.message);
         }
