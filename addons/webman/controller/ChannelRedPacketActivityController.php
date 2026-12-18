@@ -1099,7 +1099,9 @@ class ChannelRedPacketActivityController
      */
     public function records(): Grid
     {
-        return Grid::create(new RedPacketSlot(), function (Grid $grid) {
+        $storeOptions = $this->storeOptions();
+
+        return Grid::create(new RedPacketSlot(), function (Grid $grid) use ($storeOptions) {
             $departmentId = Admin::user()->department_id;
 
             $grid->model()
@@ -1131,6 +1133,11 @@ class ChannelRedPacketActivityController
             $allowedPrizeTypes = ['balance', 'points', 'lottery_ticket', 'physical', 'empty'];
             if (!empty($filter['prize_type']) && in_array($filter['prize_type'], $allowedPrizeTypes, true)) {
                 $grid->model()->where('prize_type', $filter['prize_type']);
+            }
+            if (!empty($filter['store_id'])) {
+                $grid->model()->whereHas('player', function ($q) use ($filter) {
+                    $q->where('store_admin_id', $filter['store_id']);
+                });
             }
 
             $grid->column('id', 'ID')->width(80);
@@ -1177,7 +1184,7 @@ class ChannelRedPacketActivityController
                         : Tag::create(admin_trans('red_packet.record.pending'))->color('warning');
                 });
 
-            $grid->filter(function (Filter $filter) {
+            $grid->filter(function (Filter $filter) use ($storeOptions) {
                 $filter->like()->text('player_uuid')
                     ->placeholder(admin_trans('red_packet.placeholder.player_uuid'));
                 $filter->like()->text('activity_name')
@@ -1191,11 +1198,19 @@ class ChannelRedPacketActivityController
                         'physical'       => admin_trans('red_packet.prize.type_physical'),
                         'empty'          => admin_trans('red_packet.prize.type_empty'),
                     ]);
+                if (!empty($storeOptions)) {
+                    $filter->eq()->select('store_id')
+                        ->showSearch()
+                        ->style(['width' => '200px'])
+                        ->dropdownMatchSelectWidth()
+                        ->placeholder(admin_trans('player_delivery_record.fields.store'))
+                        ->options($storeOptions);
+                }
             });
             $grid->expandFilter(false);
 
             $grid->hideAdd();
-            $grid->hideDeleteSelection();
+            $grid->hideDelete();
 
             $grid->actions(function (Actions $actions, $row) {
                 $actions->hideDel();
@@ -1517,5 +1532,20 @@ class ChannelRedPacketActivityController
             Log::error('[RedPacket] uploadImage error', ['error' => $e->getMessage()]);
             return Response::success([], $e->getMessage(), 500);
         }
+    }
+
+    private function storeOptions(): array
+    {
+        $admin = Admin::user();
+        return AdminUser::query()
+            ->where('type', AdminUser::TYPE_STORE)
+            ->where('department_id', $admin->department_id)
+            ->orderBy('id', 'desc')
+            ->get(['id', 'nickname', 'username'])
+            ->mapWithKeys(function ($store) {
+                $label = ($store->nickname ?: $store->username) . " ({$store->username})";
+                return [$store->id => $label];
+            })
+            ->toArray();
     }
 }
