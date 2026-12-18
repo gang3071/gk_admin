@@ -378,7 +378,7 @@
         <!-- 打碼門檻 & 格子總數（並排） -->
         <a-row :gutter="16">
           <a-col :span="12">
-            <a-form-item :label="trans.fieldWagerPerChance">
+            <a-form-item :label="trans.fieldWagerPerChance" required>
               <a-input-number
                 v-model:value="activityForm.wager_per_chance"
                 :min="0"
@@ -428,6 +428,7 @@
                 style="width:100%"
                 :placeholder="trans.ui.startPlaceholder"
               />
+              <div class="field-hint">{{ trans.ui.wagerTimeStartHint }}</div>
             </a-form-item>
           </a-col>
           <a-col :span="12">
@@ -440,6 +441,7 @@
                 style="width:100%"
                 :placeholder="trans.ui.endPlaceholder"
               />
+              <div class="field-hint">{{ trans.ui.wagerTimeEndHint }}</div>
             </a-form-item>
           </a-col>
         </a-row>
@@ -1235,6 +1237,18 @@ export default {
         this.$message.error(this.trans.errNameRequired);
         return;
       }
+      if (this.activityForm.wager_per_chance === null || this.activityForm.wager_per_chance === undefined || this.activityForm.wager_per_chance === '') {
+        this.$message.error(this.trans.errWagerRequired);
+        return;
+      }
+      if (!this.activityForm.total_slots || this.activityForm.total_slots < 1) {
+        this.$message.error(this.trans.errTotalSlotsMin);
+        return;
+      }
+      if (this.activityForm.start_at && this.activityForm.end_at && this.activityForm.end_at <= this.activityForm.start_at) {
+        this.$message.error(this.trans.errEndBeforeStart);
+        return;
+      }
       this.activitySaving = true;
       try {
         const res = await this.$request({
@@ -1481,6 +1495,15 @@ ${pendingLine}
     },
 
     async submitPrize() {
+      const needValue = ['balance', 'points', 'lottery_ticket'].includes(this.prizeForm.prize_type);
+      if (needValue && (!this.prizeForm.prize_value || this.prizeForm.prize_value <= 0)) {
+        this.$message.error(this.trans.errPrizeValueRequired);
+        return;
+      }
+      if (!this.prizeForm.quantity || this.prizeForm.quantity < 1) {
+        this.$message.error(this.trans.errPrizeQtyRequired);
+        return;
+      }
       this.prizeSaving = true;
       try {
         const res = await this.$request({
