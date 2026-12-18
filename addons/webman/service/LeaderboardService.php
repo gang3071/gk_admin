@@ -815,11 +815,13 @@ class LeaderboardService
         $ts = $now->format('Y-m-d H:i:s');
 
         // 兩條路徑都把發放資訊落到 entry：誰在什麼方式下把這筆變成待領取
+        // grant_time=發放時間（本次發放動作）；granted_at 是玩家領取時間，由領取流程寫入
         $grantInfo = [
             'grant_status'    => LeaderboardEntry::GRANT_STATUS_CLAIMABLE,
             'grant_way'       => $grantWay,
             'grant_admin_id'  => $grantAdminId,
             'grant_ip'        => $grantIp,
+            'grant_time'      => $ts,
             'updated_at'      => $ts,
         ];
 

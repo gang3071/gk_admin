@@ -11,7 +11,8 @@ return [
         'score' => 'Score',
         'prize_amount' => 'Prize Amount',
         'grant_status' => 'Distribution Status',
-        'granted_at' => 'Distributed At',
+        'granted_at' => 'Claimed At',
+        'grant_time' => 'Distributed At',
         'grant_way' => 'Distribution Method',
         'grant_admin_id' => 'Distributed By',
         'grant_ip' => 'Distribution IP',
@@ -29,8 +30,8 @@ return [
         2 => 'Manual'
     ],
     'granted_at' => [
-        'start' => 'Distribution Start Time',
-        'end' => 'Distribution End Time'
+        'start' => 'Claim Start Time',
+        'end' => 'Claim End Time'
     ],
     'buttonGrant' => 'Distribute Reward',
     'confirmGrant' => 'Confirm Distributing Leaderboard Reward?',

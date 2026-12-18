@@ -241,6 +241,7 @@ class StoreLeaderboardController
 
                     return Html::create()->content([$tag]);
                 });
+            $grid->column('grant_time', admin_trans('leaderboard_entry.fields.grant_time'))->align('center');
             $grid->column('granted_at', admin_trans('leaderboard_entry.fields.granted_at'))->align('center');
             $grid->column('grant_way', admin_trans('leaderboard_entry.fields.grant_way'))->align('center')
                 ->display(function ($value) {
