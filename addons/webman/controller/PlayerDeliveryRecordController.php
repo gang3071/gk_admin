@@ -420,6 +420,7 @@ class PlayerDeliveryRecordController
                         'retry_refund' => admin_trans('message.target.retry_refund'),
                         'leaderboard_reward' => admin_trans('message.target.leaderboard_reward'),
                         'reverse_children_cashback' => admin_trans('message.target.reverse_children_cashback'),
+                        'red_packet' => admin_trans('message.target.red_packet'),
                     ]);
                 $filter->select('search_type')
                     ->showSearch()
