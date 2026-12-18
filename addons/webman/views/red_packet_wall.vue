@@ -1711,6 +1711,7 @@ ${pendingLine}
             prize_type:  form.prize_type,
             prize_value: form.prize_value,
             prize_name:  form.prize_name,
+            prize_image: form.prize_image || '',
             quantity:    form.quantity,
           },
         });
