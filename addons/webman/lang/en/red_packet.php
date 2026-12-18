@@ -4,14 +4,14 @@ return [
     'title' => [
         'main'         => 'Red Packet Wall',
         'activity'     => 'Activity Management',
-        'records'      => 'Winning Records',
+        'records'      => 'Red Packet Winning Records',
         'prize_config' => 'Prize Configuration',
         'wager_scope'  => 'Wager Source Scope',
         'slot_preview' => 'Red Packet Wall Preview',
     ],
     'menu' => [
         'activity_list'   => 'Activity Management',
-        'winning_records' => 'Winning Records',
+        'winning_records' => 'Red Packet Winning Records',
     ],
     'action' => [
         'create'           => 'Create Activity',
@@ -152,7 +152,7 @@ return [
         'empty_tip'           => 'No activities yet. Add the first Red Packet Wall activity.',
         'tooltip_generated'   => 'Packets generated',
         'menu_scope'          => 'Wager Scope',
-        'menu_records'        => 'Win Records',
+        'menu_records'        => 'Red Packet Win Records',
         'progress_label'      => 'Claim Progress',
         'slot_unit'           => 'slots',
         'wager_label'         => 'Wager Threshold',

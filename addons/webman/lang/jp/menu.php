@@ -326,7 +326,7 @@ return [
         // 紅包壁管理
         'red_packet_manage' => '紅包壁管理',
         'red_packet_activity_list' => 'アクティビティ管理',
-        'red_packet_winning_records' => '当選記録',
+        'red_packet_winning_records' => '紅包ウォール当選記録',
         // 店舗紅包壁
         'store_red_packet_records' => '当選記録',
         // ランキング

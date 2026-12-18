@@ -326,7 +326,7 @@ return [
         // 红包墙管理
         'red_packet_manage' => '红包墙管理',
         'red_packet_activity_list' => '活动管理',
-        'red_packet_winning_records' => '中奖记录',
+        'red_packet_winning_records' => '红包墙中奖记录',
         // 店家后台红包墙
         'store_red_packet_records' => '中奖记录',
         // 排行榜

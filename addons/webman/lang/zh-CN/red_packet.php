@@ -4,14 +4,14 @@ return [
     'title' => [
         'main'         => '红包墙',
         'activity'     => '活动管理',
-        'records'      => '中奖记录',
+        'records'      => '红包墙中奖记录',
         'prize_config' => '奖品配置',
         'wager_scope'  => '打码来源范围',
         'slot_preview' => '红包墙预览',
     ],
     'menu' => [
         'activity_list'   => '活动管理',
-        'winning_records' => '中奖记录',
+        'winning_records' => '红包墙中奖记录',
     ],
     'action' => [
         'create'              => '新增活动',
@@ -152,7 +152,7 @@ return [
         'empty_tip'           => '暂无活动，请新增第一个红包墙活动',
         'tooltip_generated'   => '红包已生成',
         'menu_scope'          => '打码范围',
-        'menu_records'        => '中奖记录',
+        'menu_records'        => '红包墙中奖记录',
         'progress_label'      => '领取进度',
         'slot_unit'           => '格',
         'wager_label'         => '打码门槛',
