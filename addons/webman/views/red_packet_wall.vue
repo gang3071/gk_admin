@@ -700,12 +700,8 @@
 
         <!-- 數值 & 數量（並排） -->
         <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item
-              v-if="!['physical','empty'].includes(injectPrizeForm.prize_type)"
-              :label="trans.ui.prizeValueLabel"
-              required
-            >
+          <a-col v-if="!['physical','empty'].includes(injectPrizeForm.prize_type)" :span="12">
+            <a-form-item :label="trans.ui.prizeValueLabel" required>
               <a-input-number
                 v-model:value="injectPrizeForm.prize_value"
                 :min="1"
@@ -714,7 +710,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="12">
+          <a-col :span="['physical','empty'].includes(injectPrizeForm.prize_type) ? 24 : 12">
             <a-form-item :label="trans.ui.prizeQtyLabel" required>
               <a-input-number v-model:value="injectPrizeForm.quantity" :min="1" :max="1000" style="width:100%" addon-after="格" />
             </a-form-item>
