@@ -502,8 +502,8 @@
             <a-form-item v-if="prizeForm.prize_type !== 'empty'" :label="trans.ui.prizeValueLabel" required>
               <a-input-number
                 v-model:value="prizeForm.prize_value"
-                :min="0"
-                :precision="2"
+                :min="1"
+                :precision="0"
                 style="width:100%"
                 :addon-after="prizeValueUnit"
               />
@@ -708,8 +708,8 @@
             >
               <a-input-number
                 v-model:value="injectPrizeForm.prize_value"
-                :min="0.01"
-                :precision="2"
+                :min="1"
+                :precision="0"
                 style="width:100%"
               />
             </a-form-item>
