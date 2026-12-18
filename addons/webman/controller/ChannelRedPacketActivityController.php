@@ -905,7 +905,7 @@ class ChannelRedPacketActivityController
             ->select(
                 'prize_type',
                 Db::raw('COUNT(*) as total_count'),
-                Db::raw("SUM(CASE WHEN status = {$available} THEN 1 ELSE 0 END) as available_count")
+                Db::raw("SUM(CASE WHEN status = '{$available}' THEN 1 ELSE 0 END) as available_count")
             )
             ->groupBy('prize_type')
             ->get()
