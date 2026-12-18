@@ -984,7 +984,7 @@ class ChannelRedPacketActivityController
             }
             if ($activity->status === RedPacketActivity::STATUS_ENDED) {
                 Db::rollBack();
-                return Response::success([], admin_trans('red_packet.message.already_ended'));
+                return Response::success([], admin_trans('red_packet.message.already_ended'), 400);
             }
 
             $activity->status = RedPacketActivity::STATUS_ENDED;
