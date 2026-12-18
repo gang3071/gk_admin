@@ -180,6 +180,7 @@ class ChannelLotteryTicketActivityController
             'pleaseInputTicket' => admin_trans('lottery_ticket.message.please_input_ticket'),
             'ticketMust6Digits' => admin_trans('lottery_ticket.message.ticket_must_6_digits'),
             'distributeHint' => admin_trans('lottery_ticket.message.distribute_hint'),
+            'only90DaysHint' => admin_trans('lottery_ticket.message.only_90_days_hint'),
 
             // 帮助文本
             'coverImageHelp' => admin_trans('lottery_ticket.help.cover_image'),

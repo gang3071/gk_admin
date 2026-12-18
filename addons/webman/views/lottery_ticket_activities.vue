@@ -35,6 +35,15 @@
       </a-space>
     </div>
 
+    <!-- 90天提醒 -->
+    <a-alert
+        :message="trans.only90DaysHint"
+        type="info"
+        show-icon
+        style="margin-top: 12px;"
+        banner
+    />
+
     <!-- 載入狀態 -->
     <div v-if="loading && !activities.length" class="loading-container">
       <a-spin size="large"/>

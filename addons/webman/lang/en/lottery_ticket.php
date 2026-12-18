@@ -312,6 +312,7 @@ return [
         'award_hint' => 'Please enter winning ticket number, the system will automatically identify the prize level and award rewards',
         'drawing_started' => 'Drawing started, entered drawing phase',
         'activity_ended' => 'Activity ended',
+        'only_90_days_hint' => 'Only activities created within the last 90 days are shown',
     ],
 
     // 错误信息
