@@ -11,7 +11,8 @@ return [
         'score' => '分数',
         'prize_amount' => '奖金',
         'grant_status' => '发放状态',
-        'granted_at' => '发放时间',
+        'granted_at' => '领取时间',
+        'grant_time' => '发放时间',
         'grant_way' => '发放方式',
         'grant_admin_id' => '发放人',
         'grant_ip' => '发放IP',
@@ -29,8 +30,8 @@ return [
         2 => '手动发放'
     ],
     'granted_at' => [
-        'start' => '发放开始时间',
-        'end' => '发放结束时间'
+        'start' => '领取开始时间',
+        'end' => '领取结束时间'
     ],
     'buttonGrant' => '发放奖励',
     'confirmGrant' => '确定发放排行榜奖励？',

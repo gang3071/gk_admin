@@ -11,7 +11,8 @@ return [
         'score' => 'スコア',
         'prize_amount' => '賞金',
         'grant_status' => '付与状態',
-        'granted_at' => '付与時間',
+        'granted_at' => '受取時間',
+        'grant_time' => '付与時間',
         'grant_way' => '付与方法',
         'grant_admin_id' => '付与者',
         'grant_ip' => '付与IP',
@@ -29,8 +30,8 @@ return [
         2 => '手動付与'
     ],
     'granted_at' => [
-        'start' => '付与開始時間',
-        'end' => '付与終了時間'
+        'start' => '受取開始時間',
+        'end' => '受取終了時間'
     ],
     'buttonGrant' => '報酬を配布',
     'confirmGrant' => 'ランキング報酬を配布しますか？',
