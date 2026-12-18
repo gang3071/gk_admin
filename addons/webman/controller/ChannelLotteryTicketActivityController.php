@@ -248,9 +248,8 @@ class ChannelLotteryTicketActivityController
 
         $query = LotteryTicketActivity::where('department_id', $departmentId);
 
-        // ✅ 只显示30天内的活动（created_at 在最近30天内）
-        $thirtyDaysAgo = date('Y-m-d H:i:s', strtotime('-30 days'));
-        $query->where('created_at', '>=', $thirtyDaysAgo);
+        // 只显示90天内的活动
+        $query->where('created_at', '>=', date('Y-m-d H:i:s', strtotime('-90 days')));
 
         // 状态筛选（支持数字状态值和字符串值）
         if ($status !== 'all' && $status !== null) {
