@@ -94,6 +94,14 @@ class StoreRedPacketController
             $grid->column('prize_name', admin_trans('red_packet.record.prize_name'))->width(150);
             $grid->column('claimed_at', admin_trans('red_packet.record.claimed_at'))
                 ->width(160)->align('center');
+            $grid->column('physical_delivered', admin_trans('red_packet.record.physical_delivered'))
+                ->width(100)->align('center')
+                ->display(function ($val, RedPacketSlot $row) {
+                    if ($row->prize_type !== 'physical') return '-';
+                    return $val
+                        ? Tag::create(admin_trans('red_packet.record.delivered'))->color('success')
+                        : Tag::create(admin_trans('red_packet.record.pending'))->color('warning');
+                });
 
             $grid->filter(function (Filter $filter) {
                 $filter->like()->text('player_uuid')
@@ -114,7 +122,8 @@ class StoreRedPacketController
 
             // 門店唯讀：所有操作隱藏
             $grid->hideAdd();
-            $grid->hideDeleteSelection();
+            $grid->hideDelete();
+            $grid->hideSelection();
             $grid->actions(function (Actions $actions) {
                 $actions->hideDel();
                 $actions->hideEdit();

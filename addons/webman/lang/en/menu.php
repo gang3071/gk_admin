@@ -320,7 +320,7 @@ return [
         'red_packet_activity_list' => 'Activity Management',
         'red_packet_winning_records' => 'Red Packet Records',
         // Store Red Packet Wall
-        'store_red_packet_records' => 'Winning Records',
+        'store_red_packet_records' => 'Red Packet Records',
         // Leaderboard
         'leaderboard' => 'Leaderboard',
         // Vendor Report

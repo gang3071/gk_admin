@@ -328,7 +328,7 @@ return [
         'red_packet_activity_list' => 'アクティビティ管理',
         'red_packet_winning_records' => '紅包当選記録',
         // 店舗紅包壁
-        'store_red_packet_records' => '当選記録',
+        'store_red_packet_records' => '紅包当選記録',
         // ランキング
         'leaderboard' => 'ランキング',
         // ベンダーデータレポート

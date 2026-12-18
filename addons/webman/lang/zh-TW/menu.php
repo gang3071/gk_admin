@@ -325,7 +325,7 @@ return [
         'red_packet_activity_list' => '活動管理',
         'red_packet_winning_records' => '紅包中獎記錄',
         // 門店後台紅包牆
-        'store_red_packet_records' => '中獎記錄',
+        'store_red_packet_records' => '紅包中獎記錄',
         // 排行榜
         'leaderboard' => '排行榜',
         // 廠商數據報表
