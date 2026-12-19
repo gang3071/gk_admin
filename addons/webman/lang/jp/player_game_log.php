@@ -48,7 +48,7 @@ return [
         'total_game_amount' => '総ゲームポイント',
         'total_open_point' => '総上分',
         'total_wash_point' => '総下分',
-        'total_gift_point' => '総チップポイント',
+        'total_gift_point' => '総開贈',
         'total_pressure' => '総圧力',
         'total_score' => '合計スコア',
         'total_turn_point' => '合計ターン数',

@@ -10,7 +10,7 @@ return [
         'total_amount' => 'プレイヤーの損益',
         'open_point' => 'マシンポイント',
         'wash_point' => 'マシンポイント',
-        'total_point' => 'マシン損益',
+        'total_point' => '実際の損益',
         'total_lottery_amount' => '彩金点数',
         'total_activity_amount' => 'アクティビティポイント',
         'odds' => '比率',

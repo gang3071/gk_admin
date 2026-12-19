@@ -3109,8 +3109,8 @@ class ChannelIndexController
                         ->where('player_game_log.created_at', '>', $startTime)
                         ->where('player_game_log.created_at', '<=', $endTime)
                         ->selectRaw('
-                            COALESCE(SUM(player_game_log.open_point), 0) as total_open_point,
-                            COALESCE(SUM(player_game_log.wash_point), 0) as total_wash_point,
+                            COALESCE(SUM(CASE WHEN player_game_log.action = 1 THEN ABS(player_game_log.game_amount) ELSE 0 END), 0) as total_open_point,
+                            COALESCE(SUM(CASE WHEN player_game_log.action != 1 THEN ABS(player_game_log.game_amount) ELSE 0 END), 0) as total_wash_point,
                             COALESCE(SUM(player_game_log.pressure), 0) as total_pressure,
                             COALESCE(SUM(player_game_log.score), 0) as total_score
                         ')
@@ -4790,8 +4790,8 @@ class ChannelIndexController
             ->selectRaw('
                 machine_id,
                 type,
-                COALESCE(SUM(open_point), 0) as open_point,
-                COALESCE(SUM(wash_point), 0) as wash_point,
+                COALESCE(SUM(CASE WHEN action = 1 THEN ABS(game_amount) ELSE 0 END), 0) as open_point,
+                COALESCE(SUM(CASE WHEN action != 1 THEN ABS(game_amount) ELSE 0 END), 0) as wash_point,
                 COALESCE(SUM(pressure), 0) as pressure,
                 COALESCE(SUM(chip_amount), 0) as chip_amount,
                 COALESCE(SUM(score), 0) as score

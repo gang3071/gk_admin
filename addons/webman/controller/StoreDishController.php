@@ -7,7 +7,6 @@ use addons\webman\form\MyEditor;
 use addons\webman\model\DishCategory;
 use ExAdmin\ui\component\common\Html;
 use ExAdmin\ui\component\form\Form;
-use ExAdmin\ui\component\grid\grid\Actions;
 use ExAdmin\ui\component\grid\grid\Filter;
 use ExAdmin\ui\component\grid\grid\Grid;
 use ExAdmin\ui\component\grid\image\Image;
@@ -82,10 +81,6 @@ class StoreDishController
             $grid->sortInput('sort', admin_trans('dish.fields.sort'))->align('center');
             $grid->column('top', admin_trans('dish.fields.top'))->align('center')->switch();
             $grid->column('status', admin_trans('dish.fields.status'))->align('center')->switch();
-
-            $grid->actions(function (Actions $actions) {
-                $actions->hideDel();
-            });
 
             $grid->setForm()->modal($this->form());
         });

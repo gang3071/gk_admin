@@ -696,7 +696,7 @@ class ShiftReportExporter extends Excel
         $reportSheet->setTitle(admin_trans('shift_handover.machine_report_sheet_title'));
 
         // 斯洛类型列定义（全部列；押分栏取 pressure，自动交班已按斯洛口径写好）
-        // 小計 = 上分 - 下分 - 彩金
+        // 小計 = 上點 - 下點 - 彩金
         $slotColumns = [
             'machine_code' => admin_trans('shift_handover.machine_code'),
             'machine_name' => admin_trans('shift_handover.machine_name'),

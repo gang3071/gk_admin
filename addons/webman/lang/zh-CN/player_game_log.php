@@ -46,9 +46,9 @@ return [
     ],
     'total_data' => [
         'total_game_amount' => '总游戏点',
-        'total_open_point' => '总上分',
-        'total_wash_point' => '总下分',
-        'total_gift_point' => '总打赏点数',
+        'total_open_point' => '总上點',
+        'total_wash_point' => '总下點',
+        'total_gift_point' => '总开赠',
         'total_pressure' => '总押分',
         'total_score' => '总得分',
         'total_turn_point' => '总转数',

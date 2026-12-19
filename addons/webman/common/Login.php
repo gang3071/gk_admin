@@ -789,8 +789,8 @@ class Login extends LoginAbstract
                 $diffTotal = floatval($rows->sum('total_diff'));
                 $totalActivityAmount = floatval($rows->sum('activity_amount'));
                 $totalLotteryAmount = floatval($rows->sum('lottery_amount'));
-                // 实际盈亏不扣彩金（彩金走独立彩池），与列表「机台盈亏」口径一致
-                $totalActualWinLoss = ($totalAmount + $totalActivityAmount) * -1;
+                // 实际盈亏 = (上点 - 下点) - 活动点数 - 彩金
+                $totalActualWinLoss = ($totalAmount + $totalActivityAmount) * -1 - $totalLotteryAmount;
                 $data = [
                     [
                         'title' => admin_trans('machine_report.open_amount_total'),
