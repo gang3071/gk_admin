@@ -10,7 +10,7 @@ return [
         'total_amount' => 'Player profit and loss',
         'open_point' => 'Machine point',
         'wash_point' => 'Machine point',
-        'total_point' => 'Machine profit and loss',
+        'total_point' => 'Actual profit and loss',
         'total_lottery_amount' => 'Bonus points',
         'total_activity_amount' => 'Activity Points',
         'odds' => 'ratio',

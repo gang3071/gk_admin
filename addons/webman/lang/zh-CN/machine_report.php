@@ -10,7 +10,7 @@ return [
         'total_amount' => '玩家盈亏',
         'open_point' => '机台上分',
         'wash_point' => '机台下分',
-        'total_point' => '机台盈亏',
+        'total_point' => '实际盈亏',
         'total_lottery_amount' => '彩金点数',
         'total_activity_amount' => '活动点数',
         'odds' => '比值',

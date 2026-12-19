@@ -49,7 +49,7 @@ return [
         'total_game_amount' => 'Total game points',
         'total_open_point' => 'Total open points',
         'total_wash_point' => 'Total wash points',
-        'total_gift_point' => 'Total gift points',
+        'total_gift_point' => 'Total open gifts',
         'total_pressure' => 'Total pressure',
         'total_score' => 'Total score',
         'total_turn_point' => 'Total number of turns',

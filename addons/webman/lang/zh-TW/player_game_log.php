@@ -46,9 +46,9 @@ return [
     ],
     'total_data' => [
         'total_game_amount' => '總遊戲點',
-        'total_open_point' => '總上分',
-        'total_wash_point' => '總下分',
-        'total_gift_point' => '總打賞點數',
+        'total_open_point' => '總上點',
+        'total_wash_point' => '總下點',
+        'total_gift_point' => '總開贈',
         'total_pressure' => '總押分',
         'total_score' => '總得分',
         'total_turn_point' => '總轉數',

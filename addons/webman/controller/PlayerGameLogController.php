@@ -968,8 +968,8 @@ class PlayerGameLogController
         $openAction = PlayerGameLog::ACTION_OPEN;
         $totalData = $query->selectRaw("
                 sum(CASE WHEN action = {$openAction} THEN -ABS(game_amount) ELSE game_amount END) as total_game_amount,
-                sum(open_point) as total_open_point,
-                sum(wash_point) as total_wash_point,
+                sum(CASE WHEN action = {$openAction} THEN ABS(game_amount) ELSE 0 END) as total_open_point,
+                sum(CASE WHEN action != {$openAction} THEN ABS(game_amount) ELSE 0 END) as total_wash_point,
                 sum(gift_point) as total_gift_point,
                 sum(pressure) as total_pressure,
                 sum(score) as total_score,
