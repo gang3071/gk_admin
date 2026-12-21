@@ -589,7 +589,7 @@
 
       <!-- 門店 -->
       <div class="scope-title" style="margin-bottom:8px">
-        <home-outlined style="margin-right:6px" /> {{ trans.ui.scopeDeptTitle }}
+        <home-outlined style="margin-right:6px" /> {{ trans.ui.scopeDeptTitle }}<span style="color:#ff4d4f;margin-left:2px">*</span>
         <span class="scope-hint">（{{ trans.ui.scopeDeptHint }}）</span>
       </div>
       <a-alert
@@ -615,7 +615,7 @@
 
       <!-- 打碼來源 -->
       <div class="scope-title" style="margin-bottom:12px">
-        <control-outlined style="margin-right:6px" /> {{ trans.ui.scopeSourceTitle }}
+        <control-outlined style="margin-right:6px" /> {{ trans.ui.scopeSourceTitle }}<span style="color:#ff4d4f;margin-left:2px">*</span>
         <span class="scope-hint">（{{ trans.ui.scopeSourceHint }}）</span>
       </div>
       <a-row :gutter="16">
@@ -1707,6 +1707,14 @@ ${pendingLine}
     },
 
     async submitScopes() {
+      if (!this.scopeDepartmentIds.length) {
+        this.$message.error(this.trans.errScopeDeptRequired);
+        return;
+      }
+      if (!this.scopeMachineIds.length && !this.scopePlatformIds.length) {
+        this.$message.error(this.trans.errScopeSourceRequired);
+        return;
+      }
       this.scopeSaving = true;
       try {
         const scopes = [

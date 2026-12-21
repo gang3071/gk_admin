@@ -149,6 +149,8 @@ class ChannelRedPacketActivityController
             'errWagerRequired'      => $t('error.wager_per_chance_required'),
             'errTotalSlotsMin'      => $t('error.total_slots_min'),
             'errEndBeforeStart'     => $t('error.end_at_before_start_at'),
+            'errScopeDeptRequired'   => $t('error.scope_dept_required'),
+            'errScopeSourceRequired' => $t('error.scope_source_required'),
             'errPrizeValueRequired' => $t('error.prize_value_required'),
             'errPrizeQtyRequired'   => $t('error.prize_quantity_zero'),
             'phName'                => $t('placeholder.name'),
@@ -1084,6 +1086,25 @@ class ChannelRedPacketActivityController
             if (!isset($scope['ref_id']) || intval($scope['ref_id']) <= 0) {
                 return Response::success([], sprintf(admin_trans('red_packet.error.ref_id_invalid'), $i + 1), 400);
             }
+        }
+
+        // 必填校驗：參與門店至少一間；打碼來源（機台類別 + 遊戲平台）合計至少一個
+        $hasDept   = false;
+        $hasSource = false;
+        foreach ($scopes as $scope) {
+            $type = $scope['scope_type'] ?? '';
+            if ($type === RedPacketWagerScope::TYPE_DEPARTMENT) {
+                $hasDept = true;
+            } elseif ($type === RedPacketWagerScope::TYPE_MACHINE_CATEGORY
+                || $type === RedPacketWagerScope::TYPE_GAME_PLATFORM) {
+                $hasSource = true;
+            }
+        }
+        if (!$hasDept) {
+            return Response::success([], admin_trans('red_packet.error.scope_dept_required'), 400);
+        }
+        if (!$hasSource) {
+            return Response::success([], admin_trans('red_packet.error.scope_source_required'), 400);
         }
 
         Db::beginTransaction();
