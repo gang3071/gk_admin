@@ -295,13 +295,13 @@
               <a-tooltip :title="generateTooltip(activity)">
                 <a-popconfirm
                   :title="trans.confirmGenerate"
-                  :disabled="!!activity.generated_at || getPrizeTotalQty(activity.id) !== activity.total_slots"
+                  :disabled="generateDisabled(activity)"
                   @confirm="doGenerate(activity)"
                 >
                   <a-button
                     type="primary"
                     size="small"
-                    :disabled="!!activity.generated_at || getPrizeTotalQty(activity.id) !== activity.total_slots"
+                    :disabled="generateDisabled(activity)"
                   >
                     <thunderbolt-outlined /> {{ trans.generate }}
                   </a-button>
@@ -1454,8 +1454,22 @@ ${pendingLine}
       }
     },
 
+    // 打碼範圍是否配置完成：至少一間門店 + 至少一個打碼來源（機台類別或遊戲平台）
+    isScopeConfigured(activity) {
+      const depts   = (activity.scope_departments  || []).length;
+      const sources = (activity.scope_machine_cats || []).length + (activity.scope_platforms || []).length;
+      return depts > 0 && sources > 0;
+    },
+
+    generateDisabled(activity) {
+      return !!activity.generated_at
+        || this.getPrizeTotalQty(activity.id) !== activity.total_slots
+        || !this.isScopeConfigured(activity);
+    },
+
     generateTooltip(record) {
       if (record.generated_at) return this.trans.ui.tooltipAlreadyGen;
+      if (!this.isScopeConfigured(record)) return this.trans.ui.tooltipScopeRequired;
       const prizeQty = this.getPrizeTotalQty(record.id);
       if (prizeQty !== record.total_slots) {
         return this.sprintf(this.trans.ui.tooltipQtyMismatch, prizeQty, record.total_slots);

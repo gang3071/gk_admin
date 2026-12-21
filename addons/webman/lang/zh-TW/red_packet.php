@@ -87,6 +87,7 @@ return [
     'message' => [
         'activity_not_found'      => '活動不存在',
         'config_required'         => '請先新增獎品配置',
+        'scope_required'          => '打碼範圍尚未設定完成，請先設定參與門店與打碼來源',
         'quantity_mismatch'       => '獎品數量總和必須等於紅包總數 %d',
         'already_generated'       => '紅包已生成，無法修改獎品配置',
         'generate_duplicate'      => '紅包已生成，無法重複操作',
@@ -228,6 +229,7 @@ return [
         'img_size_error'         => '圖片大小不得超過 5MB',
         'tooltip_already_gen'    => '紅包已生成，無法重複操作',
         'tooltip_qty_mismatch'   => '獎品總數 %d 與機位數 %d 不符，請先補齊獎品配置',
+        'tooltip_scope_required' => '打碼範圍尚未設定，請先設定參與門店與打碼來源',
         'record_total_fmt'       => '共 %d 筆',
         'qty_match'              => '數量符合',
         'unit_balance'           => '元',

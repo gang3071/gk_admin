@@ -87,6 +87,7 @@ return [
     'message' => [
         'activity_not_found'      => 'イベントが見つかりません',
         'config_required'         => '先に賞品設定を追加してください',
+        'scope_required'          => 'ベット範囲が未設定です。先に参加店舗とベット来源を設定してください',
         'quantity_mismatch'       => '賞品数量の合計はパケット総数 %d と一致する必要があります',
         'already_generated'       => '既に生成済みのため賞品設定は変更できません',
         'generate_duplicate'      => '既に生成済みのため、この操作を繰り返すことはできません',
@@ -228,6 +229,7 @@ return [
         'img_size_error'         => '画像サイズは 5MB 以内にしてください',
         'tooltip_already_gen'    => '既に生成済みのため繰り返し操作できません',
         'tooltip_qty_mismatch'   => '賞品合計 %d とマス数 %d が一致しません。先に設定を完成させてください',
+        'tooltip_scope_required' => 'ベット範囲が未設定です。先に参加店舗とベット来源を設定してください',
         'record_total_fmt'       => '合計 %d 件',
         'qty_match'              => '数量一致',
         'unit_balance'           => '円',

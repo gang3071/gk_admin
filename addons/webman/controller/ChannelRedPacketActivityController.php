@@ -238,6 +238,7 @@ class ChannelRedPacketActivityController
                 'imgSizeError'       => $t('ui.img_size_error'),
                 'tooltipAlreadyGen'  => $t('ui.tooltip_already_gen'),
                 'tooltipQtyMismatch' => $t('ui.tooltip_qty_mismatch'),
+                'tooltipScopeRequired' => $t('ui.tooltip_scope_required'),
                 'recordTotalFmt'     => $t('ui.record_total_fmt'),
                 'qtyMatch'           => $t('ui.qty_match'),
                 'unitBalance'            => $t('ui.unit_balance'),
@@ -681,6 +682,17 @@ class ChannelRedPacketActivityController
         $preConfigs = RedPacketPrizeConfig::where('activity_id', $activityId)->get();
         if ($preConfigs->isEmpty()) {
             return Response::success([], admin_trans('red_packet.message.config_required'), 400);
+        }
+
+        // 打碼範圍必填校驗：至少一間參與門店 + 至少一個打碼來源（機台類別或遊戲平台）
+        $scopeDept = RedPacketWagerScope::where('activity_id', $activityId)
+            ->where('scope_type', RedPacketWagerScope::TYPE_DEPARTMENT)
+            ->exists();
+        $scopeSource = RedPacketWagerScope::where('activity_id', $activityId)
+            ->whereIn('scope_type', [RedPacketWagerScope::TYPE_MACHINE_CATEGORY, RedPacketWagerScope::TYPE_GAME_PLATFORM])
+            ->exists();
+        if (!$scopeDept || !$scopeSource) {
+            return Response::success([], admin_trans('red_packet.message.scope_required'), 400);
         }
 
         $now = date('Y-m-d H:i:s');

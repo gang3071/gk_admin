@@ -87,6 +87,7 @@ return [
     'message' => [
         'activity_not_found'      => 'Activity not found',
         'config_required'         => 'Please add prize configuration first',
+        'scope_required'          => 'Wager scope is not configured. Please set participating stores and wager sources first',
         'quantity_mismatch'       => 'Prize quantities must sum to total packets: %d',
         'already_generated'       => 'Packets already generated, prize config cannot be modified',
         'generate_duplicate'      => 'Packets already generated, cannot repeat this operation',
@@ -228,6 +229,7 @@ return [
         'img_size_error'         => 'Image size cannot exceed 5MB',
         'tooltip_already_gen'    => 'Already generated, cannot repeat',
         'tooltip_qty_mismatch'   => 'Prize total %d ≠ slot count %d — please complete the prize config first',
+        'tooltip_scope_required' => 'Wager scope not configured — please set participating stores and wager sources first',
         'record_total_fmt'       => 'Total: %d',
         'qty_match'              => 'Qty OK',
         'unit_balance'           => 'pts',
