@@ -1763,6 +1763,8 @@ ${pendingLine}
         });
         this.$message.success(this.trans.msgSaveScopeSuccess);
         this.scopeModalVisible = false;
+        // 保存後刷新列表，讓卡片上的參與門店／打碼來源即時更新
+        this.loadActivities();
       } catch (e) {
         this.$message.error(e.message || this.trans.ui.opFailed);
       } finally {
