@@ -4845,6 +4845,7 @@ class ChannelIndexController
                 'lottery_amount' => $lotteryAmount,
                 'profit' => (float)bcsub(bcsub($openPoint, $washPoint, 2), $lotteryAmount, 2),
                 'pressure' => $pressure,
+                'chip_amount' => (float)$log->chip_amount,
                 'score' => (float)$log->score,
             ]);
         }
