@@ -1222,6 +1222,12 @@ export default {
     'activityForm.max_pending_chances'() {
       this.autoRefreshDescription();
     },
+    'activityForm.start_at'() {
+      this.autoRefreshDescription();
+    },
+    'activityForm.end_at'() {
+      this.autoRefreshDescription();
+    },
   },
 
   mounted() {
@@ -1392,6 +1398,20 @@ export default {
       const wager   = parseFloat(this.activityForm.wager_per_chance) || 0;
       const maxPend = parseInt(this.activityForm.max_pending_chances) || 0;
 
+      // 打碼起訖時間：表單有填才納入預設說明，兩者皆空則維持原預設文案
+      const start = this.activityForm.start_at ? String(this.activityForm.start_at).slice(0, 16) : '';
+      const end   = this.activityForm.end_at   ? String(this.activityForm.end_at).slice(0, 16)   : '';
+      const timeLine = (start && end) ? `${start} ～ ${end}`
+                    : start           ? `${start} 起`
+                    : end             ? `至 ${end} 止`
+                    : '';
+      const timeSection = timeLine
+        ? `【活動時間】
+${timeLine}
+
+`
+        : '';
+
       const wagerLine = wager > 0
         ? `活動期間，每消費滿 ${wager} 元打碼，即可獲得 1 次抽取紅包的機會，機會累積不清零。`
         : '活動期間，由工作人員依活動規則手動發放抽取紅包的機會。';
@@ -1402,7 +1422,7 @@ export default {
 
       return `🧧 紅包牆活動玩法說明
 
-【參與方式】
+${timeSection}【參與方式】
 ${wagerLine}
 
 ${pendingLine}

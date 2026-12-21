@@ -146,7 +146,7 @@ return [
     ],
     'confirm' => [
         'delete'              => 'Are you sure to delete this activity?',
-        'generate'            => 'Prize config cannot be changed after generation. Continue?',
+        'generate'            => 'Prize config cannot be changed after generation, and the activity starts immediately. Continue?',
         'end'                 => 'Players will no longer be able to claim packets. End the activity?',
         'mark_delivered'      => 'Confirm mark as delivered?',
         'delete_prize_config' => 'Are you sure to delete this prize configuration?',

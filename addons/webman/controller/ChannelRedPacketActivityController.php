@@ -756,14 +756,10 @@ class ChannelRedPacketActivityController
                 Db::table('red_packet_slot')->insert($rows);
             }
 
-            // 標記為已生成；若 start_at 已過（或未設定）則立即啟用，否則保持草稿等待開始
+            // 標記為已生成並立即啟用活動（不判斷開始時間；start_at 僅決定打碼累積起點）
             // 不再做渠道層級衝突攔截——不同門店可同時有不同活動；衝突由 saveWagerScopes() 在門店 scope 層級管理
             $activity->generated_at = $now;
-            $newStatus = (!$activity->start_at || $activity->start_at <= $now)
-                ? RedPacketActivity::STATUS_ACTIVE
-                : RedPacketActivity::STATUS_DRAFT;
-
-            $activity->status = $newStatus;
+            $activity->status = RedPacketActivity::STATUS_ACTIVE;
             $activity->save();
 
             Db::commit();
