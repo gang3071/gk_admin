@@ -116,8 +116,9 @@ update_dependencies.bat
 verify_mongodb_cleanup.sh
 verify_mongodb_cleanup.bat
 
-# 脚本目录
-/scripts/
+# 脚本目录（忽略目录下所有文件，但可对特定文件加例外）
+/scripts/*
+!/scripts/fix_shift_machine_detail_caliber.php
 
 # ==========================================
 # 临时代码和常量
