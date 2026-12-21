@@ -163,7 +163,7 @@
                   <home-outlined style="margin-right:3px;color:#8c8c8c" />
                   <span style="color:#8c8c8c">{{ trans.ui.scopeDeptLabel }}：</span>
                   <span>
-                    <template v-if="!activity.scope_departments || !activity.scope_departments.length">{{ trans.ui.scopeAllDept }}</template>
+                    <template v-if="!activity.scope_departments || !activity.scope_departments.length">{{ trans.ui.scopeNotSelected }}</template>
                     <template v-else>{{ sprintf(trans.ui.scopeDeptCount, activity.scope_departments.length) }}</template>
                   </span>
                 </span>
@@ -171,7 +171,7 @@
                   <control-outlined style="margin-right:3px;color:#8c8c8c" />
                   <span style="color:#8c8c8c">{{ trans.ui.scopeSourceLabel }}：</span>
                   <span>
-                    <template v-if="(!activity.scope_machine_cats || !activity.scope_machine_cats.length) && (!activity.scope_platforms || !activity.scope_platforms.length)">{{ trans.ui.scopeAllSource }}</template>
+                    <template v-if="(!activity.scope_machine_cats || !activity.scope_machine_cats.length) && (!activity.scope_platforms || !activity.scope_platforms.length)">{{ trans.ui.scopeNotSelected }}</template>
                     <template v-else>{{ sprintf(trans.ui.scopeSourceCount, (activity.scope_machine_cats || []).length + (activity.scope_platforms || []).length) }}</template>
                   </span>
                 </span>
