@@ -436,9 +436,9 @@ class ChannelRedPacketActivityController
                 if (array_key_exists('max_pending_chances', $data)) {
                     $act->max_pending_chances = max(0, (int)$data['max_pending_chances']);
                 }
+                $act->wager_per_chance = $data['wager_per_chance'] ?? $act->wager_per_chance;
                 if (!$act->isGenerated()) {
-                    $act->wager_per_chance = $data['wager_per_chance'] ?? $act->wager_per_chance;
-                    $act->total_slots      = (int)$data['total_slots'];
+                    $act->total_slots = (int)$data['total_slots'];
                 }
                 $act->save();
                 return $act;

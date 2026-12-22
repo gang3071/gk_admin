@@ -384,7 +384,6 @@
                 :min="0"
                 :precision="2"
                 style="width:100%"
-                :disabled="!!editingActivity && !!editingActivity.generated_at"
                 addon-after="元/次"
               />
               <div class="field-hint">{{ trans.ui.wagerZeroHint }}</div>
