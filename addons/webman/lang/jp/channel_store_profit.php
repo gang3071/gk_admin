@@ -32,6 +32,7 @@ return [
         'steel_ball_lottery_amount' => '鋼球宝くじ',
         'activity_total' => 'アクティビティ報酬',
         'lottery_ticket_reward_amount' => '抽選券当選報酬',
+        'red_packet_reward_amount' => '紅包ウォール報酬',
         'electronic_game_bet_amount' => '電子ベット',
         'machine_bet_amount' => 'マシンベット',
         'total_income' => '総収入',
@@ -88,6 +89,7 @@ return [
         'total_profit' => '累計総利益',
         'total_activity' => '総活動ボーナス',
         'total_lottery_ticket_reward' => '総抽選券当選報酬',
+        'total_red_packet_reward' => '総紅包ウォール報酬',
     ],
 
     // ページ集計

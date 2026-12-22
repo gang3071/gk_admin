@@ -317,6 +317,7 @@ class ChannelPlayerDeliveryRecordController
                     case PlayerDeliveryRecord::TYPE_DAMAGE_REBATE:
                     case PlayerDeliveryRecord::TYPE_LOTTERY:
                     case PlayerDeliveryRecord::TYPE_CHILDREN_CASHBACK:
+                    case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD:
                         return Tag::create($translatedText)->color('orange');
                     case PlayerDeliveryRecord::TYPE_GAME_PLATFORM_OUT:
                         /** @var PlayerWalletTransfer $playerWalletTransfer */
@@ -486,6 +487,7 @@ class ChannelPlayerDeliveryRecordController
                         'retry_refund' => admin_trans('message.target.retry_refund'),
                         'leaderboard_reward' => admin_trans('message.target.leaderboard_reward'),
                         'reverse_children_cashback' => admin_trans('message.target.reverse_children_cashback'),
+                        'red_packet' => admin_trans('message.target.red_packet'),
                     ]);
                 $filter->select('search_type')
                     ->showSearch()

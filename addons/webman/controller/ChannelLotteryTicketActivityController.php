@@ -180,6 +180,7 @@ class ChannelLotteryTicketActivityController
             'pleaseInputTicket' => admin_trans('lottery_ticket.message.please_input_ticket'),
             'ticketMust6Digits' => admin_trans('lottery_ticket.message.ticket_must_6_digits'),
             'distributeHint' => admin_trans('lottery_ticket.message.distribute_hint'),
+            'only90DaysHint' => admin_trans('lottery_ticket.message.only_90_days_hint'),
 
             // 帮助文本
             'coverImageHelp' => admin_trans('lottery_ticket.help.cover_image'),
@@ -248,9 +249,8 @@ class ChannelLotteryTicketActivityController
 
         $query = LotteryTicketActivity::where('department_id', $departmentId);
 
-        // ✅ 只显示30天内的活动（created_at 在最近30天内）
-        $thirtyDaysAgo = date('Y-m-d H:i:s', strtotime('-30 days'));
-        $query->where('created_at', '>=', $thirtyDaysAgo);
+        // 只显示90天内的活动
+        $query->where('created_at', '>=', date('Y-m-d H:i:s', strtotime('-90 days')));
 
         // 状态筛选（支持数字状态值和字符串值）
         if ($status !== 'all' && $status !== null) {
@@ -1816,6 +1816,7 @@ class ChannelLotteryTicketActivityController
             'activity' => admin_trans('lottery_ticket.source.activity'),
             'manual' => admin_trans('lottery_ticket.source.manual'),
             'vip_upgrade' => admin_trans('lottery_ticket.source.vip_upgrade'),
+            'red_packet' => admin_trans('lottery_ticket.source.red_packet'),
         ];
         return $map[$source] ?? admin_trans('lottery_ticket.source.unknown');
     }

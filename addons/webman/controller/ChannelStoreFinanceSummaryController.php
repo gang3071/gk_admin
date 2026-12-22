@@ -86,6 +86,7 @@ class ChannelStoreFinanceSummaryController
                         37 => $t('delivery_types.37'),  // VIP每日登录
                         38 => $t('delivery_types.38'),  // 活动外增
                         39 => $t('delivery_types.39'),  // 排行榜奖励
+                        41 => $t('delivery_types.41'),  // 紅包牆獎勵
                     ],
                     'wallet_types' => [
                         // 钱包流水参考：余额变动记录，不计入营收计算
@@ -486,6 +487,7 @@ class ChannelStoreFinanceSummaryController
             PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS,
             PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS,
             PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE,
+            PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,
         ];
 
         $query = PlayerDeliveryRecord::query()
@@ -796,6 +798,7 @@ class ChannelStoreFinanceSummaryController
         $vipDailyLogin    = $welfareData[PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS] ?? 0.0;
         $activityGive     = $welfareData[PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE]         ?? 0.0;
         $lotteryTicket    = $welfareData[PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD] ?? 0.0;
+        $redPacketReward  = $welfareData[PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD]     ?? 0.0;
 
         // 电子游戏反水（仅电子游戏）
         $electronicReverseWater = (float)($electronicGame->cashback_amount ?? 0);
@@ -828,8 +831,12 @@ class ChannelStoreFinanceSummaryController
         $welfareSubtotal = bcadd(
             bcadd(
                 bcadd(
-                    bcadd(bcadd((string)$vipBirthday, (string)$vipUpgrade, 2), (string)$vipDailyLogin, 2),
-                    bcadd((string)$activityGive, (string)$lotteryTicket, 2),
+                    bcadd(
+                        bcadd(bcadd((string)$vipBirthday, (string)$vipUpgrade, 2), (string)$vipDailyLogin, 2),
+                        bcadd((string)$activityGive, (string)$lotteryTicket, 2),
+                        2
+                    ),
+                    (string)$redPacketReward,
                     2
                 ),
                 bcadd((string)$reverseWaterPool, (string)$childrenCashback, 2),
@@ -862,6 +869,7 @@ class ChannelStoreFinanceSummaryController
                 'experience_coupon'  => $experienceCoupon,
                 'welfare_coupon'     => $welfareCoupon,
                 'lottery_ticket'     => $lotteryTicket,
+                'red_packet_reward'  => $redPacketReward,
                 'reverse_water_pool' => $reverseWaterPool,
                 'children_cashback'  => $childrenCashback,
                 'subtotal'           => (float)$welfareSubtotal,
@@ -957,7 +965,7 @@ class ChannelStoreFinanceSummaryController
 
         return [
             'overview'   => ['total_in' => 0, 'total_out' => 0, 'profit' => 0, 'total_lottery' => 0, 'rtp' => 0, 'unredeemed' => 0],
-            'welfare'    => ['vip_birthday' => 0, 'vip_upgrade' => 0, 'vip_daily_login' => 0, 'activity_give' => 0, 'experience_coupon' => 0, 'welfare_coupon' => 0, 'lottery_ticket' => 0, 'reverse_water_pool' => 0, 'children_cashback' => 0, 'subtotal' => 0],
+            'welfare'    => ['vip_birthday' => 0, 'vip_upgrade' => 0, 'vip_daily_login' => 0, 'activity_give' => 0, 'experience_coupon' => 0, 'welfare_coupon' => 0, 'lottery_ticket' => 0, 'red_packet_reward' => 0, 'reverse_water_pool' => 0, 'children_cashback' => 0, 'subtotal' => 0],
             'electronic' => ['total_bet' => 0, 'total_win' => 0, 'player_diff' => 0, 'lottery' => 0, 'rtp' => 0, 'reverse_water_pool' => 0],
             'steel_ball' => [
                 'offline' => $emptyMachineSection,

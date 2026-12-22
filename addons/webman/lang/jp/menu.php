@@ -323,10 +323,17 @@ return [
         'dish' => 'メニュー一覧',
         'dish_order' => '注文管理',
         'dish_order_report_item' => '注文明細レポート',
+        // 紅包壁管理
+        'red_packet_manage' => '紅包壁管理',
+        'red_packet_activity_list' => 'アクティビティ管理',
+        'red_packet_winning_records' => '紅包当選記録',
+        // 店舗紅包壁
+        'store_red_packet_records' => '紅包当選記録',
         // ランキング
         'leaderboard' => 'ランキング',
         // ベンダーデータレポート
         'game_vendor_report' => 'ベンダーデータ',
+        'player_behavior' => 'プレイヤー行動分析',
     ],
     'help' => [
         'controlled_menu' => 'このメニューは機能スイッチで制御されており、名前は変更できません',

@@ -11,7 +11,11 @@ return [
         'score' => '分數',
         'prize_amount' => '獎金',
         'grant_status' => '發放狀態',
-        'granted_at' => '發放時間',
+        'granted_at' => '領取時間',
+        'grant_time' => '發放時間',
+        'grant_way' => '發放方式',
+        'grant_admin_id' => '發放人',
+        'grant_ip' => '發放IP',
         'created_at' => '創建時間',
         'updated_at' => '更新時間'
     ],
@@ -20,9 +24,14 @@ return [
         1 => '已領取',
         2 => '待領取'
     ],
+    'grant_way' => [
+        0 => '未發放',
+        1 => '自動發放',
+        2 => '手動發放'
+    ],
     'granted_at' => [
-        'start' => '發放開始時間',
-        'end' => '發放結束時間'
+        'start' => '領取開始時間',
+        'end' => '領取結束時間'
     ],
     'buttonGrant' => '發放獎勵',
     'confirmGrant' => '確定發放排行榜獎勵？',

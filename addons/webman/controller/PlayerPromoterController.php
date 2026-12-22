@@ -1213,6 +1213,7 @@ class PlayerPromoterController
                     ->whereIn('type', [
                         PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS,
                         PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD, // ⭐ 摸奖券奖励
+                        PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,     // 红包墙奖励
                     ])
                     ->whereIn('player_id', function ($query) use ($id) {
                         $query->select('player_id')
@@ -1227,6 +1228,7 @@ class PlayerPromoterController
                     ->whereIn('type', [
                         PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS,
                         PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD, // ⭐ 摸奖券奖励
+                        PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,     // 红包墙奖励
                     ])
                     ->where('player_id', $id)
                     ->whereDate('updated_at', $date)
@@ -1595,6 +1597,7 @@ class PlayerPromoterController
                         return Tag::create(trans($val, [], 'message', $lang))->color('red');
                     case PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS:
                     case PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD: // ⭐ 摸奖券奖励
+                    case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD:
                         return Tag::create(trans($val, [], 'message', $lang))->color('blue');
                     default:
                         return '';

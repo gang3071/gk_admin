@@ -117,7 +117,7 @@ class StoreActivityConfig extends Model
             return false;
         }
 
-        $now = now();
+        $now = date('Y-m-d H:i:s');
 
         if ($this->start_time && $now < $this->start_time) {
             return false;

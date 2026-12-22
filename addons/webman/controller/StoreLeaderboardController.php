@@ -3,6 +3,7 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\model\AdminUser;
 use addons\webman\model\Leaderboard;
 use addons\webman\model\LeaderboardEntry;
 use addons\webman\service\LeaderboardService;
@@ -187,7 +188,19 @@ class StoreLeaderboardController
      */
     public function detail(int $id): Grid
     {
-        return Grid::create(new $this->modelEntry, function (Grid $grid) use ($id) {
+        // 發放人 ID -> 暱稱：只撈本詳情會出現的發放人（含已停用/軟刪，歷史發放人也要能顯示）
+        $adminIds = LeaderboardEntry::query()
+            ->where('leaderboard_id', $id)
+            ->where('store_admin_id', Admin::user()->id)
+            ->where('grant_admin_id', '>', 0)
+            ->distinct()
+            ->pluck('grant_admin_id');
+        $admins = AdminUser::query()->withTrashed()
+            ->whereIn('id', $adminIds)
+            ->pluck('nickname', 'id')
+            ->toArray();
+
+        return Grid::create(new $this->modelEntry, function (Grid $grid) use ($id, $admins) {
             $grid->title(admin_trans('leaderboard_entry.title'));
             $grid->hideDelete();
             $grid->hideSelection();
@@ -228,7 +241,28 @@ class StoreLeaderboardController
 
                     return Html::create()->content([$tag]);
                 });
+            $grid->column('grant_time', admin_trans('leaderboard_entry.fields.grant_time'))->align('center');
             $grid->column('granted_at', admin_trans('leaderboard_entry.fields.granted_at'))->align('center');
+            $grid->column('grant_way', admin_trans('leaderboard_entry.fields.grant_way'))->align('center')
+                ->display(function ($value) {
+                    $colors = [
+                        LeaderboardEntry::GRANT_WAY_NONE   => '#ff4d4f',
+                        LeaderboardEntry::GRANT_WAY_AUTO   => '#108ee9',
+                        LeaderboardEntry::GRANT_WAY_MANUAL => '#fa8c16',
+                    ];
+                    $tag = Tag::create(admin_trans('leaderboard_entry.grant_way.' . (int) $value))
+                        ->color($colors[(int) $value] ?? '#ff4d4f');
+
+                    return Html::create()->content([$tag]);
+                });
+            $grid->column('grant_admin_id', admin_trans('leaderboard_entry.fields.grant_admin_id'))->align('center')
+                ->display(function ($value) use ($admins) {
+                    return (int) $value > 0 ? ($admins[$value] ?? '用戶遺失') . "(ID:{$value})" : '-';
+                });
+            $grid->column('grant_ip', admin_trans('leaderboard_entry.fields.grant_ip'))->align('center')
+                ->display(function ($value) {
+                    return $value !== '' ? $value : '-';
+                });
 
             $grid->actions(function (Actions $actions, $data) {
                 $actions->hideDel();
@@ -262,7 +296,14 @@ class StoreLeaderboardController
             return message_error(admin_trans('leaderboard_entry.errorGrantPermissions'));
         }
 
-        $result = LeaderboardService::grantOne($entry, Carbon::now('Asia/Taipei'));
+        // 手動發放：記錄操作者與操作IP
+        $result = LeaderboardService::grantOne(
+            $entry,
+            Carbon::now('Asia/Taipei'),
+            LeaderboardEntry::GRANT_WAY_MANUAL,
+            (int) Admin::id(),
+            (string) request()->getRealIp()
+        );
 
         if (! $result) {
             return message_error(admin_trans('leaderboard_entry.errorGrant'));

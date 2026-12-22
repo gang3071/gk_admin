@@ -144,6 +144,7 @@ return [
         'activity' => '活動贈送',
         'manual' => '手動派獎',
         'vip_upgrade' => '升級補發',
+        'red_packet' => '紅包牆獲得',
         'unknown' => '未知來源',
     ],
 
@@ -307,6 +308,7 @@ return [
         'ticket_format_error' => '券號格式錯誤，只能包含數字且不超過6位',
         'no_prize_level' => '該活動尚未配置獎品等級',
         'distribute_hint' => '請輸入中獎券號，系統將根據券號自動識別獎品等級並派獎獎勵',
+        'only_90_days_hint' => '僅顯示最近 90 天內建立的活動',
         'drawing_started' => '開獎已開始，進入開獎階段',
         'activity_ended' => '活動已結束',
         'select_tencent_config' => '請選擇騰訊雲配置',

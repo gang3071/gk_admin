@@ -87,6 +87,7 @@ return [
         37 => 'VIP Daily Login',
         38 => 'External Activity Bonus',
         39 => 'Leaderboard Reward',
+        41 => 'Red Packet Wall Reward',
     ],
 
     'desc_panel' => [

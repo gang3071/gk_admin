@@ -145,6 +145,7 @@ return [
         'activity' => '活动贈送',
         'manual' => '手动发放',
         'vip_upgrade' => '升级补发',
+        'red_packet' => '红包墙获得',
         'unknown' => '未知來源',
     ],
 
@@ -308,6 +309,7 @@ return [
         'ticket_format_error' => '券号格式错误，只能包含数字且不超过6位',
         'no_prize_level' => '該活动尚未配置奖品等级',
         'distribute_hint' => '请输入中奖券号，系统將根據券号自动识別奖品等级並发放奖勵',
+        'only_90_days_hint' => '仅显示最近 90 天内创建的活动',
         'drawing_started' => '开奖已开始，进入开奖阶段',
         'activity_ended' => '活动已结束',
         'select_tencent_config' => '请选择腾讯云配置',

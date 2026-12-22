@@ -143,6 +143,7 @@ return [
         'lottery_amount' => '彩金金額',
         'activity_bonus_amount' => '活動獎勵',
         'lottery_ticket_reward_amount' => '摸獎券獎勵',
+        'red_packet_reward_amount' => '紅包牆獎勵',
         'total_profit' => '總利潤',
         'execution_duration' => '執行耗時',
         'error_message' => '錯誤訊息',

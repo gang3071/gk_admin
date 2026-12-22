@@ -63,6 +63,7 @@ return [
         PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE => '活动外增',
         PlayerDeliveryRecord::TYPE_LEADERBOARD_REWARD => '排行榜奖励',
         PlayerDeliveryRecord::TYPE_CHILDREN_CASHBACK => '推广红利',
+        PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD => '红包墙奖励',
     ],
     'machine_refund' => '机台退款',
     'detail' => '详情',

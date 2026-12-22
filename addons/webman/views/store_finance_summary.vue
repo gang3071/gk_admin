@@ -335,6 +335,7 @@
                     <th class="th-link" @click="scrollToDesc('desc-welfare-experience')">體驗券</th>
                     <th class="th-link" @click="scrollToDesc('desc-welfare-welfare')">福利券</th>
                     <th class="th-link" @click="scrollToDesc('desc-welfare-lottery-ticket')">摸彩獎</th>
+                    <th class="th-link" @click="scrollToDesc('desc-welfare-red-packet')">紅包牆獎勵</th>
                     <th class="th-link" @click="scrollToDesc('desc-welfare-reverse-water')">返水<span class="note-small">含未領取</span></th>
                     <th class="th-link" @click="scrollToDesc('desc-welfare-children-cashback')">推廣紅利<span class="note-small">含未領取</span></th>
                     <th class="subtotal-col th-link" @click="scrollToDesc('desc-welfare-subtotal')">小計</th>
@@ -349,6 +350,7 @@
                     <td class="val-expense">{{ fmtExpense(reportData.welfare.experience_coupon) }}</td>
                     <td class="val-expense">{{ fmtExpense(reportData.welfare.welfare_coupon) }}</td>
                     <td class="val-expense">{{ fmtExpense(reportData.welfare.lottery_ticket) }}</td>
+                    <td class="val-expense">{{ fmtExpense(reportData.welfare.red_packet_reward) }}</td>
                     <td class="val-expense">{{ fmtExpense(reportData.welfare.reverse_water_pool) }}</td>
                     <td class="val-expense">{{ fmtExpense(reportData.welfare.children_cashback) }}</td>
                     <td class="subtotal-col val-expense">{{ fmtExpense(reportData.welfare.subtotal) }}</td>
@@ -703,6 +705,12 @@
                   <span class="desc-source">player_delivery_record type=33</span>
                 </div>
               </div>
+              <div class="desc-item" id="desc-welfare-red-packet" :class="{ 'desc-item-active': activeDescId === 'desc-welfare-red-packet' }">
+                <div class="desc-item-name">紅包牆獎勵</div>
+                <div class="desc-item-body">玩家在紅包牆活動中領取紅包所獲得的獎勵金額。<br>
+                  <span class="desc-source">player_delivery_record type=41</span>
+                </div>
+              </div>
               <div class="desc-item" id="desc-welfare-reverse-water" :class="{ 'desc-item-active': activeDescId === 'desc-welfare-reverse-water' }">
                 <div class="desc-item-name">返水</div>
                 <div class="desc-item-body">玩家累積遊戲量達標後依 VIP 返水比例計算的回饋金額，包含電子遊戲與實體機台（鋼珠/斯洛）的返水合計。<br>
@@ -717,7 +725,7 @@
               </div>
               <div class="desc-item" id="desc-welfare-subtotal" :class="{ 'desc-item-active': activeDescId === 'desc-welfare-subtotal' }">
                 <div class="desc-item-name">小計</div>
-                <div class="desc-item-body">= VIP生日禮 + VIP升級禮 + VIP每日登陸獎 + 總外贈點 + 體驗券 + 福利券 + 摸彩獎 + 返水 + 推廣紅利<br>代表門店當期所有福利成本合計。</div>
+                <div class="desc-item-body">= VIP生日禮 + VIP升級禮 + VIP每日登陸獎 + 總外贈點 + 體驗券 + 福利券 + 摸彩獎 + 紅包牆獎勵 + 返水 + 推廣紅利<br>代表門店當期所有福利成本合計。</div>
               </div>
 
               <a-divider style="margin:8px 0" />

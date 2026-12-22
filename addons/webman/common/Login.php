@@ -979,7 +979,8 @@ class Login extends LoginAbstract
                             THEN player_delivery_record.amount ELSE 0 END) as machine_down_total,
                         SUM(CASE WHEN player_delivery_record.type IN (" .
                             PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS . "," .
-                            PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . ")
+                            PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . "," .
+                            PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . ")
                             THEN player_delivery_record.amount ELSE 0 END) as activity_total,
                         SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_LOTTERY . "
                             THEN player_delivery_record.amount ELSE 0 END) as lottery_total,

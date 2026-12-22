@@ -9,6 +9,8 @@ composer.lock
 # Environment
 .env
 .env.local
+.env.pro
+.env.release
 .env.*.local
 .env.*.example
 # Firebase/Google Cloud credentials

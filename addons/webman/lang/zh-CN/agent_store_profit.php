@@ -30,6 +30,7 @@ return [
         'steel_ball_lottery_amount' => '钢珠彩金',
         'activity_total' => '活动奖励',
         'lottery_ticket_reward_amount' => '摸奖券奖励',
+        'red_packet_reward_amount' => '红包墙奖励',
         'electronic_game_bet_amount' => '电子打码量',
         'machine_bet_amount' => '机器打码量',
         'total_income' => '总收入',
@@ -83,6 +84,7 @@ return [
         'total_profit' => '累计总利润',
         'total_activity' => '总活动奖励',
         'total_lottery_ticket_reward' => '总摸奖券奖励',
+        'total_red_packet_reward' => '总红包墙奖励',
     ],
 
     // 导出

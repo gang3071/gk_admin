@@ -57,6 +57,7 @@ class ShiftReportExporter extends Excel
         'profit' => 'shift_handover.profit',
         'ticket_unredeemed_amount' => 'shift_handover.ticket_unredeemed_amount',
         'activity_give_amount' => 'shift_handover.activity_give_amount',
+        'red_packet_reward_amount' => 'shift_handover.auto.red_packet_reward_amount',
     ];
 
     // 用户选择的导出列
@@ -143,6 +144,7 @@ class ShiftReportExporter extends Excel
             'total_out' => $detail ? $detail->total_out : 0,
             'profit' => $detail ? $detail->profit : 0,
             'activity_give_amount' => $detail ? ($detail->activity_give_amount ?? 0) : 0,
+            'red_packet_reward_amount' => $detail ? ($detail->red_packet_reward_amount ?? 0) : 0,
             default => 0,
         };
     }

@@ -42,6 +42,7 @@ return [
         PlayerPointsRecord::TYPE_STEEL_BALL_JACKPOT => '鋼珠下珠贈送',
         PlayerPointsRecord::TYPE_PROMOTE_POINTS => '推廣積分',
         PlayerPointsRecord::TYPE_PROMOTE_DEDUCT => '推廣積分抽成',
+        PlayerPointsRecord::TYPE_RED_PACKET => '紅包牆積分',
     ],
 
     'action' => [

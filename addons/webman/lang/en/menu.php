@@ -315,6 +315,12 @@ return [
         'dish' => 'Dish List',
         'dish_order' => 'Dish Orders',
         'dish_order_report_item' => 'Order Detail Report',
+        // Red Packet Wall
+        'red_packet_manage' => 'Red Packet Wall',
+        'red_packet_activity_list' => 'Activity Management',
+        'red_packet_winning_records' => 'Red Packet Records',
+        // Store Red Packet Wall
+        'store_red_packet_records' => 'Red Packet Records',
         // Leaderboard
         'leaderboard' => 'Leaderboard',
         // Vendor Report
@@ -326,6 +332,7 @@ return [
         'store_offline_machine' => 'Offline Machines',
         'store_offline_machine_list' => 'Machine List',
         'store_offline_machine_info' => 'Machine Info',
+        'player_behavior' => 'Player Behavior Analysis',
     ],
     'help' => [
         'controlled_menu' => 'This menu is controlled by feature toggle, name cannot be modified',

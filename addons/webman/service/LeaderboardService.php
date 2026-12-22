@@ -2,6 +2,7 @@
 
 namespace addons\webman\service;
 
+use addons\webman\model\AdminUser;
 use addons\webman\model\Leaderboard;
 use addons\webman\model\LeaderboardEntry;
 use addons\webman\model\Machine;
@@ -397,7 +398,8 @@ class LeaderboardService
 
         foreach ($entries as $entry) {
             try {
-                if (self::grantOne($entry, $now)) {
+                // 排程自動發放：無操作者、無IP
+                if (self::grantOne($entry, $now, LeaderboardEntry::GRANT_WAY_AUTO, 0, '')) {
                     $result['notified']++;
                 }
             } catch (Throwable $e) {
@@ -789,12 +791,39 @@ class LeaderboardService
 
     /**
      * 建立待領取通知（不直接入帳）
+     *
+     * 發放資訊（方式／發放人／IP）隨發放動作寫入 entry：
+     * - 自動發放（排程）：grant_way=AUTO、admin_id=0、ip=''
+     * - 手動發放（後台按鈕）：grant_way=MANUAL、admin_id=操作者、ip=操作者IP
+     *
+     * @param LeaderboardEntry $entry
+     * @param Carbon $now
+     * @param int $grantWay 發放方式（LeaderboardEntry::GRANT_WAY_*）
+     * @param int $grantAdminId 發放人 admin_users.id（自動發放=0）
+     * @param string $grantIp 發放IP（自動發放為空）
+     * @return bool 是否新建了通知
      */
-    public static function grantOne($entry, Carbon $now): bool
-    {
+    public static function grantOne(
+        $entry,
+        Carbon $now,
+        int $grantWay = LeaderboardEntry::GRANT_WAY_AUTO,
+        int $grantAdminId = 0,
+        string $grantIp = ''
+    ): bool {
         $playerId = (int)$entry->player_id;
         $amount = (float)$entry->prize_amount;
         $ts = $now->format('Y-m-d H:i:s');
+
+        // 兩條路徑都把發放資訊落到 entry：誰在什麼方式下把這筆變成待領取
+        // grant_time=發放時間（本次發放動作）；granted_at 是玩家領取時間，由領取流程寫入
+        $grantInfo = [
+            'grant_status'    => LeaderboardEntry::GRANT_STATUS_CLAIMABLE,
+            'grant_way'       => $grantWay,
+            'grant_admin_id'  => $grantAdminId,
+            'grant_ip'        => $grantIp,
+            'grant_time'      => $ts,
+            'updated_at'      => $ts,
+        ];
 
         $exists = Notice::query()
             ->where('type', Notice::TYPE_LEADERBOARD_REWARD)
@@ -802,10 +831,7 @@ class LeaderboardService
             ->where('player_id', $playerId)
             ->exists();
         if ($exists) {
-            LeaderboardEntry::query()->where('id', $entry->id)->update([
-                'grant_status' => LeaderboardEntry::GRANT_STATUS_CLAIMABLE,
-                'updated_at'   => $ts,
-            ]);
+            LeaderboardEntry::query()->where('id', $entry->id)->update($grantInfo);
             return false;
         }
 
@@ -814,14 +840,20 @@ class LeaderboardService
         $leaderboardName = $entry->leaderboard->name ?? '';
         $periodKey = (string)($entry->leaderboard->period_key ?? '');
 
+        // 發放人快照（手動發放=後台操作者；自動發放=空）
+        $adminName = '';
+        if ($grantAdminId > 0) {
+            $adminName = (string) (AdminUser::query()->where('id', $grantAdminId)->value('nickname') ?? '');
+        }
+
         $payload = [
             'entry_id'         => (int)$entry->id,
             'amount'           => $amount,
             'rank'             => (int)$entry->rank,
             'leaderboard_name' => $leaderboardName,
             'period_key'       => $periodKey,
-            'admin_id'         => 0,
-            'admin_name'       => '',
+            'admin_id'         => $grantAdminId,
+            'admin_name'       => $adminName,
             'text'             => sprintf(
                 '恭喜獲得「%s」%s 期第%d名，獎勵 %s，請點擊領取',
                 $leaderboardName,
@@ -845,10 +877,7 @@ class LeaderboardService
         $notice->updated_at = $ts;
         $notice->save();
 
-        LeaderboardEntry::query()->where('id', $entry->id)->update([
-            'grant_status' => LeaderboardEntry::GRANT_STATUS_CLAIMABLE,
-            'updated_at'   => $ts,
-        ]);
+        LeaderboardEntry::query()->where('id', $entry->id)->update($grantInfo);
 
         sendSocketMessage('player-' . $playerId, [
             'msg_type'         => 'leaderboard_reward',

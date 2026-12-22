@@ -108,7 +108,7 @@ class GamePlatformController
             // 默认限红组列
             $grid->column('default_limit_group', '默认限红组')->display(function ($value, GamePlatform $data) {
                 // 只有ATG、ATG2、ATG3、RSG和DG平台显示默认限红组
-                if (!in_array($data->code, ['ATG', 'ATG2', 'ATG3', 'RSG', 'DG'])) {
+                if (!in_array($data->code, ['ATG', 'ATG2', 'ATG3', 'RSG', 'DG', 'GW'])) {
                     return '-';
                 }
 
@@ -224,7 +224,7 @@ class GamePlatformController
             if ($form->isEdit()) {
                 $platformId = $form->driver()->get('id');
                 $platformCode = $form->driver()->get('code');
-                if (in_array($platformCode, ['ATG', 'ATG2', 'ATG3', 'RSG', 'DG'])) {
+                if (in_array($platformCode, ['ATG', 'ATG2', 'ATG3', 'RSG', 'DG', 'GW'])) {
                     $form->select('default_limit_group_id', '默认限红组')
                         ->options($this->getLimitGroupOptionsForPlatform($platformId))
                         ->help('为该平台设置默认限红组，当店家未配置限红时使用');
@@ -471,6 +471,7 @@ class GamePlatformController
                 case GamePlatform::TYPE_QT:
                 case GamePlatform::TYPE_TNINE_SLOT:
                 case GamePlatform::TYPE_GK:
+                case GamePlatform::TYPE_GW:
                 case GamePlatform::TYPE_AS:
                     $grid->column('name', admin_trans('game_extend.fields.name'))->align('center');
                     $grid->column('code', admin_trans('game_extend.fields.code'))->copy()->align('center');

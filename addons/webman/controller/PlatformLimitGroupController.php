@@ -97,6 +97,14 @@ class PlatformLimitGroupController
                             $configInfo[] = "限红: {$min} - {$max}";
                         }
                     }
+                    // GW 平台显示限红范围
+                    elseif ($config['platform_code'] === 'GW') {
+                        if (isset($configData['min_bet_amount']) && isset($configData['max_bet_amount'])) {
+                            $min = $configData['min_bet_amount'];
+                            $max = $configData['max_bet_amount'];
+                            $configInfo[] = "限红: {$min} - {$max}";
+                        }
+                    }
                     // DG平台显示限红范围
                     elseif ($config['platform_code'] === 'DG') {
                         if (isset($configData['min']) && isset($configData['max'])) {
@@ -208,12 +216,13 @@ class PlatformLimitGroupController
             // 平台配置部分
             $form->divider('平台配置');
 
-            // 获取ATG、ATG2、ATG3、RSG和DG平台
+            // 获取ATG、ATG2、ATG3、RSG、GW和DG平台
             $atgPlatform = GamePlatform::query()->where('code', 'ATG')->where('status', 1)->first();
             $atg2Platform = GamePlatform::query()->where('code', 'ATG2')->where('status', 1)->first();
             $atg3Platform = GamePlatform::query()->where('code', 'ATG3')->where('status', 1)->first();
             $rsgPlatform = GamePlatform::query()->where('code', 'RSG')->where('status', 1)->first();
             $dgPlatform = GamePlatform::query()->where('code', 'DG')->where('status', 1)->first();
+            $gwPlatform = GamePlatform::query()->where('code', 'GW')->where('status', 1)->first();
 
             // 编辑时获取现有配置
             $existingConfig = null;
@@ -247,8 +256,12 @@ class PlatformLimitGroupController
                 $platformOptions[$dgPlatform->id] = "{$dgPlatform->name} ({$dgPlatform->code})";
             }
 
+            if ($gwPlatform) {
+                $platformOptions[$gwPlatform->id] = "{$gwPlatform->name} ({$gwPlatform->code})";
+            }
+
             if (empty($platformOptions)) {
-                $form->html('<div style="padding: 10px; color: #999;">暂无可用的游戏平台（ATG/ATG2/ATG3/RSG/DG）</div>');
+                $form->html('<div style="padding: 10px; color: #999;">暂无可用的游戏平台（ATG/ATG2/ATG3/RSG/DG/GW）</div>');
             } else {
                 // 平台选择（新建必填，编辑显示）
                 if ($form->isEdit() && $existingConfig) {
@@ -300,6 +313,23 @@ class PlatformLimitGroupController
                             ->value($existingConfigData['max_bet_amount'] ?? '')
                             ->required()
                             ->help('RSG平台最大下注金额');
+                    } elseif ($existingConfig->platform_code === 'GW' && $gwPlatform) {
+                        $form->divider('GW 平台配置');
+                        $form->number('gw_min_bet_amount', '最小下注金额')
+                            ->precision(0)
+                            ->min(1)
+                            ->max(1000000)
+                            ->value($existingConfigData['min_bet_amount'] ?? '')
+                            ->required()
+                            ->help('GW 平台最小下注金额(限整數，最小 1)');
+
+                        $form->number('gw_max_bet_amount', '最大下注金额')
+                            ->precision(0)
+                            ->min(1)
+                            ->max(1000000)
+                            ->value($existingConfigData['max_bet_amount'] ?? '')
+                            ->required()
+                            ->help('GW 平台最大下注金额(限整數，最大 100 萬)');
                     } elseif ($existingConfig->platform_code === 'DG' && $dgPlatform) {
                         $form->divider('DG 平台配置');
                         $form->number('dg_min', '最小下注金额')
@@ -454,6 +484,29 @@ class PlatformLimitGroupController
                                 ->placeholder('例如：10000.00');
                         });
                     }
+
+                    // GW 平台配置（使用when实现条件显示）
+                    if ($gwPlatform) {
+                        $platformSelect->when($gwPlatform->id, function (Form $form) {
+                            $form->divider('GW 平台配置');
+
+                            $form->number('gw_min_bet_amount', '最小下注金额')
+                                ->required()
+                                ->precision(0)
+                                ->min(1)
+                                ->max(1000000)
+                                ->help('GW 平台最小下注金额(限整數，最小 1)')
+                                ->placeholder('例如：1');
+
+                            $form->number('gw_max_bet_amount', '最大下注金额')
+                                ->required()
+                                ->precision(0)
+                                ->min(1)
+                                ->max(1000000)
+                                ->help('GW 平台最大下注金额(限整數，最大 100 萬)')
+                                ->placeholder('例如：10000');
+                        });
+                    }
                 }
             }
 
@@ -519,6 +572,11 @@ class PlatformLimitGroupController
                     $configData = [
                         'min_bet_amount' => isset($data['rsg_min_bet_amount']) ? floatval($data['rsg_min_bet_amount']) : 0,
                         'max_bet_amount' => isset($data['rsg_max_bet_amount']) ? floatval($data['rsg_max_bet_amount']) : 0,
+                    ];
+                } elseif ($platform->code === 'GW') {
+                    $configData = [
+                        'min_bet_amount' => isset($data['gw_min_bet_amount']) ? intval($data['gw_min_bet_amount']) : 0,
+                        'max_bet_amount' => isset($data['gw_max_bet_amount']) ? intval($data['gw_max_bet_amount']) : 0,
                     ];
                 } elseif ($platform->code === 'DG') {
                     $minAmount = isset($data['dg_min']) ? floatval($data['dg_min']) : 0;
