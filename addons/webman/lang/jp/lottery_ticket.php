@@ -16,6 +16,7 @@ return [
         'activity_detail' => 'アクティビティ詳細',
         'ticket_list' => '摸奖券列表',
         'record_list' => '中奖记录',
+        'wager_scope' => 'ベット範囲',
     ],
 
     // 字段
@@ -231,6 +232,14 @@ return [
         'add_ticket' => 'チケットを追加',
         'select_image' => '画像を選択',
         'confirm_distribute' => '払い出しを確認',
+        'save_wager_scope' => 'ベット範囲を保存',
+    ],
+
+    // ベット範囲
+    'wager_scope' => [
+        'hint'          => '未設定の場合、すべてのベット元が集計されます。',
+        'machine_cat'   => '実体機カテゴリ',
+        'game_platform' => 'ゲームプラットフォーム',
     ],
 
     // 统计
@@ -302,6 +311,8 @@ return [
         'only_90_days_hint' => '直近90日以内に作成されたアクティビティのみ表示されます',
         'drawing_started' => '抽選開始、抽選段階に入りました',
         'activity_ended' => 'アクティビティが終了しました',
+        'scope_required'     => 'ベット範囲が未設定です。参加店舗とベット元を先に設定してください',
+        'save_scope_success' => 'ベット範囲を設定しました',
     ],
 
     // 错误信息
@@ -378,6 +389,12 @@ return [
         'activity_not_ongoing' => '進行中のアクティビティのみ当選記録可能',
         'prize_level_not_found' => '賞品レベルが存在しません',
         'invalid_status_value' => '無効なステータス値',
+        'scope_type_invalid'    => '%d 行目の scope_type が不正です',
+        'ref_id_invalid'        => '%d 行目の ref_id が不正です',
+        'scope_dept_required'   => '参加店舗を1つ以上選択してください',
+        'scope_source_required' => 'ベット元を1つ以上選択してください（機カテゴリまたはゲームプラットフォーム）',
+        'scope_locked'          => 'イベント進行中のため、ベット範囲は変更できません',
+        'time_locked'           => 'イベント進行中のため、時間範囲は変更できません',
     ],
 
     // 帮助文本
@@ -542,5 +559,53 @@ return [
         'generate_live_url_failed' => 'ライブURL生成に失敗しました',
         'edit_live_url' => 'ライブURL編集',
         'cancel_enter_win' => 'キャンセル、先に当選者を入力',
+        // ⭐ プリセット説明ツールバー（2026-12-22）
+        'desc_label'          => '遊び方説明',
+        'desc_hint'           => 'プレイヤー側に表示され、イベントルールと賞品の種類を説明します',
+        'desc_default_btn'    => 'プリセット説明を入力',
+        'desc_placeholder'    => 'イベントの遊び方説明を入力してください（任意）',
+        // ⭐ プリセット説明テンプレート（4言語対応）
+        'desc_tpl_title'           => '🎫 抽選チケットイベント遊び方説明',
+        'desc_tpl_time_label'      => '【イベント期間】',
+        'desc_tpl_time_range'      => '{start} ～ {end}',
+        'desc_tpl_time_start_only' => '{start} から',
+        'desc_tpl_time_end_only'   => '{end} まで',
+        'desc_tpl_join_label'      => '【参加方法】',
+        'desc_tpl_join_auto'       => 'イベント期間中、{bet} 円のベットに達するごとに抽選チケットを {ticket} 枚獲得し、達成次第自動的に発行されます。',
+        'desc_tpl_join_auto_named' => '{name}：{bet} 円のベットに達するごとに抽選チケットを {ticket} 枚獲得し、達成次第自動的に発行されます。',
+        'desc_tpl_join_manual'     => 'イベント期間中、スタッフがイベントルールに従って抽選チケットを手動で発行します。',
+        'desc_tpl_claim_label'     => '【受け取りと使用】',
+        'desc_tpl_claim_body'      => '抽選チケットは発行時の店舗に自動的に紐付けられ、チケットで抽選に参加できます。各チケットは1つのシリアル番号に対応します。',
+        'desc_tpl_prize_label'     => '【賞品】',
+        'desc_tpl_prize_line'      => '{level}　現金 {amount} 円（{count} 名）',
+        'desc_tpl_tips_label'      => '【注意事項】',
+        'desc_tpl_tip1'            => '1. イベント期間中にご不明な点があれば、カスタマーサポートにお問い合わせください。',
+        'desc_tpl_tip2'            => '2. 不正行為は固く禁止されています。発覚した場合は参加資格を取り消します。',
+        'desc_tpl_tip3'            => '3. 本イベントの最終解釈権はプラットフォームに帰属します。',
+        // ⭐ ベット範囲（2026-12-22）
+        'menu_scope'             => 'ベット範囲',
+        'scope_title'            => 'ベット元範囲設定',
+        'scope_alert'            => '参加店舗とベット元は必須です。条件に合致するベットのみ抽選チケットが貯まります。',
+        'scope_dept_title'       => '参加店舗',
+        'scope_dept_hint'        => '必須。店舗を1つ以上選択',
+        'scope_no_dept'          => '利用可能な店舗がありません',
+        'scope_source_title'     => 'ベット元',
+        'scope_source_hint'      => '必須。機カテゴリとゲームプラットフォームから1つ以上選択',
+        'scope_machine_title'    => '実体機カテゴリ',
+        'scope_steel_ball'       => 'パチンコ',
+        'scope_slot_machine'     => 'スロット',
+        'scope_no_steel_ball'    => 'パチンコカテゴリがありません',
+        'scope_no_slot'          => 'スロットカテゴリがありません',
+        'scope_platform_title'   => 'ゲームプラットフォーム',
+        'scope_no_platform'      => 'ゲームプラットフォームがありません',
+        'tooltip_scope_required' => 'ベット範囲が未設定です。参加店舗とベット元を先に設定してください',
+        'scope_not_selected'     => '未選択',
+        'scope_dept_label'       => '参加店舗',
+        'scope_source_label'     => 'ベット元',
+        'scope_dept_count'       => '%d 店舗',
+        'scope_source_count'     => '%d 個の元',
+        'scope_collapse_btn'     => '▲ 折りたたむ',
+        'scope_expand_btn'       => '▼ 展開',
+        'scope_locked_alert'     => 'イベント進行中のため、ベット範囲は変更できません',
     ],
 ];

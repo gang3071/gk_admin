@@ -16,6 +16,7 @@ return [
         'activity_detail' => '活動詳情',
         'ticket_list' => '摸獎券列表',
         'record_list' => '中獎記錄',
+        'wager_scope' => '打碼範圍',
     ],
 
     // 字段
@@ -239,6 +240,14 @@ return [
         'select_image' => '選擇圖片',
         'confirm_distribute' => '確認派獎',
         'retry_distribute_confirm' => '確認重新派獎',  // ⭐ 新增：確認重新派獎
+        'save_wager_scope' => '儲存打碼範圍',
+    ],
+
+    // 打碼範圍
+    'wager_scope' => [
+        'hint'          => '不設定則所有打碼來源均計算。',
+        'machine_cat'   => '實體機台類別',
+        'game_platform' => '電子遊戲平台',
     ],
 
     // 统计
@@ -314,6 +323,8 @@ return [
         'select_tencent_config' => '請選擇騰訊雲配置',
         'stream_name_required' => '流名稱不能為空',
         'tencent_config_not_found' => '騰訊雲配置不存在',
+        'scope_required'     => '打碼範圍尚未設置完成，請先設置參與門店與打碼來源',
+        'save_scope_success' => '打碼範圍設定成功',
     ],
 
     // 错误信息
@@ -398,6 +409,12 @@ return [
         'prize_level_not_found' => '獎品等級不存在',
         'live_url_required' => '請先設置直播地址',
         'invalid_status_value' => '無效的狀態值',
+        'scope_type_invalid'    => '第 %d 條 scope_type 不合法',
+        'ref_id_invalid'        => '第 %d 條 ref_id 不合法',
+        'scope_dept_required'   => '請至少勾選一間參與門店',
+        'scope_source_required' => '請至少勾選一個打碼來源（機台類別或電子遊戲平台）',
+        'scope_locked'          => '活動進行中，打碼範圍不可修改',
+        'time_locked'           => '活動進行中，時間範圍不可修改',
     ],
 
     // 帮助文本
@@ -563,5 +580,53 @@ return [
         'generate_live_url_failed' => '生成直播地址失敗',
         'edit_live_url' => '編輯直播地址',
         'cancel_enter_win' => '取消，先錄入中獎',
+        // ⭐ 預設說明工具條（2026-12-22）
+        'desc_label'          => '玩法說明',
+        'desc_hint'           => '展示於玩家端，說明活動規則與獎品種類',
+        'desc_default_btn'    => '填入預設說明',
+        'desc_placeholder'    => '請輸入活動玩法說明（選填）',
+        // ⭐ 預設說明文案骨架（zh-TW 基準，四語言齊備）
+        'desc_tpl_title'           => '🎫 摸獎券活動玩法說明',
+        'desc_tpl_time_label'      => '【活動時間】',
+        'desc_tpl_time_range'      => '{start} ～ {end}',
+        'desc_tpl_time_start_only' => '{start} 起',
+        'desc_tpl_time_end_only'   => '至 {end} 止',
+        'desc_tpl_join_label'      => '【參與方式】',
+        'desc_tpl_join_auto'       => '活動期間，每滿 {bet} 元打碼，即可獲得 {ticket} 張摸獎券，達標自動發放。',
+        'desc_tpl_join_auto_named' => '{name}：每滿 {bet} 元打碼，即可獲得 {ticket} 張摸獎券，達標自動發放。',
+        'desc_tpl_join_manual'     => '活動期間，由工作人員依活動規則手動發放摸獎券。',
+        'desc_tpl_claim_label'     => '【領取與使用】',
+        'desc_tpl_claim_body'      => '摸獎券自動綁定發放時的門店，憑券參與開獎，每張券對應一個序號。',
+        'desc_tpl_prize_label'     => '【獎項】',
+        'desc_tpl_prize_line'      => '{level}　現金 {amount} 元（{count} 名）',
+        'desc_tpl_tips_label'      => '【溫馨提示】',
+        'desc_tpl_tip1'            => '1. 活動期間如有任何疑問，請聯繫客服人員。',
+        'desc_tpl_tip2'            => '2. 嚴禁任何作弊或不正當行為，一經查獲將取消參與資格。',
+        'desc_tpl_tip3'            => '3. 本活動最終解釋權歸平台所有。',
+        // ⭐ 打碼範圍（2026-12-22）
+        'menu_scope'             => '打碼範圍',
+        'scope_title'            => '打碼來源範圍設定',
+        'scope_alert'            => '參與門店與打碼來源皆為必填，只有符合勾選條件的打碼才會累積摸獎券。',
+        'scope_dept_title'       => '參與門店',
+        'scope_dept_hint'        => '必填，至少勾選一間門店',
+        'scope_no_dept'          => '無可用門店',
+        'scope_source_title'     => '打碼來源',
+        'scope_source_hint'      => '必填，機台類別與遊戲平台合計至少勾選一個',
+        'scope_machine_title'    => '實體機台類別',
+        'scope_steel_ball'       => '鋼珠',
+        'scope_slot_machine'     => '斯洛',
+        'scope_no_steel_ball'    => '無鋼珠類別',
+        'scope_no_slot'          => '無斯洛類別',
+        'scope_platform_title'   => '電子遊戲平台',
+        'scope_no_platform'      => '無遊戲平台',
+        'tooltip_scope_required' => '打碼範圍尚未設定，請先設定參與門店與打碼來源',
+        'scope_not_selected'     => '未選擇',
+        'scope_dept_label'       => '參與門店',
+        'scope_source_label'     => '打碼來源',
+        'scope_dept_count'       => '%d 間門店',
+        'scope_source_count'     => '%d 個來源',
+        'scope_collapse_btn'     => '▲ 收起',
+        'scope_expand_btn'       => '▼ 展開',
+        'scope_locked_alert'     => '活動進行中，打碼範圍不可修改',
     ],
 ];

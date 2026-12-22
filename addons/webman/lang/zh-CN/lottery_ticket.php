@@ -16,6 +16,7 @@ return [
         'activity_detail' => '活动詳情',
         'ticket_list' => '摸奖券列表',
         'record_list' => '中奖记录',
+        'wager_scope' => '打码范围',
     ],
 
     // 字段
@@ -240,6 +241,14 @@ return [
         'select_image' => '选择图片',
         'confirm_distribute' => '确认发放',
         'retry_distribute_confirm' => '确认重新发放',  // ⭐ 新增：确认重新发放
+        'save_wager_scope' => '保存打码范围',
+    ],
+
+    // 打码范围
+    'wager_scope' => [
+        'hint'          => '不设定则所有打码来源均计算。',
+        'machine_cat'   => '实体机台类别',
+        'game_platform' => '电子游戏平台',
     ],
 
     // 统计
@@ -315,6 +324,8 @@ return [
         'select_tencent_config' => '请选择腾讯云配置',
         'stream_name_required' => '流名称不能为空',
         'tencent_config_not_found' => '腾讯云配置不存在',
+        'scope_required'     => '打码范围尚未设置完成，请先设置参与门店与打码来源',
+        'save_scope_success' => '打码范围设定成功',
     ],
 
     // 错误信息
@@ -399,6 +410,12 @@ return [
         'prize_level_not_found' => '奖品等级不存在',
         'live_url_required' => '请先设置直播地址',
         'invalid_status_value' => '无效的状态值',
+        'scope_type_invalid'    => '第 %d 条 scope_type 不合法',
+        'ref_id_invalid'        => '第 %d 条 ref_id 不合法',
+        'scope_dept_required'   => '请至少勾选一间参与门店',
+        'scope_source_required' => '请至少勾选一个打码来源（机台类别或电子游戏平台）',
+        'scope_locked'          => '活动进行中，打码范围不可修改',
+        'time_locked'           => '活动进行中，时间范围不可修改',
     ],
 
     // 帮助文本
@@ -564,5 +581,53 @@ return [
         'generate_live_url_failed' => '生成直播地址失败',
         'edit_live_url' => '编辑直播地址',
         'cancel_enter_win' => '取消，先录入中奖',
+        // ⭐ 预设说明工具条（2026-12-22）
+        'desc_label'          => '玩法说明',
+        'desc_hint'           => '展示于玩家端，说明活动规则与奖品种类',
+        'desc_default_btn'    => '填入预设说明',
+        'desc_placeholder'    => '请输入活动玩法说明（选填）',
+        // ⭐ 预设说明文案骨架（四语言齐备；前端未接线时回落 zh-TW 文案）
+        'desc_tpl_title'           => '🎫 摸奖券活动玩法说明',
+        'desc_tpl_time_label'      => '【活动时间】',
+        'desc_tpl_time_range'      => '{start} ～ {end}',
+        'desc_tpl_time_start_only' => '{start} 起',
+        'desc_tpl_time_end_only'   => '至 {end} 止',
+        'desc_tpl_join_label'      => '【参与方式】',
+        'desc_tpl_join_auto'       => '活动期间，每满 {bet} 元打码，即可获得 {ticket} 张摸奖券，达标自动发放。',
+        'desc_tpl_join_auto_named' => '{name}：每满 {bet} 元打码，即可获得 {ticket} 张摸奖券，达标自动发放。',
+        'desc_tpl_join_manual'     => '活动期间，由工作人员依活动规则手动发放摸奖券。',
+        'desc_tpl_claim_label'     => '【领取与使用】',
+        'desc_tpl_claim_body'      => '摸奖券自动绑定发放时的门店，凭券参与开奖，每张券对应一个序号。',
+        'desc_tpl_prize_label'     => '【奖项】',
+        'desc_tpl_prize_line'      => '{level}　现金 {amount} 元（{count} 名）',
+        'desc_tpl_tips_label'      => '【温馨提示】',
+        'desc_tpl_tip1'            => '1. 活动期间如有任何疑问，请联系客服人员。',
+        'desc_tpl_tip2'            => '2. 严禁任何作弊或不正当行为，一经查获将取消参与资格。',
+        'desc_tpl_tip3'            => '3. 本活动最终解释权归平台所有。',
+        // ⭐ 打码范围（2026-12-22）
+        'menu_scope'             => '打码范围',
+        'scope_title'            => '打码来源范围设定',
+        'scope_alert'            => '参与门店与打码来源皆为必填，只有符合勾选条件的打码才会累积摸奖券。',
+        'scope_dept_title'       => '参与门店',
+        'scope_dept_hint'        => '必填，至少勾选一间门店',
+        'scope_no_dept'          => '无可用门店',
+        'scope_source_title'     => '打码来源',
+        'scope_source_hint'      => '必填，机台类别与游戏平台合计至少勾选一个',
+        'scope_machine_title'    => '实体机台类别',
+        'scope_steel_ball'       => '钢珠',
+        'scope_slot_machine'     => '斯洛',
+        'scope_no_steel_ball'    => '无钢珠类别',
+        'scope_no_slot'          => '无斯洛类别',
+        'scope_platform_title'   => '电子游戏平台',
+        'scope_no_platform'      => '无游戏平台',
+        'tooltip_scope_required' => '打码范围尚未设置，请先设置参与门店与打码来源',
+        'scope_not_selected'     => '未选择',
+        'scope_dept_label'       => '参与门店',
+        'scope_source_label'     => '打码来源',
+        'scope_dept_count'       => '%d 间门店',
+        'scope_source_count'     => '%d 个来源',
+        'scope_collapse_btn'     => '▲ 收起',
+        'scope_expand_btn'       => '▼ 展开',
+        'scope_locked_alert'     => '活动进行中，打码范围不可修改',
     ],
 ];

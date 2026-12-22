@@ -202,6 +202,15 @@ class LotteryTicketActivity extends Model
     }
 
     /**
+     * 打码范围配置（参与门店 / 机台类别 / 游戏平台）
+     * @return HasMany
+     */
+    public function wagerScopes(): HasMany
+    {
+        return $this->hasMany(LotteryTicketWagerScope::class, 'activity_id');
+    }
+
+    /**
      * VIP等级配置
      * @return HasMany
      */

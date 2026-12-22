@@ -16,6 +16,7 @@ return [
         'activity_detail' => '活动詳情',
         'ticket_list' => '摸奖券列表',
         'record_list' => '中奖记录',
+        'wager_scope' => 'Wager Scope',
     ],
 
     // 字段
@@ -238,6 +239,14 @@ return [
         'add_ticket' => 'Add Ticket',
         'select_image' => 'Select Image',
         'confirm_award' => 'Confirm Award Distribution',
+        'save_wager_scope' => 'Save Wager Scope',
+    ],
+
+    // Wager scope
+    'wager_scope' => [
+        'hint'          => 'If not set, all wager sources are counted.',
+        'machine_cat'   => 'Physical Machine Category',
+        'game_platform' => 'Game Platform',
     ],
 
     // 统计
@@ -313,6 +322,8 @@ return [
         'drawing_started' => 'Drawing started, entered drawing phase',
         'activity_ended' => 'Activity ended',
         'only_90_days_hint' => 'Only activities created within the last 90 days are shown',
+        'scope_required'     => 'Wager scope is not fully configured. Please set participating stores and wager sources first',
+        'save_scope_success' => 'Wager scope saved',
     ],
 
     // 错误信息
@@ -395,6 +406,12 @@ return [
         'activity_not_ongoing' => 'Can only record wins for ongoing activities',
         'prize_level_not_found' => 'Prize level not found',
         'invalid_status_value' => 'Invalid status value',
+        'scope_type_invalid'    => 'Row %d has an invalid scope_type',
+        'ref_id_invalid'        => 'Row %d has an invalid ref_id',
+        'scope_dept_required'   => 'Please select at least one participating store',
+        'scope_source_required' => 'Please select at least one wager source (machine category or game platform)',
+        'scope_locked'          => 'The activity is in progress; wager scope cannot be modified',
+        'time_locked'           => 'The activity is in progress; the time range cannot be modified',
     ],
 
     // 帮助文本
@@ -559,5 +576,53 @@ return [
         'generate_live_url_failed' => 'Failed to generate live URL',
         'edit_live_url' => 'Edit Live URL',
         'cancel_enter_win' => 'Cancel, enter winners first',
+        // ⭐ Preset description toolbar (2026-12-22)
+        'desc_label'          => 'Rules Description',
+        'desc_hint'           => 'Shown to players; explains the event rules and prize types',
+        'desc_default_btn'    => 'Fill Preset Description',
+        'desc_placeholder'    => 'Enter the activity rules description (optional)',
+        // ⭐ Preset description template (all four languages)
+        'desc_tpl_title'           => '🎫 Lottery Ticket Activity Rules',
+        'desc_tpl_time_label'      => '[Event Period]',
+        'desc_tpl_time_range'      => '{start} to {end}',
+        'desc_tpl_time_start_only' => 'From {start}',
+        'desc_tpl_time_end_only'   => 'Until {end}',
+        'desc_tpl_join_label'      => '[How to Join]',
+        'desc_tpl_join_auto'       => 'During the event, wager {bet} to receive {ticket} lottery ticket(s); tickets are issued automatically once the threshold is met.',
+        'desc_tpl_join_auto_named' => '{name}: wager {bet} to receive {ticket} lottery ticket(s); tickets are issued automatically once the threshold is met.',
+        'desc_tpl_join_manual'     => 'During the event, lottery tickets will be issued manually by staff according to the event rules.',
+        'desc_tpl_claim_label'     => '[Claim and Use]',
+        'desc_tpl_claim_body'      => 'Lottery tickets are automatically bound to the store at the time of issue. Present your ticket to join the draw; each ticket corresponds to one serial number.',
+        'desc_tpl_prize_label'     => '[Prizes]',
+        'desc_tpl_prize_line'      => '{level} - cash {amount} ({count} winner(s))',
+        'desc_tpl_tips_label'      => '[Tips]',
+        'desc_tpl_tip1'            => '1. If you have any questions during the event, please contact customer support.',
+        'desc_tpl_tip2'            => '2. Cheating or unfair play is strictly prohibited; offenders will be disqualified.',
+        'desc_tpl_tip3'            => '3. The platform reserves the final right of interpretation of this event.',
+        // ⭐ Wager scope (2026-12-22)
+        'menu_scope'             => 'Wager Scope',
+        'scope_title'            => 'Wager Source Scope Settings',
+        'scope_alert'            => 'Participating stores and wager sources are both required; only qualifying wagers accumulate lottery tickets.',
+        'scope_dept_title'       => 'Participating Stores',
+        'scope_dept_hint'        => 'Required; select at least one store',
+        'scope_no_dept'          => 'No stores available',
+        'scope_source_title'     => 'Wager Source',
+        'scope_source_hint'      => 'Required; select at least one machine category or game platform',
+        'scope_machine_title'    => 'Physical Machine Category',
+        'scope_steel_ball'       => 'Pachinko',
+        'scope_slot_machine'     => 'Slot',
+        'scope_no_steel_ball'    => 'No pachinko categories',
+        'scope_no_slot'          => 'No slot categories',
+        'scope_platform_title'   => 'Game Platform',
+        'scope_no_platform'      => 'No game platforms',
+        'tooltip_scope_required' => 'Wager scope not set. Please set participating stores and wager sources first',
+        'scope_not_selected'     => 'Not selected',
+        'scope_dept_label'       => 'Participating Stores',
+        'scope_source_label'     => 'Wager Source',
+        'scope_dept_count'       => '%d store(s)',
+        'scope_source_count'     => '%d source(s)',
+        'scope_collapse_btn'     => '▲ Collapse',
+        'scope_expand_btn'       => '▼ Expand',
+        'scope_locked_alert'     => 'The activity is in progress; wager scope cannot be modified',
     ],
 ];

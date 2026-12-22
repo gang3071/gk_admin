@@ -69,6 +69,9 @@ class LotteryTicketIssueService
             throw new \Exception('活动已结束，无法发券');
         }
 
+        // ✅ 过期时间口径（方案 §9-Q12 定稿）：min(摸奖券活动.end_time, now + 30 天)
+        $expiredAt = date('Y-m-d H:i:s', min(strtotime($activity->end_time), strtotime('+30 days')));
+
         $tickets = [];
         $maxRetries = 10;  // 最大重试次数
         $reservedSequences = []; // ✅ 记录预留的Redis序列号
@@ -101,7 +104,7 @@ class LotteryTicketIssueService
                             'ticket_no' => $ticketNo,
                             'status' => LotteryTicket::STATUS_UNUSED,  // ✅ 使用正确的常量
                             'source' => $source,
-                            'expired_at' => $activity->end_time,
+                            'expired_at' => $expiredAt,
                         ]);
 
                         break;  // 成功，跳出重试循环
@@ -281,6 +284,11 @@ class LotteryTicketIssueService
             throw new \Exception('活动未进行中，无法发券');
         }
 
+        // ✅ 双重检查：防止活动时间结束但状态未更新的边缘情况（与单张版 issueTickets 口径一致，§4-A8-bis）
+        if (strtotime($activity->end_time) < time()) {
+            throw new \Exception('活动已结束，无法发券');
+        }
+
         // ⭐ 预分配Redis序列号（批量，原子操作）
         $key = "lottery_activity:{$activityId}:ticket_sequence";
         $baseSequence = Redis::incrby($key, $actualCount);  // 一次性分配多个序列号
@@ -300,6 +308,8 @@ class LotteryTicketIssueService
             // 批量准备券数据
             $ticketsData = [];
             $now = date('Y-m-d H:i:s');
+            // ✅ 过期时间口径（方案 §9-Q12 定稿）：min(摸奖券活动.end_time, now + 30 天)
+            $expiredAt = date('Y-m-d H:i:s', min(strtotime($activity->end_time), strtotime('+30 days')));
 
             for ($i = 0; $i < $actualCount; $i++) {
                 $sequence = $startSequence + $i;
@@ -312,7 +322,7 @@ class LotteryTicketIssueService
                     'ticket_no' => $ticketNo,
                     'status' => LotteryTicket::STATUS_UNUSED,
                     'source' => $source,
-                    'expired_at' => $activity->end_time,
+                    'expired_at' => $expiredAt,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];

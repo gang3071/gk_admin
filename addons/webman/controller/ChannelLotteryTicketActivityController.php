@@ -3,14 +3,20 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\model\AdminUser;
+use addons\webman\model\GamePlatform;
+use addons\webman\model\GameType;
 use addons\webman\model\LotteryTicket;
 use addons\webman\model\LotteryTicketActivity;
 use addons\webman\model\LotteryTicketBetProgress;
 use addons\webman\model\LotteryTicketPrizeLevel;
 use addons\webman\model\LotteryTicketRecord;
 use addons\webman\model\LotteryTicketVipConfig;
+use addons\webman\model\LotteryTicketWagerScope;
+use addons\webman\model\MachineCategory;
 use addons\webman\model\Player;
 use addons\webman\model\VipLevel;
+use addons\webman\service\LotteryTicketWagerScopeService;
 use ExAdmin\ui\component\common\Button;
 use ExAdmin\ui\component\detail\Detail;
 use ExAdmin\ui\component\grid\grid\Actions;
@@ -60,6 +66,37 @@ class ChannelLotteryTicketActivityController
         $vipLevels = VipLevel::where('department_id', $departmentId)
             ->orderBy('id')
             ->get(['id', 'name'])
+            ->toArray();
+
+        // 机台类别：只取钢珠和斯洛，附带 game_type 供前端分组（打码范围弹窗用）
+        $machineCategories = MachineCategory::where('status', 1)
+            ->whereNull('deleted_at')
+            ->whereHas('gameType', function ($q) {
+                $q->whereIn('type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL]);
+            })
+            ->with('gameType:id,type')
+            ->get(['id', 'name', 'game_id'])
+            ->map(fn($c) => [
+                'id'        => $c->id,
+                'name'      => $c->name,
+                'game_type' => $c->gameType->type ?? 0,
+            ])
+            ->toArray();
+
+        // 电子游戏平台（排除停用与软删除，打码范围弹窗用）
+        $gamePlatforms = GamePlatform::where('status', 1)
+            ->whereNull('deleted_at')
+            ->get(['id', 'name'])
+            ->toArray();
+
+        // 门店清单：店家没有独立的 AdminDepartment 记录，以 AdminUser(type=4) 表示
+        // 同一渠道下的店家共用渠道的 department_id
+        $departments = AdminUser::where('type', AdminUser::TYPE_STORE)
+            ->where('department_id', $departmentId)
+            ->where('status', 1)
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->get(['id', Db::raw("COALESCE(NULLIF(nickname,''), username) as name")])
             ->toArray();
 
         // 准备完整的翻译数据
@@ -220,6 +257,114 @@ class ChannelLotteryTicketActivityController
             'yuan' => admin_trans('lottery_ticket.ui.yuan'),
             'uploadFailed' => admin_trans('lottery_ticket.ui.upload_failed'),
 
+            // ── 打码范围 / 预设说明（前端按 camelCase 取值，勿改名） ──
+            'saveWagerScope'         => admin_trans('lottery_ticket.action.save_wager_scope'),
+            'wagerScopeTitle'        => admin_trans('lottery_ticket.title.wager_scope'),
+            'wagerScopeHint'         => admin_trans('lottery_ticket.wager_scope.hint'),
+            'wagerScopeMachineCat'   => admin_trans('lottery_ticket.wager_scope.machine_cat'),
+            'wagerScopeGamePlatform' => admin_trans('lottery_ticket.wager_scope.game_platform'),
+            'msgScopeRequired'       => admin_trans('lottery_ticket.message.scope_required'),
+            'msgSaveScopeSuccess'    => admin_trans('lottery_ticket.message.save_scope_success'),
+            'errScopeDeptRequired'   => admin_trans('lottery_ticket.error.scope_dept_required'),
+            'errScopeSourceRequired' => admin_trans('lottery_ticket.error.scope_source_required'),
+            'errScopeLocked'         => admin_trans('lottery_ticket.error.scope_locked'),
+            'errTimeLocked'          => admin_trans('lottery_ticket.error.time_locked'),
+            'tooltipScopeRequired'   => admin_trans('lottery_ticket.ui.tooltip_scope_required'),
+            'scopeNotSelected'       => admin_trans('lottery_ticket.ui.scope_not_selected'),
+            'scopeDeptLabel'         => admin_trans('lottery_ticket.ui.scope_dept_label'),
+            'scopeSourceLabel'       => admin_trans('lottery_ticket.ui.scope_source_label'),
+            'scopeDeptCount'         => admin_trans('lottery_ticket.ui.scope_dept_count'),
+            'scopeSourceCount'       => admin_trans('lottery_ticket.ui.scope_source_count'),
+            'scopeCollapseBtn'       => admin_trans('lottery_ticket.ui.scope_collapse_btn'),
+            'scopeExpandBtn'         => admin_trans('lottery_ticket.ui.scope_expand_btn'),
+            'scopeLockedAlert'       => admin_trans('lottery_ticket.ui.scope_locked_alert'),
+            'descLabel'              => admin_trans('lottery_ticket.ui.desc_label'),
+            'descHint'               => admin_trans('lottery_ticket.ui.desc_hint'),
+            'descDefaultBtn'         => admin_trans('lottery_ticket.ui.desc_default_btn'),
+            'descPlaceholder'        => admin_trans('lottery_ticket.ui.desc_placeholder'),
+            // 预设说明文案模板（四语言；占位符 {start}{end}{bet}{ticket}{name}{level}{amount}{count}）
+            'descTplTitle'           => admin_trans('lottery_ticket.ui.desc_tpl_title'),
+            'descTplTimeLabel'       => admin_trans('lottery_ticket.ui.desc_tpl_time_label'),
+            'descTplTimeRange'       => admin_trans('lottery_ticket.ui.desc_tpl_time_range'),
+            'descTplTimeStartOnly'   => admin_trans('lottery_ticket.ui.desc_tpl_time_start_only'),
+            'descTplTimeEndOnly'     => admin_trans('lottery_ticket.ui.desc_tpl_time_end_only'),
+            'descTplJoinLabel'       => admin_trans('lottery_ticket.ui.desc_tpl_join_label'),
+            'descTplJoinAuto'        => admin_trans('lottery_ticket.ui.desc_tpl_join_auto'),
+            'descTplJoinAutoNamed'   => admin_trans('lottery_ticket.ui.desc_tpl_join_auto_named'),
+            'descTplJoinManual'      => admin_trans('lottery_ticket.ui.desc_tpl_join_manual'),
+            'descTplClaimLabel'      => admin_trans('lottery_ticket.ui.desc_tpl_claim_label'),
+            'descTplClaimBody'       => admin_trans('lottery_ticket.ui.desc_tpl_claim_body'),
+            'descTplPrizeLabel'      => admin_trans('lottery_ticket.ui.desc_tpl_prize_label'),
+            'descTplPrizeLine'       => admin_trans('lottery_ticket.ui.desc_tpl_prize_line'),
+            'descTplTipsLabel'       => admin_trans('lottery_ticket.ui.desc_tpl_tips_label'),
+            'descTplTip1'            => admin_trans('lottery_ticket.ui.desc_tpl_tip1'),
+            'descTplTip2'            => admin_trans('lottery_ticket.ui.desc_tpl_tip2'),
+            'descTplTip3'            => admin_trans('lottery_ticket.ui.desc_tpl_tip3'),
+            'menuScope'              => admin_trans('lottery_ticket.ui.menu_scope'),
+            'scopeTitle'             => admin_trans('lottery_ticket.ui.scope_title'),
+            'scopeAlert'             => admin_trans('lottery_ticket.ui.scope_alert'),
+            'scopeDeptTitle'         => admin_trans('lottery_ticket.ui.scope_dept_title'),
+            'scopeDeptHint'          => admin_trans('lottery_ticket.ui.scope_dept_hint'),
+            'scopeNoDept'            => admin_trans('lottery_ticket.ui.scope_no_dept'),
+            'scopeSourceTitle'       => admin_trans('lottery_ticket.ui.scope_source_title'),
+            'scopeSourceHint'        => admin_trans('lottery_ticket.ui.scope_source_hint'),
+            'scopeMachineTitle'      => admin_trans('lottery_ticket.ui.scope_machine_title'),
+            'scopeSteelBall'         => admin_trans('lottery_ticket.ui.scope_steel_ball'),
+            'scopeSlotMachine'       => admin_trans('lottery_ticket.ui.scope_slot_machine'),
+            'scopeNoSteelBall'       => admin_trans('lottery_ticket.ui.scope_no_steel_ball'),
+            'scopeNoSlot'            => admin_trans('lottery_ticket.ui.scope_no_slot'),
+            'scopePlatformTitle'     => admin_trans('lottery_ticket.ui.scope_platform_title'),
+            'scopeNoPlatform'        => admin_trans('lottery_ticket.ui.scope_no_platform'),
+            // ui 子分组镜像（红包墙模板代码按 trans.ui.xxx 取值，两处并存防白屏）
+            'ui'                     => [
+                'saveWagerScope'       => admin_trans('lottery_ticket.action.save_wager_scope'),
+                'tooltipScopeRequired' => admin_trans('lottery_ticket.ui.tooltip_scope_required'),
+                'scopeNotSelected'     => admin_trans('lottery_ticket.ui.scope_not_selected'),
+                'scopeDeptLabel'       => admin_trans('lottery_ticket.ui.scope_dept_label'),
+                'scopeSourceLabel'     => admin_trans('lottery_ticket.ui.scope_source_label'),
+                'scopeDeptCount'       => admin_trans('lottery_ticket.ui.scope_dept_count'),
+                'scopeSourceCount'     => admin_trans('lottery_ticket.ui.scope_source_count'),
+                'scopeCollapseBtn'     => admin_trans('lottery_ticket.ui.scope_collapse_btn'),
+                'scopeExpandBtn'       => admin_trans('lottery_ticket.ui.scope_expand_btn'),
+                'scopeLockedAlert'     => admin_trans('lottery_ticket.ui.scope_locked_alert'),
+                'descLabel'            => admin_trans('lottery_ticket.ui.desc_label'),
+                'descHint'             => admin_trans('lottery_ticket.ui.desc_hint'),
+                'descDefaultBtn'       => admin_trans('lottery_ticket.ui.desc_default_btn'),
+                'descPlaceholder'      => admin_trans('lottery_ticket.ui.desc_placeholder'),
+                'descTplTitle'         => admin_trans('lottery_ticket.ui.desc_tpl_title'),
+                'descTplTimeLabel'     => admin_trans('lottery_ticket.ui.desc_tpl_time_label'),
+                'descTplTimeRange'     => admin_trans('lottery_ticket.ui.desc_tpl_time_range'),
+                'descTplTimeStartOnly' => admin_trans('lottery_ticket.ui.desc_tpl_time_start_only'),
+                'descTplTimeEndOnly'   => admin_trans('lottery_ticket.ui.desc_tpl_time_end_only'),
+                'descTplJoinLabel'     => admin_trans('lottery_ticket.ui.desc_tpl_join_label'),
+                'descTplJoinAuto'      => admin_trans('lottery_ticket.ui.desc_tpl_join_auto'),
+                'descTplJoinAutoNamed' => admin_trans('lottery_ticket.ui.desc_tpl_join_auto_named'),
+                'descTplJoinManual'    => admin_trans('lottery_ticket.ui.desc_tpl_join_manual'),
+                'descTplClaimLabel'    => admin_trans('lottery_ticket.ui.desc_tpl_claim_label'),
+                'descTplClaimBody'     => admin_trans('lottery_ticket.ui.desc_tpl_claim_body'),
+                'descTplPrizeLabel'    => admin_trans('lottery_ticket.ui.desc_tpl_prize_label'),
+                'descTplPrizeLine'     => admin_trans('lottery_ticket.ui.desc_tpl_prize_line'),
+                'descTplTipsLabel'     => admin_trans('lottery_ticket.ui.desc_tpl_tips_label'),
+                'descTplTip1'          => admin_trans('lottery_ticket.ui.desc_tpl_tip1'),
+                'descTplTip2'          => admin_trans('lottery_ticket.ui.desc_tpl_tip2'),
+                'descTplTip3'          => admin_trans('lottery_ticket.ui.desc_tpl_tip3'),
+                'menuScope'            => admin_trans('lottery_ticket.ui.menu_scope'),
+                'scopeTitle'           => admin_trans('lottery_ticket.ui.scope_title'),
+                'scopeAlert'           => admin_trans('lottery_ticket.ui.scope_alert'),
+                'scopeDeptTitle'       => admin_trans('lottery_ticket.ui.scope_dept_title'),
+                'scopeDeptHint'        => admin_trans('lottery_ticket.ui.scope_dept_hint'),
+                'scopeNoDept'          => admin_trans('lottery_ticket.ui.scope_no_dept'),
+                'scopeSourceTitle'     => admin_trans('lottery_ticket.ui.scope_source_title'),
+                'scopeSourceHint'      => admin_trans('lottery_ticket.ui.scope_source_hint'),
+                'scopeMachineTitle'    => admin_trans('lottery_ticket.ui.scope_machine_title'),
+                'scopeSteelBall'       => admin_trans('lottery_ticket.ui.scope_steel_ball'),
+                'scopeSlotMachine'     => admin_trans('lottery_ticket.ui.scope_slot_machine'),
+                'scopeNoSteelBall'     => admin_trans('lottery_ticket.ui.scope_no_steel_ball'),
+                'scopeNoSlot'          => admin_trans('lottery_ticket.ui.scope_no_slot'),
+                'scopePlatformTitle'   => admin_trans('lottery_ticket.ui.scope_platform_title'),
+                'scopeNoPlatform'      => admin_trans('lottery_ticket.ui.scope_no_platform'),
+            ],
+
             // 确认对话框
             'confirm' => [
                 'distribute' => admin_trans('lottery_ticket.confirm.distribute'),
@@ -234,6 +379,9 @@ class ChannelLotteryTicketActivityController
             ->attrs([
             'department_id' => $departmentId,
             'vip_levels' => $vipLevels,
+            'machine_categories' => $machineCategories,
+            'game_platforms' => $gamePlatforms,
+            'departments' => $departments,
             'trans' => $trans,
         ]);
     }
@@ -314,8 +462,40 @@ class ChannelLotteryTicketActivityController
             ->pluck('count', 'activity_id')
             ->toArray();
 
+        // 批量装载打码范围 scope（用于卡片摘要行显示参与门店 / 打码来源）
+        $allScopes = LotteryTicketWagerScope::whereIn('activity_id', $activityIds)->get();
+
+        // 门店名称 map（TYPE_DEPARTMENT ref_id = AdminUser.id，店家 type=4）
+        $deptRefIds = $allScopes->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+            ->pluck('ref_id')->unique()->values()->toArray();
+        $deptNames = $deptRefIds
+            ? AdminUser::whereIn('id', $deptRefIds)
+                ->where('type', AdminUser::TYPE_STORE)
+                ->get(['id', Db::raw("COALESCE(NULLIF(nickname,''), username) as name")])
+                ->pluck('name', 'id')->toArray()
+            : [];
+
+        // 机台类别名称 map
+        $machineCatRefIds = $allScopes->where('scope_type', LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY)
+            ->pluck('ref_id')->unique()->values()->toArray();
+        $machineCatNames = $machineCatRefIds
+            ? MachineCategory::whereIn('id', $machineCatRefIds)
+                ->pluck('name', 'id')->toArray()
+            : [];
+
+        // 电子平台名称 map
+        $platformRefIds = $allScopes->where('scope_type', LotteryTicketWagerScope::TYPE_GAME_PLATFORM)
+            ->pluck('ref_id')->unique()->values()->toArray();
+        $platformNames = $platformRefIds
+            ? GamePlatform::whereIn('id', $platformRefIds)
+                ->pluck('name', 'id')->toArray()
+            : [];
+
+        // 按 activity_id 分组 scope
+        $scopesByActivity = $allScopes->groupBy('activity_id');
+
         // 添加字段
-        $activities = $activities->map(function ($activity) use ($hasPrizeConfig, $pendingCounts, $maxTicketNos, $actualTicketCounts) {
+        $activities = $activities->map(function ($activity) use ($hasPrizeConfig, $pendingCounts, $maxTicketNos, $actualTicketCounts, $scopesByActivity, $deptNames, $machineCatNames, $platformNames) {
             $activityArray = $activity->toArray();
 
             $activityArray['has_prize_config'] = in_array($activity->id, $hasPrizeConfig);
@@ -323,6 +503,17 @@ class ChannelLotteryTicketActivityController
             $activityArray['max_ticket_no'] = $maxTicketNos[$activity->id] ?? '000000';
             // ⭐ 修复：返回实际发券数（从数据库统计，而不是使用可能不准确的 total_tickets 字段）
             $activityArray['total_tickets'] = $actualTicketCounts[$activity->id] ?? 0;
+
+            $scopes = $scopesByActivity[$activity->id] ?? collect();
+            $activityArray['scope_departments'] = $scopes->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+                ->map(fn($s) => ['id' => $s->ref_id, 'name' => $deptNames[$s->ref_id] ?? "#{$s->ref_id}"])
+                ->values()->toArray();
+            $activityArray['scope_machine_cats'] = $scopes->where('scope_type', LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY)
+                ->map(fn($s) => ['id' => $s->ref_id, 'name' => $machineCatNames[$s->ref_id] ?? "#{$s->ref_id}"])
+                ->values()->toArray();
+            $activityArray['scope_platforms'] = $scopes->where('scope_type', LotteryTicketWagerScope::TYPE_GAME_PLATFORM)
+                ->map(fn($s) => ['id' => $s->ref_id, 'name' => $platformNames[$s->ref_id] ?? "#{$s->ref_id}"])
+                ->values()->toArray();
 
             return $activityArray;
         });
@@ -540,6 +731,14 @@ class ChannelLotteryTicketActivityController
                     throw new \Exception(admin_trans('lottery_ticket.error.cannot_edit_ended'));
                 }
 
+                // 🔒 C1 业务闸门：活动进行中不能修改时间范围（状态 ∈ {1,5,6} 时硬报错，非静默忽略）
+                if ($this->isScopeLockedStatus((int)$activity->status)) {
+                    if (strtotime($data['start_time']) != strtotime((string)$activity->start_time)
+                        || strtotime($data['end_time']) != strtotime((string)$activity->end_time)) {
+                        throw new \Exception(admin_trans('lottery_ticket.error.time_locked'));
+                    }
+                }
+
                 // ⭐ 所有未结束的活动都可以编辑基本信息
                 // ⭐ 编辑活动时，检查新时间段是否与其他活动冲突（排除自己）
                 $conflictActivity = $this->checkActivityTimeConflict($departmentId, $startTime, $endTime, $activity->id);
@@ -573,6 +772,32 @@ class ChannelLotteryTicketActivityController
                     ]);
                 }
             } else {
+                // 🔒 新建活动必填打码范围（§9-Q2 定稿：未开始就要配好，进进行中即锁死）
+                $scopeRows = $this->buildWagerScopeRows($data);
+                if (empty($scopeRows)) {
+                    throw new \Exception(admin_trans('lottery_ticket.message.scope_required'));
+                }
+                $scopeErr = $this->validateWagerScopeRows($scopeRows);
+                if ($scopeErr !== null) {
+                    throw new \Exception($scopeErr);
+                }
+                $hasDeptScope = false;
+                $hasSourceScope = false;
+                foreach ($scopeRows as $row) {
+                    if ($row['scope_type'] === LotteryTicketWagerScope::TYPE_DEPARTMENT) {
+                        $hasDeptScope = true;
+                    } elseif ($row['scope_type'] === LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY
+                        || $row['scope_type'] === LotteryTicketWagerScope::TYPE_GAME_PLATFORM) {
+                        $hasSourceScope = true;
+                    }
+                }
+                if (!$hasDeptScope) {
+                    throw new \Exception(admin_trans('lottery_ticket.error.scope_dept_required'));
+                }
+                if (!$hasSourceScope) {
+                    throw new \Exception(admin_trans('lottery_ticket.error.scope_source_required'));
+                }
+
                 // ⭐ 创建新活动前，检查时间段是否与其他活动冲突
                 $conflictActivity = $this->checkActivityTimeConflict($departmentId, $startTime, $endTime);
                 if ($conflictActivity) {
@@ -593,6 +818,16 @@ class ChannelLotteryTicketActivityController
                     'end_time' => $data['end_time'],
                     'status' => $this->getActivityStatus($data['start_time'], $data['end_time']),
                 ]);
+
+                // ⭐ 保存打码范围（随活动同事务落库）
+                foreach ($scopeRows as $row) {
+                    LotteryTicketWagerScope::create([
+                        'activity_id' => $activity->id,
+                        'scope_type'  => $row['scope_type'],
+                        'ref_id'      => intval($row['ref_id']),
+                        'game_ids'    => $row['game_ids'] ?? null,
+                    ]);
+                }
 
                 // ⭐ 初始化 Redis 序列号
                 \support\Redis::set("lottery_activity:{$activity->id}:ticket_sequence", 0);
@@ -663,12 +898,201 @@ class ChannelLotteryTicketActivityController
 
             Db::commit();
 
+            // commit 后才清打码范围快取（新建时写入了 scope，防 id 复用的脏快取）
+            \support\Redis::del(LotteryTicketWagerScopeService::cacheKey($activity->id));
+
             return Response::success($activity->toArray());
 
         } catch (\Exception $e) {
             Db::rollBack();
             return Response::success([], $e->getMessage(), 500);
         }
+    }
+
+    // ── 打码范围 ─────────────────────────────────────────────────────────────
+
+    /**
+     * 获取活动打码范围
+     * @auth true
+     * @group channel
+     */
+    public function getWagerScopes()
+    {
+        $activityId   = Request::input('activity_id');
+        $departmentId = Admin::user()->department_id;
+
+        $activity = LotteryTicketActivity::where('id', $activityId)
+            ->where('department_id', $departmentId)
+            ->first();
+        if (!$activity) {
+            return Response::success([], admin_trans('lottery_ticket.message.activity_not_found'), 404);
+        }
+
+        $scopes = LotteryTicketWagerScope::where('activity_id', $activityId)->get();
+
+        // 摸奖券无门店冲突概念（Q1 定稿：各自处理保留，不叠加），
+        // 不返回 conflicted_department_ids
+        return Response::success([
+            'scopes' => $scopes->toArray(),
+        ]);
+    }
+
+    /**
+     * 保存打码范围（全量替换）
+     * @auth true
+     * @group channel
+     */
+    public function saveWagerScopes()
+    {
+        $activityId   = Request::input('activity_id');
+        $scopes       = Request::input('scopes', []);
+        $departmentId = Admin::user()->department_id;
+
+        $activity = LotteryTicketActivity::where('id', $activityId)
+            ->where('department_id', $departmentId)
+            ->first();
+        if (!$activity) {
+            return Response::success([], admin_trans('lottery_ticket.message.activity_not_found'), 404);
+        }
+
+        // 🔒 业务闸门：活动进行中不能修改打码范围（状态 ∈ {1,5,6} 直接报错）
+        if ($this->isScopeLockedStatus((int)$activity->status)) {
+            return Response::success([], admin_trans('lottery_ticket.error.scope_locked'), 400);
+        }
+
+        if (!is_array($scopes)) {
+            $scopes = [];
+        }
+
+        // scope_type 白名单 / ref_id 正整数 / 必填校验
+        $scopeErr = $this->validateWagerScopeRows($scopes);
+        if ($scopeErr !== null) {
+            return Response::success([], $scopeErr, 400);
+        }
+
+        Db::beginTransaction();
+        try {
+            // 全量替换（Q1 定稿：不做门店冲突的 lockForUpdate 校验）
+            LotteryTicketWagerScope::where('activity_id', $activityId)->delete();
+
+            foreach ($scopes as $scope) {
+                LotteryTicketWagerScope::create([
+                    'activity_id' => $activityId,
+                    'scope_type'  => $scope['scope_type'],
+                    'ref_id'      => intval($scope['ref_id']),
+                    'game_ids'    => $scope['game_ids'] ?? null,
+                ]);
+            }
+
+            Db::commit();
+
+            // commit 后才清快取，避免事务失败时遗留无效快取失效状态
+            \support\Redis::del(LotteryTicketWagerScopeService::cacheKey((int)$activityId));
+
+            return Response::success([], admin_trans('lottery_ticket.message.save_scope_success'));
+        } catch (\Exception $e) {
+            Db::rollBack();
+            return Response::success([], $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * 🔒 业务闸门：活动进行中（含待开奖/开奖中）时，时间范围与打码范围均锁死不可修改
+     */
+    private function isScopeLockedStatus(int $status): bool
+    {
+        return in_array($status, [
+            LotteryTicketActivity::STATUS_ONGOING,
+            LotteryTicketActivity::STATUS_PENDING_DRAW,
+            LotteryTicketActivity::STATUS_DRAWING,
+        ], true);
+    }
+
+    /**
+     * 从请求数据归一化打码范围行（新建活动必填校验用）
+     *
+     * 兼容两种入参形态：
+     * - scopes: [{scope_type, ref_id, game_ids?}, ...]（与 saveWagerScopes 一致）
+     * - scope_departments / scope_machine_cats / scope_platforms: 纯 id 数组（与 getActivities 输出同名）
+     */
+    private function buildWagerScopeRows(array $data): array
+    {
+        if (!empty($data['scopes']) && is_array($data['scopes'])) {
+            $rows = [];
+            foreach ($data['scopes'] as $scope) {
+                if (!is_array($scope)) {
+                    continue;
+                }
+                $rows[] = [
+                    'scope_type' => $scope['scope_type'] ?? '',
+                    'ref_id'     => $scope['ref_id'] ?? 0,
+                    'game_ids'   => $scope['game_ids'] ?? null,
+                ];
+            }
+            return $rows;
+        }
+
+        $rows = [];
+        $map = [
+            'scope_departments'  => LotteryTicketWagerScope::TYPE_DEPARTMENT,
+            'scope_machine_cats' => LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY,
+            'scope_platforms'    => LotteryTicketWagerScope::TYPE_GAME_PLATFORM,
+        ];
+        foreach ($map as $field => $type) {
+            foreach ((array)($data[$field] ?? []) as $refId) {
+                $rows[] = ['scope_type' => $type, 'ref_id' => $refId, 'game_ids' => null];
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * 打码范围逐条校验 + 必填校验
+     *
+     * - scope_type 白名单（department / machine_category / game_platform）
+     * - ref_id 必须为正整数
+     * - 参与门店至少一间；打码来源（机台类别 + 游戏平台）合计至少一个
+     *
+     * @param array $scopes 归一化后的范围行
+     * @return string|null 错误消息，合法返回 null
+     */
+    private function validateWagerScopeRows(array $scopes): ?string
+    {
+        $allowedScopeTypes = [
+            LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY,
+            LotteryTicketWagerScope::TYPE_GAME_PLATFORM,
+            LotteryTicketWagerScope::TYPE_DEPARTMENT,
+        ];
+
+        foreach ($scopes as $i => $scope) {
+            if (!in_array($scope['scope_type'] ?? '', $allowedScopeTypes, true)) {
+                return sprintf(admin_trans('lottery_ticket.error.scope_type_invalid'), $i + 1);
+            }
+            if (!isset($scope['ref_id']) || intval($scope['ref_id']) <= 0) {
+                return sprintf(admin_trans('lottery_ticket.error.ref_id_invalid'), $i + 1);
+            }
+        }
+
+        // 必填校验：参与门店至少一间；打码来源合计至少一个
+        $hasDept   = false;
+        $hasSource = false;
+        foreach ($scopes as $scope) {
+            $type = $scope['scope_type'] ?? '';
+            if ($type === LotteryTicketWagerScope::TYPE_DEPARTMENT) {
+                $hasDept = true;
+            } elseif ($type === LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY
+                || $type === LotteryTicketWagerScope::TYPE_GAME_PLATFORM) {
+                $hasSource = true;
+            }
+        }
+        if (!$hasDept) {
+            return admin_trans('lottery_ticket.error.scope_dept_required');
+        }
+        if (!$hasSource) {
+            return admin_trans('lottery_ticket.error.scope_source_required');
+        }
+
+        return null;
     }
 
     /**
@@ -925,14 +1349,23 @@ class ChannelLotteryTicketActivityController
         // 结束所有打码进度记录
         \addons\webman\service\LotteryTicketBetProgressService::endActivityProgress($activity->id);
 
+        // ⭐ 将该活动下所有未使用的券标记为过期
+        // 【业务规则 2026-12-22】打码范围配置**保留**，不随关闭删除：
+        //   活动是「关闭」不是「删除」，范围配置属于历史记录，删除会让列表卡片显示「未选择」、
+        //   也丢失当初配了哪些门店/来源的凭据。若将来要清，另起「删除活动」动作再做。
+        $expiredCount = 0;
+        Db::transaction(function () use ($activity, &$expiredCount) {
+            $expiredCount = LotteryTicket::where('activity_id', $activity->id)
+                ->where('status', LotteryTicket::STATUS_UNUSED)
+                ->update(['status' => LotteryTicket::STATUS_EXPIRED]);
+        });
+
         // ⭐ 删除 Redis 序列号（活动已关闭，不再需要）
         $redisKey = "lottery_activity:{$activity->id}:ticket_sequence";
         \support\Redis::del($redisKey);
 
-        // ⭐ 将该活动下所有未使用的券标记为过期
-        $expiredCount = LotteryTicket::where('activity_id', $activity->id)
-            ->where('status', LotteryTicket::STATUS_UNUSED)
-            ->update(['status' => LotteryTicket::STATUS_EXPIRED]);
+        // ⭐ 仅清打码范围快取（配置数据保留，下次读取会自动重建）
+        \support\Redis::del(LotteryTicketWagerScopeService::cacheKey((int)$activity->id));
 
         Log::info('[摸奖券] 活动关闭', [
             'activity_id' => $activity->id,
@@ -2153,6 +2586,16 @@ class ChannelLotteryTicketActivityController
 
         if (!in_array($newStatus, $validStatuses)) {
             return Response::success([], admin_trans('lottery_ticket.error.invalid_status'), 400);
+        }
+
+        // 🔒 转「进行中」前二次校验打码范围已配置（§9-Q2 定稿，防止未配范围就锁死）
+        if ((int)$newStatus === LotteryTicketActivity::STATUS_ONGOING
+            && !LotteryTicketWagerScope::where('activity_id', $activity->id)->exists()) {
+            Log::warning('[摸奖券] 拒绝转「进行中」：打码范围未配置', [
+                'activity_id'   => $activity->id,
+                'activity_name' => $activity->name,
+            ]);
+            return Response::success([], admin_trans('lottery_ticket.message.scope_required'), 400);
         }
 
         // 记录状态变更

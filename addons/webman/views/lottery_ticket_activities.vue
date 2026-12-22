@@ -111,6 +111,12 @@
                     {{ trans.edit }}
                   </a-menu-item>
 
+                  <!-- ⭐ 打碼範圍（狀態 ∈ 進行中/待開獎/開獎中 時打開為鎖定態） -->
+                  <a-menu-item key="scope">
+                    <control-outlined/>
+                    {{ trText('menuScope', '打碼範圍') }}
+                  </a-menu-item>
+
                   <!-- ⭐ 開始開獎（待開獎狀態） -->
                   <a-menu-item v-if="activity.status === 5" key="startDrawing">
                     <play-circle-outlined/>
@@ -185,6 +191,54 @@
                 <clock-circle-outlined style="margin-right: 4px; color: #ff4d4f;"/>
                 <span class="label">{{ trans.endTime }}:</span>
                 <span class="value">{{ formatTime(activity.end_time) }}</span>
+              </div>
+            </div>
+
+            <!-- ⭐ 打碼範圍摘要列（可展開） -->
+            <div class="lt-scope-summary">
+              <span class="lt-scope-summary-info">
+                <span>
+                  <home-outlined class="lt-scope-summary-icon"/>
+                  <span class="lt-scope-summary-lbl">{{ trText('scopeDeptLabel', '參與門店') }}：</span>
+                  <span>
+                    <template v-if="!scopeDeptsOf(activity).length">{{ trText('scopeNotSelected', '未選擇') }}</template>
+                    <template v-else>{{ sprintf(trText('scopeDeptCount', '%d 間門店'), scopeDeptsOf(activity).length) }}</template>
+                  </span>
+                </span>
+                <span>
+                  <control-outlined class="lt-scope-summary-icon"/>
+                  <span class="lt-scope-summary-lbl">{{ trText('scopeSourceLabel', '打碼來源') }}：</span>
+                  <span>
+                    <template v-if="!scopeMachinesOf(activity).length && !scopePlatformsOf(activity).length">{{ trText('scopeNotSelected', '未選擇') }}</template>
+                    <template v-else>{{ sprintf(trText('scopeSourceCount', '%d 個來源'), scopeMachinesOf(activity).length + scopePlatformsOf(activity).length) }}</template>
+                  </span>
+                </span>
+              </span>
+              <a-button
+                  v-if="hasScopeActivity(activity)"
+                  size="small"
+                  type="link"
+                  class="lt-scope-summary-btn"
+                  @click.stop="toggleScopePanel(activity.id)"
+              >
+                {{ expandedScopeCardId === activity.id ? trText('scopeCollapseBtn', '▲ 收起') : trText('scopeExpandBtn', '▼ 展開') }}
+              </a-button>
+            </div>
+
+            <!-- ⭐ 展開：打碼範圍詳情 -->
+            <div v-if="expandedScopeCardId === activity.id" class="lt-scope-panel">
+              <div v-if="scopeDeptsOf(activity).length" class="lt-scope-panel-row">
+                <span class="lt-scope-panel-lbl">{{ trText('scopeDeptLabel', '參與門店') }}</span>
+                <div class="lt-scope-panel-tags">
+                  <a-tag v-for="d in scopeDeptsOf(activity)" :key="'sd' + d.id" color="blue" style="margin: 2px;">{{ d.name }}</a-tag>
+                </div>
+              </div>
+              <div v-if="scopeMachinesOf(activity).length || scopePlatformsOf(activity).length" class="lt-scope-panel-row">
+                <span class="lt-scope-panel-lbl">{{ trText('scopeSourceLabel', '打碼來源') }}</span>
+                <div class="lt-scope-panel-tags">
+                  <a-tag v-for="s in scopeMachinesOf(activity)" :key="'sm' + s.id" color="purple" style="margin: 2px;">{{ s.name }}</a-tag>
+                  <a-tag v-for="s in scopePlatformsOf(activity)" :key="'sp' + s.id" color="cyan" style="margin: 2px;">{{ s.name }}</a-tag>
+                </div>
               </div>
             </div>
 
@@ -355,11 +409,19 @@
           </div>
         </a-form-item>
 
-        <a-form-item :label="trans.description" name="description">
+        <a-form-item :label="trText('descLabel', '玩法說明')" name="description">
+          <!-- ⭐ 填入預設說明工具條 -->
+          <div class="lt-desc-toolbar">
+            <span class="lt-desc-hint">{{ trText('descHint', '展示於玩家端，說明活動規則與獎品種類') }}</span>
+            <a-button size="small" type="dashed" @click="fillDefaultDescription">
+              <file-text-outlined/>
+              {{ trText('descDefaultBtn', '填入預設說明') }}
+            </a-button>
+          </div>
           <!-- 富文本编辑器（TinyMCE） -->
-          <div ref="tinymceContainer" style="position: relative; z-index: 1; min-height: 250px;">
+          <div ref="tinymceContainer" style="position: relative; z-index: 1; min-height: 250px; margin-top: 6px;">
             <!-- ⭐ 初始隐藏 textarea，TinyMCE 初始化后会自动显示编辑器容器 -->
-            <textarea ref="tinymceEditor" style="width: 100%; opacity: 0; height: 0; position: absolute;"></textarea>
+            <textarea ref="tinymceEditor" :placeholder="trText('descPlaceholder', '請輸入活動玩法說明（選填）')" style="width: 100%; opacity: 0; height: 0; position: absolute;"></textarea>
           </div>
           <div style="margin-top: 4px; color: #999; font-size: 12px;">
             {{ trans.help?.description_hint || '活動說明支持富文本格式，可添加圖片、表格等內容' }}
@@ -425,6 +487,31 @@
             </a-form-item>
           </a-col>
         </a-row>
+
+        <!-- ⭐ 打碼範圍（新建必填：範圍隨「保存活動」一起提交；編輯既有活動請用卡片選單「打碼範圍」） -->
+        <a-form-item v-if="formMode === 'create'" :label="trText('wagerScopeTitle', trText('titleWagerScope', '打碼範圍'))">
+          <div class="lt-scope-form">
+            <div class="lt-desc-toolbar">
+              <span>
+                <span class="lt-scope-summary-lbl">{{ trText('scopeDeptLabel', '參與門店') }}：</span>
+                <span>{{ formScopeDepartmentIds.length ? sprintf(trText('scopeDeptCount', '%d 間門店'), formScopeDepartmentIds.length) : trText('scopeNotSelected', '未選擇') }}</span>
+                <span class="lt-scope-summary-lbl" style="margin-left: 12px;">{{ trText('scopeSourceLabel', '打碼來源') }}：</span>
+                <span>{{ (formScopeMachineIds.length + formScopePlatformIds.length) ? sprintf(trText('scopeSourceCount', '%d 個來源'), formScopeMachineIds.length + formScopePlatformIds.length) : trText('scopeNotSelected', '未選擇') }}</span>
+              </span>
+              <a-button size="small" type="dashed" @click="showScopeModal(null)">
+                <control-outlined/>
+                {{ trText('menuScope', '打碼範圍') }}
+              </a-button>
+            </div>
+            <a-alert
+                v-if="!isScopeConfigured"
+                type="warning"
+                show-icon
+                style="margin-top: 8px;"
+                :message="trText('tooltipScopeRequired', '打碼範圍尚未設定，請先設定參與門店與打碼來源')"
+            />
+          </div>
+        </a-form-item>
 
         <!-- VIP等級打碼量配置 -->
         <a-divider>VIP等級打碼量配置</a-divider>
@@ -575,9 +662,19 @@
         <a-button @click="handleFormClose" style="margin-right: 8px;">
           {{ trans.cancel }}
         </a-button>
-        <a-button type="primary" @click="handleFormSubmit" :loading="submitting">
-          {{ trans.submit }}
-        </a-button>
+        <!-- ⭐ 未配置打碼範圍時禁用「保存活動（新建）」並給提示 -->
+        <a-tooltip :title="formMode === 'create' && !isScopeConfigured ? trText('tooltipScopeRequired', '打碼範圍尚未設定，請先設定參與門店與打碼來源') : ''">
+          <span style="display: inline-block;">
+            <a-button
+                type="primary"
+                @click="handleFormSubmit"
+                :loading="submitting"
+                :disabled="formMode === 'create' && !isScopeConfigured"
+            >
+              {{ trans.submit }}
+            </a-button>
+          </span>
+        </a-tooltip>
       </div>
     </a-drawer>
 
@@ -920,6 +1017,111 @@
       </a-table>
     </a-drawer>
 
+    <!-- ⭐ 打碼來源範圍 Modal（狀態 ∈ 進行中/待開獎/開獎中 時為鎖定態） -->
+    <a-modal
+        v-model:visible="scopeModalVisible"
+        :title="trText('scopeTitle', '打碼來源範圍設定')"
+        width="720px"
+        destroy-on-close
+        @cancel="scopeModalVisible = false"
+    >
+      <!-- 🔒 鎖定態提示條 -->
+      <a-alert
+          v-if="scopeLocked"
+          :message="trText('scopeLockedAlert', '活動進行中，打碼範圍不可修改')"
+          type="warning"
+          show-icon
+          style="margin-bottom: 16px;"
+      />
+      <a-alert
+          v-else
+          :message="trText('scopeAlert', '參與門店與打碼來源皆為必填，只有符合勾選條件的打碼才會累積摸獎券。')"
+          type="info"
+          show-icon
+          style="margin-bottom: 16px;"
+      />
+
+      <!-- 參與門店 -->
+      <div class="lt-scope-title">
+        <home-outlined style="margin-right: 6px;"/>{{ trText('scopeDeptTitle', '參與門店') }}<span style="color: #ff4d4f; margin-left: 2px;">*</span>
+        <span class="lt-scope-hint">（{{ trText('scopeDeptHint', '必填，至少勾選一間門店') }}）</span>
+      </div>
+      <div v-if="departmentsOptions.length" class="lt-scope-check-wrap" style="margin-bottom: 8px;">
+        <a-checkbox-group v-model:value="scopeDepartmentIds" :disabled="scopeLocked" style="display: flex; flex-wrap: wrap; gap: 4px 16px;">
+          <a-checkbox v-for="d in departmentsOptions" :key="'dept' + d.id" :value="d.id" :disabled="scopeLocked">
+            {{ d.name }}
+          </a-checkbox>
+        </a-checkbox-group>
+      </div>
+      <a-empty v-else :description="trText('scopeNoDept', '無可用門店')" :image-size="40" style="margin-bottom: 8px;"/>
+
+      <a-divider style="margin: 14px 0;"/>
+
+      <!-- 打碼來源 -->
+      <div class="lt-scope-title">
+        <control-outlined style="margin-right: 6px;"/>{{ trText('scopeSourceTitle', '打碼來源') }}<span style="color: #ff4d4f; margin-left: 2px;">*</span>
+        <span class="lt-scope-hint">（{{ trText('scopeSourceHint', '必填，機台類別與遊戲平台合計至少勾選一個') }}）</span>
+      </div>
+      <a-row :gutter="16" style="margin-top: 12px;">
+        <!-- 實體機台：鋼珠 + 斯洛 -->
+        <a-col :span="16">
+          <div class="lt-scope-sub-title">
+            <shop-outlined/>
+            {{ trText('scopeMachineTitle', '實體機台類別') }}
+          </div>
+          <div class="lt-scope-check-wrap">
+            <a-checkbox-group v-model:value="scopeMachineIds" :disabled="scopeLocked" style="width: 100%;">
+              <a-row :gutter="8">
+                <a-col :span="12">
+                  <div class="lt-scope-machine-label">{{ trText('scopeSteelBall', '鋼珠') }}</div>
+                  <template v-if="steelBallCategories.length">
+                    <div v-for="cat in steelBallCategories" :key="'sb' + cat.id" class="lt-scope-chk-row">
+                      <a-checkbox :value="cat.id" :disabled="scopeLocked">{{ cat.name }}</a-checkbox>
+                    </div>
+                  </template>
+                  <span v-else style="color: #bfbfbf; font-size: 12px;">{{ trText('scopeNoSteelBall', '無鋼珠類別') }}</span>
+                </a-col>
+                <a-col :span="12">
+                  <div class="lt-scope-machine-label">{{ trText('scopeSlotMachine', '斯洛') }}</div>
+                  <template v-if="slotCategories.length">
+                    <div v-for="cat in slotCategories" :key="'sl' + cat.id" class="lt-scope-chk-row">
+                      <a-checkbox :value="cat.id" :disabled="scopeLocked">{{ cat.name }}</a-checkbox>
+                    </div>
+                  </template>
+                  <span v-else style="color: #bfbfbf; font-size: 12px;">{{ trText('scopeNoSlot', '無斯洛類別') }}</span>
+                </a-col>
+              </a-row>
+            </a-checkbox-group>
+          </div>
+        </a-col>
+        <!-- 電子遊戲平台 -->
+        <a-col :span="8">
+          <div class="lt-scope-sub-title">
+            <desktop-outlined/>
+            {{ trText('scopePlatformTitle', '電子遊戲平台') }}
+          </div>
+          <div v-if="gamePlatformsOptions.length" class="lt-scope-check-wrap">
+            <a-checkbox-group v-model:value="scopePlatformIds" :disabled="scopeLocked" style="width: 100%;">
+              <div v-for="p in gamePlatformsOptions" :key="'gp' + p.id" class="lt-scope-chk-row">
+                <a-checkbox :value="p.id" :disabled="scopeLocked">{{ p.name }}</a-checkbox>
+              </div>
+            </a-checkbox-group>
+          </div>
+          <a-empty v-else :description="trText('scopeNoPlatform', '無遊戲平台')" :image-size="40"/>
+        </a-col>
+      </a-row>
+
+      <!-- 🔒 鎖定態時隱藏保存按鈕 -->
+      <template #footer>
+        <a-button @click="scopeModalVisible = false">
+          {{ trans.cancel }}
+        </a-button>
+        <a-button v-if="!scopeLocked" type="primary" :loading="scopeSaving" @click="submitScopes">
+          {{ trText('saveWagerScope', '保存打碼範圍') }}
+        </a-button>
+      </template>
+    </a-modal>
+
     <!-- 直播流名稱設定 Modal -->
     <a-modal
         v-model:visible="liveModalVisible"
@@ -1123,6 +1325,19 @@ export default {
       type: Array,
       default: () => []
     },
+    // ⭐ 打碼範圍選項（與 red_packet_wall 相同：由後端 index() 以 attrs 下發）
+    departments: {
+      type: Array,
+      default: () => []
+    },
+    machine_categories: {
+      type: Array,
+      default: () => []
+    },
+    game_platforms: {
+      type: Array,
+      default: () => []
+    },
     trans: {
       type: Object,
       default: () => ({})
@@ -1225,7 +1440,25 @@ export default {
         error: null                // 错误信息
       },
       // ⭐ 当前活动信息（用于录入表单顶部展示）
-      currentActivityInfo: null
+      currentActivityInfo: null,
+
+      // ⭐ 打碼範圍 Modal（既有活動走 saveWagerScopes；新建表單模式只暫存到表單）
+      scopeModalVisible: false,
+      scopeSaving: false,
+      scopeRecord: null,          // 打開彈窗的活動（null = 新建表單模式）
+      scopeActivityId: null,
+      scopeDepartmentIds: [],
+      scopeMachineIds: [],
+      scopePlatformIds: [],
+      // ⭐ 新建表單的打碼範圍（隨 saveActivity 的 scopes 一起提交）
+      formScopeDepartmentIds: [],
+      formScopeMachineIds: [],
+      formScopePlatformIds: [],
+      // ⭐ 編輯時的原始時間（C1：進行中不可改時間範圍，提交前再擋一道）
+      originalStartTime: null,
+      originalEndTime: null,
+      // ⭐ 卡片範圍詳情展開狀態
+      expandedScopeCardId: null
     };
   },
   computed: {
@@ -1259,6 +1492,56 @@ export default {
         {title: this.trans.table?.bet_amount_required || '所需打碼量', key: 'bet_amount_required', dataIndex: 'bet_amount_required'},
         {title: this.trans.table?.ticket_count || '發放券數', key: 'ticket_count', dataIndex: 'ticket_count'},
       ];
+    },
+
+    // ⭐ 打碼範圍選項
+    departmentsOptions() {
+      return this.departments || [];
+    },
+    machineCategoriesOptions() {
+      return this.machine_categories || [];
+    },
+    steelBallCategories() {
+      return this.machineCategoriesOptions.filter(c => c.game_type === 2);
+    },
+    slotCategories() {
+      return this.machineCategoriesOptions.filter(c => c.game_type === 1);
+    },
+    gamePlatformsOptions() {
+      return this.game_platforms || [];
+    },
+
+    // ⭐ 打碼範圍是否配置完成：至少一間門店 + 至少一個打碼來源（機台類別或遊戲平台）
+    isScopeConfigured() {
+      return this.formScopeDepartmentIds.length > 0
+          && (this.formScopeMachineIds.length > 0 || this.formScopePlatformIds.length > 0);
+    },
+
+    // 🔒 打碼範圍鎖定態：狀態 ∈ 進行中(1) / 待開獎(5) / 開獎中(6) 時不可修改
+    scopeLocked() {
+      return !!this.scopeRecord && [1, 5, 6].includes(Number(this.scopeRecord.status));
+    }
+  },
+
+  watch: {
+    'formData.start_time'() {
+      this.autoRefreshDescription();
+    },
+    'formData.end_time'() {
+      this.autoRefreshDescription();
+    },
+    'formData.vip_configs': {
+      handler() {
+        this.autoRefreshDescription();
+      },
+      deep: true
+    },
+    // 獎項段按 prize_levels 拼，獎項變動時同步預設說明
+    'formData.prize_levels': {
+      handler() {
+        this.autoRefreshDescription();
+      },
+      deep: true
     }
   },
   mounted() {
@@ -1539,6 +1822,12 @@ export default {
     async selectHistoryActivity(activity) {
       this.historyModalVisible = false;
       this.formMode = 'create';
+      // ⭐ 重置打碼範圍（歷史活動的範圍不複製，需重新設定）
+      this.formScopeDepartmentIds = [];
+      this.formScopeMachineIds = [];
+      this.formScopePlatformIds = [];
+      this.originalStartTime = null;
+      this.originalEndTime = null;
 
       // 獲取活動詳情（包含獎品配置和VIP配置）
       const detail = await this.getActivityDetail(activity.id);
@@ -1578,6 +1867,12 @@ export default {
     showCreateForm() {
       this.formMode = 'create';
       this.editingActivityStatus = null; // ⭐ 重置编辑状态
+      // ⭐ 重置打碼範圍（新建必填，需重新設定）
+      this.formScopeDepartmentIds = [];
+      this.formScopeMachineIds = [];
+      this.formScopePlatformIds = [];
+      this.originalStartTime = null;
+      this.originalEndTime = null;
 
       // 初始化VIP配置
       const vipConfigs = this.vip_levels.map(vipLevel => ({
@@ -1708,6 +2003,9 @@ export default {
           break;
         case 'edit':
           this.editActivity(activity);
+          break;
+        case 'scope':
+          this.showScopeModal(activity);
           break;
         case 'startDrawing':
           this.startDrawing(activity);
@@ -2345,6 +2643,9 @@ export default {
       this.formMode = 'edit';
       // ⭐ 保存活动状态，用于控制表单字段的可编辑性
       this.editingActivityStatus = data.status;
+      // ⭐ 保存原始時間（C1：狀態 ∈ {1,5,6} 時提交前校驗時間範圍未被改動）
+      this.originalStartTime = data.start_time || null;
+      this.originalEndTime = data.end_time || null;
 
       this.formData = {
         id: data.id,
@@ -2535,16 +2836,36 @@ export default {
           }
         }
 
+        // ⭐ C1：活動進行中/待開獎/開獎中時時間範圍不可修改（前端先擋一道，後端仍會硬拒絕）
+        if (this.formMode === 'edit' && [1, 5, 6].includes(Number(this.editingActivityStatus))) {
+          if (startTime !== this.originalStartTime || endTime !== this.originalEndTime) {
+            this.$message.error(this.trText('errTimeLocked', '活動進行中，時間範圍不可修改'));
+            return;
+          }
+        }
+
+        // ⭐ 新建必填打碼範圍（未配置時按鈕已禁用，這裡再擋一道）
+        if (this.formMode === 'create' && !this.isScopeConfigured) {
+          this.$message.error(this.trText('tooltipScopeRequired', '打碼範圍尚未設定，請先設定參與門店與打碼來源'));
+          return;
+        }
+
         this.submitting = true;
+
+        const payload = {
+          ...this.formData,
+          start_time: startTime,
+          end_time: endTime,
+        };
+        if (this.formMode === 'create') {
+          // 與 saveWagerScopes 同構：scopes = [{scope_type, ref_id, game_ids: null}]，全量新增
+          payload.scopes = this.buildScopeRows(this.formScopeDepartmentIds, this.formScopeMachineIds, this.formScopePlatformIds);
+        }
 
         const res = await this.$request({
           url: 'ex-admin/addons-webman-controller-ChannelLotteryTicketActivityController/saveActivity',
           method: 'post',
-          data: {
-            ...this.formData,
-            start_time: startTime,
-            end_time: endTime,
-          }
+          data: payload
         });
 
         if (res.code === 200) {
@@ -2646,6 +2967,252 @@ export default {
       this.$refs.formRef?.resetFields();
 
       // 编辑器会在 handleDrawerVisibleChange(false) 中自动销毁
+    },
+
+    // ── 多語言取值（後端 camelCase 鍵可能掛在 trans 根或 trans.ui 等分組下） ─────
+    trText(key, fallback) {
+      const t = this.trans || {};
+      const groups = [t.ui, t, t.message, t.error, t.action, t.title, t.wager_scope, t.help, t.form];
+      for (const g of groups) {
+        const v = g && g[key];
+        if (v !== undefined && v !== null && v !== '') return v;
+      }
+      return fallback;
+    },
+
+    sprintf(fmt, ...args) {
+      let i = 0;
+      return String(fmt || '').replace(/%d|%s/g, () => args[i++] ?? '');
+    },
+
+    applyTpl(tpl, map) {
+      return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (map[k] !== undefined ? String(map[k]) : m));
+    },
+
+    stripHtml(html) {
+      return String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ');
+    },
+
+    escapeHtml(text) {
+      return String(text ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+    },
+
+    // ── 填入預設說明（產出必須是 HTML 段落，富文本裡才不會被壓成一行） ─────────
+    getTinyMCEEditor() {
+      if (this.tinymceInstance) return this.tinymceInstance;
+      try {
+        if (window.tinymce && typeof window.tinymce.get === 'function') {
+          const editors = window.tinymce.get();
+          if (editors && editors.length) return editors[0];
+        }
+      } catch (e) {
+        // 忽略：編輯器尚未初始化
+      }
+      return null;
+    },
+
+    getDefaultDescription() {
+      const esc = this.escapeHtml;
+      const tr = (k, fb) => this.trText(k, fb);
+      const p = (...lines) => '<p>' + lines.filter(Boolean).map(esc).join('<br>') + '</p>';
+
+      const title = tr('descTplTitle', '🎫 摸獎券活動玩法說明');
+
+      // 活動時間：起訖任一有值才出現整段
+      const start = this.formData.start_time ? String(this.formData.start_time).slice(0, 16) : '';
+      const end = this.formData.end_time ? String(this.formData.end_time).slice(0, 16) : '';
+      const timeLine = (start && end)
+          ? this.applyTpl(tr('descTplTimeRange', '{start} ～ {end}'), {start, end})
+          : start
+              ? this.applyTpl(tr('descTplTimeStartOnly', '{start} 起'), {start})
+              : end
+                  ? this.applyTpl(tr('descTplTimeEndOnly', '至 {end} 止'), {end})
+                  : '';
+      const timeSection = timeLine
+          ? p(tr('descTplTimeLabel', '【活動時間】'), timeLine)
+          : '';
+
+      // 參與方式：門檻來自 VIP 配置行（本表單沒有 total_tickets 欄位）
+      const vipRows = (this.formData.vip_configs || [])
+          .filter(c => (parseFloat(c.bet_amount_required) || 0) > 0);
+      const joinLines = [];
+      if (vipRows.length) {
+        const multi = vipRows.length > 1;
+        vipRows.forEach(c => {
+          const tpl = multi
+              ? tr('descTplJoinAutoNamed', '{name}：每滿 {bet} 元打碼，即可獲得 {ticket} 張摸獎券，達標自動發放。')
+              : tr('descTplJoinAuto', '活動期間，每滿 {bet} 元打碼，即可獲得 {ticket} 張摸獎券，達標自動發放。');
+          joinLines.push(this.applyTpl(tpl, {
+            name: c.vip_level_name || this.getVipLevelName(c.vip_level_id),
+            bet: this.formatAmount(c.bet_amount_required),
+            ticket: parseInt(c.ticket_count) || 0
+          }));
+        });
+      } else {
+        joinLines.push(tr('descTplJoinManual', '活動期間，由工作人員依活動規則手動發放摸獎券。'));
+      }
+      const joinSection = p(tr('descTplJoinLabel', '【參與方式】'), ...joinLines);
+
+      const claimSection = p(
+          tr('descTplClaimLabel', '【領取與使用】'),
+          tr('descTplClaimBody', '摸獎券自動綁定發放時的門店，憑券參與開獎，每張券對應一個序號。')
+      );
+
+      // 獎項：按 prize_levels 拼（一等獎 …（N 名）…）
+      const prizeLines = (this.formData.prize_levels || [])
+          .filter(l => l && String(l.level_name || '').trim() !== '')
+          .map(l => this.applyTpl(tr('descTplPrizeLine', '{level}　現金 {amount} 元（{count} 名）'), {
+            level: String(l.level_name).trim(),
+            amount: this.formatAmount(l.prize_amount),
+            count: parseInt(l.prize_count) || 0
+          }));
+      const prizeSection = prizeLines.length
+          ? p(tr('descTplPrizeLabel', '【獎項】'), ...prizeLines)
+          : '';
+
+      const tipsSection = p(
+          tr('descTplTipsLabel', '【溫馨提示】'),
+          tr('descTplTip1', '1. 活動期間如有任何疑問，請聯繫客服人員。'),
+          tr('descTplTip2', '2. 嚴禁任何作弊或不正當行為，一經查獲將取消參與資格。'),
+          tr('descTplTip3', '3. 本活動最終解釋權歸平台所有。')
+      );
+
+      return [p(title), timeSection, joinSection, claimSection, prizeSection, tipsSection].filter(Boolean).join('');
+    },
+
+    fillDefaultDescription() {
+      const html = this.getDefaultDescription();
+      this.formData.description = html;
+      // ⚠️ 必須走 TinyMCE API 寫入，否則編輯器實例不刷新
+      const editor = this.getTinyMCEEditor();
+      if (editor && typeof editor.setContent === 'function') {
+        editor.setContent(html);
+      }
+    },
+
+    // 僅當說明為空、或仍以模板首行開頭（未被手改過）時才覆蓋
+    autoRefreshDescription() {
+      const plain = this.stripHtml(this.formData.description).trim();
+      const marker = this.trText('descTplTitle', '🎫 摸獎券活動玩法說明');
+      if (!plain || plain.startsWith(marker)) {
+        this.fillDefaultDescription();
+      }
+    },
+
+    // ── 打碼範圍 ─────────────────────────────────────────────────────────────
+    scopeDeptsOf(activity) {
+      return (activity && activity.scope_departments) || [];
+    },
+    scopeMachinesOf(activity) {
+      return (activity && activity.scope_machine_cats) || [];
+    },
+    scopePlatformsOf(activity) {
+      return (activity && activity.scope_platforms) || [];
+    },
+    hasScopeActivity(activity) {
+      return this.scopeDeptsOf(activity).length > 0
+          || this.scopeMachinesOf(activity).length > 0
+          || this.scopePlatformsOf(activity).length > 0;
+    },
+    toggleScopePanel(id) {
+      this.expandedScopeCardId = this.expandedScopeCardId === id ? null : id;
+    },
+
+    buildScopeRows(depts, machines, platforms) {
+      return [
+        ...depts.map(id => ({scope_type: 'department', ref_id: id, game_ids: null})),
+        ...machines.map(id => ({scope_type: 'machine_category', ref_id: id, game_ids: null})),
+        ...platforms.map(id => ({scope_type: 'game_platform', ref_id: id, game_ids: null}))
+      ];
+    },
+
+    // record = 活動（卡片選單進入）；null = 新建表單模式（只暫存到表單，隨保存活動提交）
+    async showScopeModal(record) {
+      this.scopeRecord = record || null;
+      this.scopeActivityId = record ? record.id : null;
+      this.scopeDepartmentIds = [];
+      this.scopeMachineIds = [];
+      this.scopePlatformIds = [];
+
+      if (record) {
+        try {
+          const res = await this.$request({
+            url: 'ex-admin/addons-webman-controller-ChannelLotteryTicketActivityController/getWagerScopes',
+            method: 'post',
+            data: {activity_id: record.id}
+          });
+          if (res.code === 200) {
+            const scopes = Array.isArray(res.data) ? res.data : (res.data?.scopes || []);
+            scopes.forEach(scope => {
+              const id = Number(scope.ref_id);
+              if (scope.scope_type === 'machine_category') this.scopeMachineIds.push(id);
+              else if (scope.scope_type === 'game_platform') this.scopePlatformIds.push(id);
+              else if (scope.scope_type === 'department') this.scopeDepartmentIds.push(id);
+            });
+          }
+        } catch (e) {
+          this.$message.error((e && e.message) || this.trans.fetchFailed || '載入失敗');
+        }
+      } else {
+        this.scopeDepartmentIds = [...this.formScopeDepartmentIds];
+        this.scopeMachineIds = [...this.formScopeMachineIds];
+        this.scopePlatformIds = [...this.formScopePlatformIds];
+      }
+      this.scopeModalVisible = true;
+    },
+
+    async submitScopes() {
+      // 🔒 鎖定態：後端會硬拒絕，前端先擋一道
+      if (this.scopeLocked) {
+        this.$message.error(this.trText('errScopeLocked', '活動進行中，打碼範圍不可修改'));
+        return;
+      }
+      if (!this.scopeDepartmentIds.length) {
+        this.$message.error(this.trText('errScopeDeptRequired', '請至少勾選一間參與門店'));
+        return;
+      }
+      if (!this.scopeMachineIds.length && !this.scopePlatformIds.length) {
+        this.$message.error(this.trText('errScopeSourceRequired', '請至少勾選一個打碼來源（機台類別或電子遊戲平台）'));
+        return;
+      }
+
+      // 新建表單模式：只把選擇寫進表單，隨「保存活動」一起提交
+      if (!this.scopeActivityId) {
+        this.formScopeDepartmentIds = [...this.scopeDepartmentIds];
+        this.formScopeMachineIds = [...this.scopeMachineIds];
+        this.formScopePlatformIds = [...this.scopePlatformIds];
+        this.scopeModalVisible = false;
+        return;
+      }
+
+      this.scopeSaving = true;
+      try {
+        const res = await this.$request({
+          url: 'ex-admin/addons-webman-controller-ChannelLotteryTicketActivityController/saveWagerScopes',
+          method: 'post',
+          data: {
+            activity_id: this.scopeActivityId,
+            scopes: this.buildScopeRows(this.scopeDepartmentIds, this.scopeMachineIds, this.scopePlatformIds)
+          }
+        });
+        if (res.code === 200) {
+          this.$message.success(this.trText('msgSaveScopeSuccess', '打碼範圍設定成功'));
+          this.scopeModalVisible = false;
+          // 保存後刷新整個列表，讓卡片上的參與門店／打碼來源即時更新
+          this.fetchActivities();
+        } else {
+          this.$message.error(res.data?.content || res.message || res.msg || '操作失敗');
+        }
+      } catch (e) {
+        this.$message.error((e && e.message) || '操作失敗');
+      } finally {
+        this.scopeSaving = false;
+      }
     },
 
     // 工具方法
@@ -3045,5 +3612,126 @@ export default {
 
 .rich-text-content a:hover {
   text-decoration: underline;
+}
+
+/* ⭐ 打碼範圍摘要列（每個 class 只寫一條規則，避免重複 data-v 屬性導致白屏） */
+.lt-scope-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.lt-scope-summary-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: #595959;
+}
+
+.lt-scope-summary-icon {
+  margin-right: 3px;
+  color: #8c8c8c;
+}
+
+.lt-scope-summary-lbl {
+  color: #8c8c8c;
+}
+
+.lt-scope-summary-btn {
+  padding: 0;
+  font-size: 12px;
+}
+
+.lt-scope-panel {
+  margin-top: 8px;
+  padding: 10px 14px;
+  background: #f5f5f5;
+  border-radius: 8px;
+}
+
+.lt-scope-panel-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.lt-scope-panel-lbl {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #8c8c8c;
+  min-width: 68px;
+  padding-top: 2px;
+}
+
+.lt-scope-panel-tags {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* ⭐ 填入預設說明工具條 */
+.lt-desc-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.lt-desc-hint {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+/* ⭐ 新建表單的打碼範圍區塊 */
+.lt-scope-form {
+  margin-bottom: 0;
+  padding: 12px 16px;
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+}
+
+/* ⭐ 打碼範圍彈窗 */
+.lt-scope-title {
+  font-weight: 600;
+  color: #262626;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.lt-scope-hint {
+  font-weight: 400;
+  color: #8c8c8c;
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.lt-scope-sub-title {
+  font-weight: 600;
+  color: #595959;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.lt-scope-check-wrap {
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.lt-scope-chk-row {
+  padding: 4px 0;
+  line-height: 1.4;
+}
+
+.lt-scope-machine-label {
+  font-size: 11px;
+  color: #8c8c8c;
+  font-weight: 600;
+  margin-bottom: 4px;
+  letter-spacing: 0.5px;
 }
 </style>

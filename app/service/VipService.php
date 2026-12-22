@@ -814,6 +814,23 @@ class VipService
                     // current_bet_amount 保持不变！
                 ];
 
+                // 【打码范围】参与门店校验（摸奖券方案 §9-Q11）：
+                // 非打码来源的发券只受「参与门店」约束，不受「打码来源」约束。
+                // 活动显式配置了 department 范围且玩家所属门店不在其中 → 不补发；
+                // 未配置 scope 时 $ticketsToIssue 不受影响，后续路径与原行为完全一致。
+                if ($ticketsToIssue > 0) {
+                    $wagerScope = \addons\webman\service\LotteryTicketWagerScopeService::getScope((int)$activityId);
+                    $storeAdminId = (int)($player->store_admin_id ?? 0);
+                    if (!empty($wagerScope['department']) && !in_array($storeAdminId, $wagerScope['department'], true)) {
+                        static::log('info', 'VIP 升级补发跳过：玩家门店不在摸奖券活动参与门店范围内', [
+                            'player_id' => $player->id,
+                            'activity_id' => $activityId,
+                            'store_admin_id' => $storeAdminId,
+                        ]);
+                        $ticketsToIssue = 0;
+                    }
+                }
+
                 // ⭐ 如果应补发券数 > 0，先发放券（在更新进度之前）
                 $issuedCount = 0;
                 if ($ticketsToIssue > 0) {
