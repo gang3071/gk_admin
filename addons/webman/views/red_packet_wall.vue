@@ -1214,21 +1214,6 @@ export default {
     },
   },
 
-  watch: {
-    'activityForm.wager_per_chance'() {
-      this.autoRefreshDescription();
-    },
-    'activityForm.max_pending_chances'() {
-      this.autoRefreshDescription();
-    },
-    'activityForm.start_at'() {
-      this.autoRefreshDescription();
-    },
-    'activityForm.end_at'() {
-      this.autoRefreshDescription();
-    },
-  },
-
   mounted() {
     this.loadActivities();
     this._bindExAdminRefresh();
@@ -1444,13 +1429,6 @@ ${pendingLine}
 
     fillDefaultDescription() {
       this.activityForm.description = this.getDefaultDescription();
-    },
-
-    autoRefreshDescription() {
-      const desc = (this.activityForm.description || '').trim();
-      if (!desc || desc.startsWith('🧧 紅包牆活動玩法說明')) {
-        this.activityForm.description = this.getDefaultDescription();
-      }
     },
 
     // 打碼範圍是否配置完成：至少一間門店 + 至少一個打碼來源（機台類別或遊戲平台）
