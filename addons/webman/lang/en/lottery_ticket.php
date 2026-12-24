@@ -329,7 +329,9 @@ return [
     // 错误信息
     'error' => [
         // Time conflict
-        'time_conflict_with_activity' => 'Activity time conflicts with existing activity "{name}" ({start_time} ~ {end_time}). Only one activity can be active at the same time.',
+        'time_conflict_with_activity' => 'Activity time conflicts with existing activity "{name}" ({start_time} ~ {end_time}). Only one activity can run per store in the same time period (conflicting stores: {stores}).',
+        'scope_conflict_with_activity' => 'Participating stores "{stores}" conflict with existing activity "{name}" ({start_time} ~ {end_time}). Only one activity can run per store in the same time period.',
+        'stores_all' => 'all stores',
         'record_not_found' => 'Record not found',
         'live_url_required' => 'Please enter live stream URL',
         'live_url_too_long' => 'Live stream URL too long (max 500 characters)',

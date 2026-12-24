@@ -331,7 +331,9 @@ return [
     // 错误信息
     'error' => [
         // 时间冲突
-        'time_conflict_with_activity' => '活动时间与现有活动「{name}」冲突（{start_time} ~ {end_time}），同一时间段只能有一个活动在进行中',
+        'time_conflict_with_activity' => '活动时间与现有活动「{name}」冲突（{start_time} ~ {end_time}），同一时间段同一门店只能有一个活动在进行中（冲突门店：{stores}）',
+        'scope_conflict_with_activity' => '参与门店「{stores}」与现有活动「{name}」的时间段冲突（{start_time} ~ {end_time}），同一时间段同一门店只能有一个活动在进行中',
+        'stores_all' => '全部门店',
         'record_not_found' => '记录不存在',
         'live_url_required' => '请填写直播地址',
         'live_url_too_long' => '直播地址过长（最多500字符）',

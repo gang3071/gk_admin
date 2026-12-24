@@ -740,13 +740,15 @@ class ChannelLotteryTicketActivityController
                 }
 
                 // ⭐ 所有未结束的活动都可以编辑基本信息
-                // ⭐ 编辑活动时，检查新时间段是否与其他活动冲突（排除自己）
-                $conflictActivity = $this->checkActivityTimeConflict($departmentId, $startTime, $endTime, $activity->id);
-                if ($conflictActivity) {
+                // ⭐ 编辑活动时，检查新时间段是否与其他活动冲突（排除自己，按打码范围的参与门店维度）
+                $storeIds = $this->departmentScopeIds((int)$activity->id);
+                $conflict = $this->checkActivityTimeConflict($departmentId, $startTime, $endTime, $activity->id, $storeIds);
+                if ($conflict) {
                     throw new \Exception(admin_trans('lottery_ticket.error.time_conflict_with_activity', null, [
-                        'name' => $conflictActivity->name,
-                        'start_time' => $conflictActivity->start_time,
-                        'end_time' => $conflictActivity->end_time,
+                        'name' => $conflict['activity']->name,
+                        'start_time' => $conflict['activity']->start_time,
+                        'end_time' => $conflict['activity']->end_time,
+                        'stores' => $this->conflictStoresText($conflict['store_ids']),
                     ]));
                 }
 
@@ -783,9 +785,11 @@ class ChannelLotteryTicketActivityController
                 }
                 $hasDeptScope = false;
                 $hasSourceScope = false;
+                $storeIds = [];
                 foreach ($scopeRows as $row) {
                     if ($row['scope_type'] === LotteryTicketWagerScope::TYPE_DEPARTMENT) {
                         $hasDeptScope = true;
+                        $storeIds[] = intval($row['ref_id']);
                     } elseif ($row['scope_type'] === LotteryTicketWagerScope::TYPE_MACHINE_CATEGORY
                         || $row['scope_type'] === LotteryTicketWagerScope::TYPE_GAME_PLATFORM) {
                         $hasSourceScope = true;
@@ -798,13 +802,14 @@ class ChannelLotteryTicketActivityController
                     throw new \Exception(admin_trans('lottery_ticket.error.scope_source_required'));
                 }
 
-                // ⭐ 创建新活动前，检查时间段是否与其他活动冲突
-                $conflictActivity = $this->checkActivityTimeConflict($departmentId, $startTime, $endTime);
-                if ($conflictActivity) {
+                // ⭐ 创建新活动前，检查时间段是否与其他活动冲突（按打码范围的参与门店维度）
+                $conflict = $this->checkActivityTimeConflict($departmentId, $startTime, $endTime, null, $storeIds);
+                if ($conflict) {
                     throw new \Exception(admin_trans('lottery_ticket.error.time_conflict_with_activity', null, [
-                        'name' => $conflictActivity->name,
-                        'start_time' => $conflictActivity->start_time,
-                        'end_time' => $conflictActivity->end_time,
+                        'name' => $conflict['activity']->name,
+                        'start_time' => $conflict['activity']->start_time,
+                        'end_time' => $conflict['activity']->end_time,
+                        'stores' => $this->conflictStoresText($conflict['store_ids']),
                     ]));
                 }
 
@@ -930,8 +935,8 @@ class ChannelLotteryTicketActivityController
 
         $scopes = LotteryTicketWagerScope::where('activity_id', $activityId)->get();
 
-        // 摸奖券无门店冲突概念（Q1 定稿：各自处理保留，不叠加），
-        // 不返回 conflicted_department_ids
+        // 门店冲突由 checkActivityTimeConflict 在保存时按「时间 × 参与门店」校验
+        // （同一时间段同一门店只能有一个活动在进行中），不返回 conflicted_department_ids（前端不做灰选）
         return Response::success([
             'scopes' => $scopes->toArray(),
         ]);
@@ -972,7 +977,33 @@ class ChannelLotteryTicketActivityController
 
         Db::beginTransaction();
         try {
-            // 全量替换（Q1 定稿：不做门店冲突的 lockForUpdate 校验）
+            // 门店冲突检查：同一时间段同一门店只能有一个活动在进行中。
+            // 打码范围成为时间冲突判断维度后，Q1「不做门店冲突校验」的定稿随之失效——
+            // 否则改打码范围可绕过 saveActivity 的门店维度冲突判断。
+            $storeIds = [];
+            foreach ($scopes as $scope) {
+                if (($scope['scope_type'] ?? '') === LotteryTicketWagerScope::TYPE_DEPARTMENT) {
+                    $storeIds[] = intval($scope['ref_id']);
+                }
+            }
+            $conflict = $this->checkActivityTimeConflict(
+                $departmentId,
+                strtotime((string)$activity->start_time),
+                strtotime((string)$activity->end_time),
+                (int)$activity->id,
+                $storeIds
+            );
+            if ($conflict) {
+                Db::rollBack();
+                return Response::success([], admin_trans('lottery_ticket.error.scope_conflict_with_activity', null, [
+                    'stores' => $this->conflictStoresText($conflict['store_ids']),
+                    'name' => $conflict['activity']->name,
+                    'start_time' => $conflict['activity']->start_time,
+                    'end_time' => $conflict['activity']->end_time,
+                ]), 400);
+            }
+
+            // 全量替换
             LotteryTicketWagerScope::where('activity_id', $activityId)->delete();
 
             foreach ($scopes as $scope) {
@@ -3225,7 +3256,22 @@ class ChannelLotteryTicketActivityController
      * @param int|null $excludeActivityId 排除的活动ID（编辑时使用）
      * @return LotteryTicketActivity|null 冲突的活动，无冲突返回null
      */
-    private function checkActivityTimeConflict($departmentId, $startTime, $endTime, $excludeActivityId = null)
+    /**
+     * 活动时间冲突检查（按打码范围的参与门店维度）
+     *
+     * 冲突规则：同一时间段同一门店只能有一个活动在进行中。
+     * - 新活动未配置门店范围（存量兜底）→ 与任何时间重叠的活动都算冲突（与旧逻辑逐行等价）
+     * - 候选活动未配置门店范围 → 视为覆盖全部门店，与任何门店都算冲突
+     *   （与「活动无任何 scope 记录＝全部打码均计算」的兜底口径一致）
+     *
+     * @param int $departmentId 渠道 department_id
+     * @param int $startTime 新活动开始时间（时间戳）
+     * @param int $endTime 新活动结束时间（时间戳）
+     * @param int|null $excludeActivityId 编辑时排除当前活动
+     * @param array $storeIds 新活动打码范围的参与门店（department scope 的 ref_id = AdminUser.id）
+     * @return array|null ['activity' => LotteryTicketActivity, 'store_ids' => int[]] 冲突活动与重叠门店，无冲突返回 null
+     */
+    private function checkActivityTimeConflict($departmentId, $startTime, $endTime, $excludeActivityId = null, array $storeIds = [])
     {
         $query = LotteryTicketActivity::where('department_id', $departmentId)
             ->whereIn('status', [
@@ -3256,7 +3302,79 @@ class ChannelLotteryTicketActivityController
             $query->where('id', '!=', $excludeActivityId);
         }
 
-        return $query->first();
+        // 按参与门店收窄：新活动未配置门店范围时不收窄（与旧逻辑逐行等价）；
+        // 候选活动未配置门店范围（存量兜底＝全部门店）或与新活动存在门店交集才算冲突
+        if (!empty($storeIds)) {
+            $storeIds = array_values(array_unique(array_map('intval', $storeIds)));
+            $query->where(function ($q) use ($storeIds) {
+                $q->whereDoesntHave('wagerScopes', function ($s) {
+                        $s->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT);
+                    })
+                    ->orWhereHas('wagerScopes', function ($s) use ($storeIds) {
+                        $s->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+                            ->whereIn('ref_id', $storeIds);
+                    });
+            });
+        }
+
+        $activity = $query->first();
+        if (!$activity) {
+            return null;
+        }
+
+        // 冲突门店：候选活动未配置门店范围＝全部门店（取新活动全部门店），否则取门店交集
+        $candidateStoreIds = LotteryTicketWagerScope::where('activity_id', $activity->id)
+            ->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+            ->pluck('ref_id')
+            ->map(fn($id) => (int)$id)
+            ->all();
+
+        if (empty($storeIds)) {
+            $conflictStoreIds = $candidateStoreIds;
+        } elseif (empty($candidateStoreIds)) {
+            $conflictStoreIds = $storeIds;
+        } else {
+            $conflictStoreIds = array_values(array_intersect($storeIds, $candidateStoreIds));
+        }
+
+        return ['activity' => $activity, 'store_ids' => $conflictStoreIds];
+    }
+
+    /**
+     * 取活动打码范围的参与门店 id（department scope 的 ref_id = AdminUser.id）
+     */
+    private function departmentScopeIds(int $activityId): array
+    {
+        return LotteryTicketWagerScope::where('activity_id', $activityId)
+            ->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+            ->pluck('ref_id')
+            ->map(fn($id) => (int)$id)
+            ->all();
+    }
+
+    /**
+     * 冲突门店名称文案（错误消息用）
+     */
+    private function conflictStoresText(array $storeIds): string
+    {
+        $storeIds = array_values(array_unique(array_map('intval', $storeIds)));
+        if (empty($storeIds)) {
+            return admin_trans('lottery_ticket.error.stores_all');
+        }
+
+        $names = AdminUser::whereIn('id', $storeIds)
+            ->where('type', AdminUser::TYPE_STORE)
+            ->get(['id', Db::raw("COALESCE(NULLIF(nickname,''), username) as name")])
+            ->pluck('name')
+            ->filter()
+            ->values()
+            ->all();
+        if (empty($names)) {
+            return implode(', ', $storeIds);
+        }
+
+        $shown = array_slice($names, 0, 5);
+        return implode(', ', $shown) . (count($names) > 5 ? ', ...' : '');
     }
 
     /**
