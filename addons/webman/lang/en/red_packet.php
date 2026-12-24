@@ -195,7 +195,7 @@ return [
         'prize_image_label'   => 'Prize Image',
         'prize_image_btn'     => 'Select Prize Image',
         'prize_image_hint'    => 'JPG / PNG, max 5MB',
-        'lottery_ticket_hint' => 'Note: When a player claims a lottery ticket prize, the system automatically binds it to the currently active lottery ticket activity in the store. If no activity is in progress at the time of claiming, no tickets will be issued. Please ensure a lottery ticket activity is running during the red packet event.',
+        'lottery_ticket_hint' => 'Note: When a player claims a lottery ticket prize, the system automatically binds it to the lottery ticket activity in the store that is in progress and within its wagering period. If no in-progress activity within its wagering period is available at the time of claiming, no tickets will be issued. Please ensure a lottery ticket activity that is in progress and within its wagering period is running during the red packet event.',
         'scope_title'         => 'Wager Scope Settings',
         'scope_alert'         => 'Participating stores and wager sources are both required. Only wagers matching the selected scope accumulate chances.',
         'scope_dept_title'    => 'Participating Stores',
