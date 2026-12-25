@@ -26,6 +26,7 @@ use support\Log;
  *   （历史缺陷已修：活动终扫曾用 player_platform_game_log 覆盖式重算，与另两条路径口径不一致）
  * - 打码范围（lottery_ticket_wager_scope）过滤在 getPlayerBetAmounts() 内做，三条路径自动共用
  * - scope 为空 → 完全走存量口径（机台全量 + 在线排体育黑名单），存量进行中活动零变化
+ * - 只配置了一个来源维度（如仅游戏平台）时，另一维度（机台）的打码不计入（契约对齐 isInScope）
  *
  * ⚠️ 本服务现在主要由后台扫描任务（LotteryBetProgressScanTask）调用
  */
@@ -162,6 +163,10 @@ class LotteryTicketBetProgressService
      *     department        → player.store_admin_id IN (...)（门店筛选既定口径，不用 player_game_log.store_agent_id）
      *     machine_category  → machine.cate_id IN (...)
      *     game_platform     → gp.id IN (...)（替代平台黑名单）
+     * - ⭐ 来源维度口径（契约对齐 gk_work RedPacketWagerService::isInScope / LotteryTicketWagerScopeService::isInScope）：
+     *     machine_category / game_platform 皆未配置 → 所有打码类型计入（存量口径）
+     *     只配置了其中一个来源维度 → **另一维度的打码不计入**（不是全量）：
+     *     例：只选了 GK/GW 游戏平台 → 机台打码不计入门槛；只选了机台类别 → 在线打码不计入
      * - ⚠️ created_at >= ? AND created_at < ? 区间谓词必须保留：
      *   play_game_record 按 created_at 月分区，缺了会扫全部分区
      *
@@ -188,11 +193,18 @@ class LotteryTicketBetProgressService
         $machineCateScope = $scope['machine_category'];
         $platformScope = $scope['game_platform'];
 
+        // ⭐ 来源维度口径（契约对齐 isInScope）：配置了任一来源维度时，
+        //    未配置的另一来源维度打码**不计入**（而非全量兜底）；
+        //    两个来源维度都没配置 → 存量口径（全部计入）
+        $hasMachineScope = !empty($machineCateScope);
+        $hasGameScope    = !empty($platformScope);
+        $allSourcesUnscoped = !$hasMachineScope && !$hasGameScope;
+
         $playerTable = (new Player())->getTable();
         $machineTable = (new Machine())->getTable();
 
-        // 1. 统计机台游戏打码量
-        if ($config['include_machine_game']) {
+        // 1. 统计机台游戏打码量（⭐ 只配置了游戏平台范围时，机台打码不计入）
+        if ($config['include_machine_game'] && ($allSourcesUnscoped || $hasMachineScope)) {
             $machineStart = microtime(true);
 
             $machineSql = "SELECT pgl.player_id, SUM(pgl.chip_amount) AS total_chip
@@ -235,7 +247,8 @@ class LotteryTicketBetProgressService
         }
 
         // 2. 统计在线游戏打码量（电子游戏 + 真人游戏，排除体育平台 / 或按 scope 平台白名单）
-        if ($config['include_online_game']) {
+        //    （⭐ 只配置了机台类别范围时，在线打码不计入）
+        if ($config['include_online_game'] && ($allSourcesUnscoped || $hasGameScope)) {
             $onlineStart = microtime(true);
 
             // ✅ 业务规则（2026-09-06更新）：
