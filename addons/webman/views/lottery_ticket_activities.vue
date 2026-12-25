@@ -3377,8 +3377,11 @@ export default {
       this.fetchTicketList(this.currentActivity.id, 1);
     },
 
-    // 表格分頁變化
+    // 表格分頁變化（翻頁 / 切換每頁條數）
     handleTicketTableChange(pagination) {
+      // ⭐ 同步 pageSize：切换每页条数后按新条数重新拉取（否则永远停在 20 条/页）
+      this.ticketPagination.current = pagination.current;
+      this.ticketPagination.pageSize = pagination.pageSize;
       this.fetchTicketList(this.currentActivity.id, pagination.current);
     },
 
