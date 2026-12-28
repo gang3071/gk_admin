@@ -260,6 +260,8 @@ return [
     'subtotal' => '小計',
     'wash_point_config' => '洗分設定',
     'current_shift_stats' => '現在のシフト統計',
+    'current_shift_stats_button' => 'シフト統計',
+    'current_shift_stats_title' => '{name} - 現在のシフト統計',
     'current_shift_help' => '現在の未処理シフトデータ（前回のシフト時刻から現在まで）',
     'stats_time_range' => '統計時間範囲',
     'stats_start_time' => '統計開始時間',

@@ -81,13 +81,6 @@ class StorePlayerController
         // 获取筛选条件
         $requestFilter = Request::input('ex_admin_filter', []);
 
-        // 查询最后一次交班记录时间
-        $lastShiftRecord = StoreAgentShiftHandoverRecord::query()
-            ->where('bind_admin_user_id', $storeAdminId)
-            ->orderBy('id', 'desc')
-            ->first();
-        $lastShiftTime = $lastShiftRecord ? $lastShiftRecord->end_time : null;
-
         // 查询条件：店家管理的玩家（设备）
         // 关闭数据权限，因为我们手动控制了权限（department_id + store_admin_id）
         $query = Player::query()
@@ -250,7 +243,7 @@ class StorePlayerController
         $page = max(1, (int)Request::input('ex_admin_page', 1));
         $size = max(1, (int)Request::input('ex_admin_size', 20));
 
-        // 只取当前页，后面的余额/班次批量查询也只作用于这一页
+        // 只取当前页，后面的余额/累计数据批量查询也只作用于这一页
         $list = $query->when(!empty($exAdminSortField) && !empty($exAdminSortBy),
                 function ($query) use ($actualSortField, $exAdminSortBy) {
                     $query->orderBy($actualSortField, $exAdminSortBy);
@@ -326,79 +319,6 @@ class StorePlayerController
                 $deliveryStatsByPlayer = [];
             }
 
-            // === 批量查询当前未交班数据 ===
-            // 批量查询当前班次财务数据
-            // offDataAuth: 已通过 player_id 过滤，无需数据权限重复过滤
-            $currentShiftDeliveryQuery = PlayerDeliveryRecord::offDataAuth()
-                ->whereIn('player_id', $playerIds);
-
-            if ($lastShiftTime) {
-                $currentShiftDeliveryQuery->where('created_at', '>', $lastShiftTime);
-            }
-
-            $currentShiftDeliveryByPlayer = $currentShiftDeliveryQuery->selectRaw("
-                player_id,
-                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_MACHINE . " THEN `amount` ELSE 0 END) AS current_machine_put_point,
-                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RECHARGE . " THEN `amount` ELSE 0 END) AS current_total_income,
-                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `withdraw_status` = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN `amount` ELSE 0 END) AS current_total_outcome
-            ")->groupBy('player_id')->get()->mapWithKeys(function ($item) {
-                return [$item->player_id => $item];
-            })->toArray();
-
-            // 批量查询当前班次彩金
-            $currentShiftLotteryQuery = PlayerLotteryRecord::query()
-                ->whereIn('player_id', $playerIds)
-                ->where('status', PlayerLotteryRecord::STATUS_COMPLETE);
-
-            if ($lastShiftTime) {
-                $currentShiftLotteryQuery->where('created_at', '>', $lastShiftTime);
-            }
-
-            $currentShiftLotteryByPlayer = $currentShiftLotteryQuery->selectRaw('player_id, SUM(amount) as total_amount')
-                ->groupBy('player_id')->pluck('total_amount', 'player_id')->toArray();
-
-            // 批量查询当前班次电子游戏打码量
-            $currentElectronicGameBetQuery = \addons\webman\model\PlayGameRecord::query()
-                ->whereIn('player_id', $playerIds)
-                ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
-                    $query->where('created_at', '>', $lastShiftTime);
-                });
-
-            $currentElectronicGameBetByPlayer = $currentElectronicGameBetQuery->selectRaw('player_id, SUM(bet) as total_bet')
-                ->groupBy('player_id')->pluck('total_bet', 'player_id')->toArray();
-
-            // 批量查询当前班次机器打码量
-            $currentMachineBetQuery = \addons\webman\model\PlayerGameLog::query()
-                ->whereIn('player_id', $playerIds)
-                ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
-                    $query->where('created_at', '>', $lastShiftTime);
-                });
-
-            $currentMachineBetByPlayer = $currentMachineBetQuery->selectRaw('player_id, SUM(chip_amount) as total_chip')
-                ->groupBy('player_id')->pluck('total_chip', 'player_id')->toArray();
-
-            // 批量查询当前班次摸奖券
-            $currentLotteryTicketRewardQuery = PlayerDeliveryRecord::offDataAuth()
-                ->whereIn('player_id', $playerIds)
-                ->where('type', PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD)
-                ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
-                    $query->where('created_at', '>', $lastShiftTime);
-                });
-
-            $currentLotteryTicketRewardByPlayer = $currentLotteryTicketRewardQuery->selectRaw('player_id, SUM(amount) as total_amount')
-                ->groupBy('player_id')->pluck('total_amount', 'player_id')->toArray();
-
-            // 批量查询当前班次红包墙奖励
-            $currentRedPacketRewardQuery = PlayerDeliveryRecord::offDataAuth()
-                ->whereIn('player_id', $playerIds)
-                ->where('type', PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD)
-                ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
-                    $query->where('created_at', '>', $lastShiftTime);
-                });
-
-            $currentRedPacketRewardByPlayer = $currentRedPacketRewardQuery->selectRaw('player_id, SUM(amount) as total_amount')
-                ->groupBy('player_id')->pluck('total_amount', 'player_id')->toArray();
-
             // 批量查询电子打码量（过滤结算状态为已取消的订单；支持统计时间筛选）
             $electronicBetQuery = \addons\webman\model\PlayGameRecord::query()
                 ->whereIn('player_id', $playerIds)
@@ -467,30 +387,10 @@ class StorePlayerController
                     $item['pure_recharge_amount'] = bcsub($rechargeAmount, $machinePutPoint, 2);
                 }
 
-                // 当前未交班数据
-                $currentStats = $currentShiftDeliveryByPlayer[$playerId] ?? null;
-                $item['current_machine_put_point'] = floatval($currentStats['current_machine_put_point'] ?? 0);
-                $item['current_total_income'] = floatval($currentStats['current_total_income'] ?? 0);
-                $item['current_total_outcome'] = floatval($currentStats['current_total_outcome'] ?? 0);
-                $item['current_lottery_amount'] = floatval($currentShiftLotteryByPlayer[$playerId] ?? 0);
-                $item['current_lottery_ticket_reward'] = floatval($currentLotteryTicketRewardByPlayer[$playerId] ?? 0);
-                $item['current_red_packet_reward'] = floatval($currentRedPacketRewardByPlayer[$playerId] ?? 0);
-                $item['current_electronic_game_bet'] = floatval($currentElectronicGameBetByPlayer[$playerId] ?? 0);
-                $item['current_machine_bet'] = floatval($currentMachineBetByPlayer[$playerId] ?? 0);
-
                 // 打码量：电子（过滤已取消）/ 机台 / 总（电子 + 机台）
                 $item['electronic_bet_amount'] = floatval($electronicBetByPlayer[$playerId] ?? 0);
                 $item['machine_bet_amount'] = floatval($machineBetByPlayer[$playerId] ?? 0);
                 $item['total_bet_amount'] = $item['electronic_bet_amount'] + $item['machine_bet_amount'];
-
-                // 计算当前未交班总利润 = (开分 + 投钞) - 洗分
-                // 注意：current_total_outcome 只包含洗分(TYPE_WITHDRAWAL)，不包含彩金
-                // 彩金、摸奖券奖励只用于展示，不参与利润计算（已经发放给客户，客户洗分会洗掉）
-                $item['current_total_profit'] = bcsub(
-                    bcadd($item['current_total_income'], $item['current_machine_put_point'], 2),
-                    $item['current_total_outcome'],
-                    2
-                );
 
                 // 体验券：已领取 / 已使用 / 剩余可领取（= 总可领取 − 已领取，领完封顶为 0）
                 $experienceStats = $experienceByPlayer[$item['id']] ?? ['claimed' => 0, 'used' => 0];
@@ -795,163 +695,6 @@ class StorePlayerController
                 ]);
             })->sortable()->width(110)->align('center');
 
-            // === 当前未交班数据列（合并显示） ===
-            $grid->column('current_shift_stats', admin_trans('player.current_shift_stats'))->display(function ($value, $data) {
-                $profitColor = $data['current_total_profit'] >= 0 ? '#3f8600' : '#cf1322';
-
-                return Html::div()->content([
-                    // 投钞点数
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.machine_put_point') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_machine_put_point']), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#303133'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 总收入
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.total_in') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_total_income']), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#67C23A'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 总支出
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.total_out') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_total_outcome']), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#F56C6C'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 彩金
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.lottery_amount') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_lottery_amount']), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#E6A23C'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 摸奖券
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.lottery_ticket_reward_amount_short') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_lottery_ticket_reward'] ?? 0), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#E6A23C'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 红包墙奖励
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.auto.red_packet_reward_amount') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_red_packet_reward'] ?? 0), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#E6A23C'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 电子游戏打码量
-                    Html::div()->content([
-                        Html::create(admin_trans('data_center.electronic_game_bet_amount') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_electronic_game_bet'] ?? 0), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#E6A23C'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 机器打码量
-                    Html::div()->content([
-                        Html::create(admin_trans('data_center.machine_bet_amount') . ': ')->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_machine_bet'] ?? 0), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => '#F56C6C'
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']),
-
-                    // 总利润
-                    Html::div()->content([
-                        Html::create(admin_trans('shift_handover.label.total_profit'))->style([
-                            'fontSize' => '11px',
-                            'color' => '#666',
-                            'display' => 'inline-block',
-                            'width' => '60px',
-                            'textAlign' => 'left'
-                        ]),
-                        Html::create(number_format(floatval($data['current_total_profit']), 2))->style([
-                            'fontSize' => '11px',
-                            'fontWeight' => '500',
-                            'color' => $profitColor
-                        ])
-                    ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center'])
-                ])->style([
-                    'padding' => '6px 8px',
-                    'backgroundColor' => '#f0f9ff',
-                    'borderRadius' => '4px',
-                    'lineHeight' => '1.4',
-                    'minWidth' => '150px'
-                ]);
-            })->width(170)->help(admin_trans('player.current_shift_help'));
-
             $grid->column('status', admin_trans('player.fields.status'))->display(function ($value) {
                 return match ($value) {
                     0 => Tag::create(admin_trans('admin.close'))->color('red'),
@@ -1048,6 +791,17 @@ class StorePlayerController
                             ->modal($this->betStatistics($data['id']))
                             ->width('1200px')
                             ->title(admin_trans('player.bet_statistics_title', null, ['name' => $data['name']]))
+                            ->size('small')
+                    );
+                }
+
+                // 当前班次统计按钮（原列表列改为弹窗展示）
+                if (Admin::check(StorePlayerController::class, 'currentShiftStats', 'get')) {
+                    $actions->prepend(
+                        Button::create(admin_trans('player.current_shift_stats_button'))
+                            ->modal([$this, 'currentShiftStats'], ['player_id' => $data['id']])
+                            ->width('480px')
+                            ->title(admin_trans('player.current_shift_stats_title', null, ['name' => $data['name']]))
                             ->size('small')
                     );
                 }
@@ -1551,6 +1305,129 @@ class StorePlayerController
                 'player-id' => $playerId,
                 'trans' => $trans,
             ]));
+    }
+
+    /**
+     * 当前班次统计（玩家列表操作按钮弹窗展示，数据口径与原列表列一致）
+     * @auth true
+     * @group store
+     * @param int $player_id
+     */
+    public function currentShiftStats(int $player_id)
+    {
+        $admin = Admin::user();
+
+        // 店机权限：只能查看本店玩家
+        if ($this->checkPlayerPermission($player_id) === false) {
+            return Html::create(admin_trans('player.wallet.player_error'))->style([
+                'padding' => '12px',
+                'color' => '#cf1322'
+            ]);
+        }
+
+        // 查询最后一次交班记录时间（与列表口径一致）
+        $lastShiftRecord = StoreAgentShiftHandoverRecord::query()
+            ->where('bind_admin_user_id', $admin->id)
+            ->orderBy('id', 'desc')
+            ->first();
+        $lastShiftTime = $lastShiftRecord ? $lastShiftRecord->end_time : null;
+
+        // 当前班次财务数据（投钞/开分/洗分/摸奖券/红包墙奖励合并查询）
+        // offDataAuth: 已校验玩家归属，无需数据权限重复过滤
+        $deliveryStats = PlayerDeliveryRecord::offDataAuth()
+            ->where('player_id', $player_id)
+            ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
+                $query->where('created_at', '>', $lastShiftTime);
+            })
+            ->selectRaw("
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_MACHINE . " THEN `amount` ELSE 0 END) AS current_machine_put_point,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RECHARGE . " THEN `amount` ELSE 0 END) AS current_total_income,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `withdraw_status` = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN `amount` ELSE 0 END) AS current_total_outcome,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS current_lottery_ticket_reward,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS current_red_packet_reward
+            ")
+            ->first();
+
+        // 当前班次彩金
+        $currentLotteryAmount = PlayerLotteryRecord::query()
+            ->where('player_id', $player_id)
+            ->where('status', PlayerLotteryRecord::STATUS_COMPLETE)
+            ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
+                $query->where('created_at', '>', $lastShiftTime);
+            })
+            ->sum('amount');
+
+        // 当前班次电子游戏打码量
+        $currentElectronicGameBet = \addons\webman\model\PlayGameRecord::query()
+            ->where('player_id', $player_id)
+            ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
+                $query->where('created_at', '>', $lastShiftTime);
+            })
+            ->sum('bet');
+
+        // 当前班次机器打码量
+        $currentMachineBet = \addons\webman\model\PlayerGameLog::query()
+            ->where('player_id', $player_id)
+            ->when($lastShiftTime, function ($query) use ($lastShiftTime) {
+                $query->where('created_at', '>', $lastShiftTime);
+            })
+            ->sum('chip_amount');
+
+        $machinePutPoint = floatval($deliveryStats->current_machine_put_point ?? 0);
+        $totalIncome = floatval($deliveryStats->current_total_income ?? 0);
+        $totalOutcome = floatval($deliveryStats->current_total_outcome ?? 0);
+
+        // 计算当前未交班总利润 = (开分 + 投钞) - 洗分
+        // 注意：总支出只包含洗分(TYPE_WITHDRAWAL)，不包含彩金
+        // 彩金、摸奖券奖励只用于展示，不参与利润计算（已经发放给客户，客户洗分会洗掉）
+        $totalProfit = floatval(bcsub(bcadd($totalIncome, $machinePutPoint, 2), $totalOutcome, 2));
+
+        // 注意：label.total_profit 的文案自带全角冒号，不额外拼接 ': '
+        $rows = [
+            ['label' => admin_trans('shift_handover.machine_put_point') . ': ', 'value' => $machinePutPoint, 'color' => '#303133'],
+            ['label' => admin_trans('shift_handover.total_in') . ': ', 'value' => $totalIncome, 'color' => '#67C23A'],
+            ['label' => admin_trans('shift_handover.total_out') . ': ', 'value' => $totalOutcome, 'color' => '#F56C6C'],
+            ['label' => admin_trans('shift_handover.lottery_amount') . ': ', 'value' => floatval($currentLotteryAmount), 'color' => '#E6A23C'],
+            ['label' => admin_trans('shift_handover.lottery_ticket_reward_amount_short') . ': ', 'value' => floatval($deliveryStats->current_lottery_ticket_reward ?? 0), 'color' => '#E6A23C'],
+            ['label' => admin_trans('shift_handover.auto.red_packet_reward_amount') . ': ', 'value' => floatval($deliveryStats->current_red_packet_reward ?? 0), 'color' => '#E6A23C'],
+            ['label' => admin_trans('data_center.electronic_game_bet_amount') . ': ', 'value' => floatval($currentElectronicGameBet), 'color' => '#E6A23C'],
+            ['label' => admin_trans('data_center.machine_bet_amount') . ': ', 'value' => floatval($currentMachineBet), 'color' => '#F56C6C'],
+            ['label' => admin_trans('shift_handover.label.total_profit'), 'value' => $totalProfit, 'color' => $totalProfit >= 0 ? '#3f8600' : '#cf1322'],
+        ];
+
+        // 口径提示（原列表列的 help 提示）
+        $content = [
+            Html::create(admin_trans('player.current_shift_help'))->style([
+                'fontSize' => '11px',
+                'color' => '#909399',
+                'marginBottom' => '6px'
+            ]),
+        ];
+
+        foreach ($rows as $row) {
+            $content[] = Html::div()->content([
+                Html::create($row['label'])->style([
+                    'fontSize' => '11px',
+                    'color' => '#666',
+                    'display' => 'inline-block',
+                    'width' => '60px',
+                    'textAlign' => 'left'
+                ]),
+                Html::create(number_format(floatval($row['value']), 2))->style([
+                    'fontSize' => '11px',
+                    'fontWeight' => '500',
+                    'color' => $row['color']
+                ])
+            ])->style(['marginBottom' => '2px', 'display' => 'flex', 'alignItems' => 'center']);
+        }
+
+        return Html::div()->content($content)->style([
+            'padding' => '6px 8px',
+            'backgroundColor' => '#f0f9ff',
+            'borderRadius' => '4px',
+            'lineHeight' => '1.4',
+            'minWidth' => '150px'
+        ]);
     }
 
     /**

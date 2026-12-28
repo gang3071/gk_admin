@@ -260,6 +260,8 @@ return [
     'subtotal' => 'Subtotal',
     'wash_point_config' => 'Wash Point Config',
     'current_shift_stats' => 'Current Shift Stats',
+    'current_shift_stats_button' => 'Shift Stats',
+    'current_shift_stats_title' => '{name} - Current Shift Stats',
     'current_shift_help' => 'Current unhandled shift data (from last shift time to now)',
     'stats_time_range' => 'Statistics Time Range',
     'stats_start_time' => 'Statistics Start Time',

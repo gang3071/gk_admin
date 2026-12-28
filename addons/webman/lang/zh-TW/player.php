@@ -261,6 +261,8 @@ return [
     'subtotal' => '小計',
     'wash_point_config' => '洗分配置',
     'current_shift_stats' => '當前班次統計',
+    'current_shift_stats_button' => '班次統計',
+    'current_shift_stats_title' => '{name} - 當前班次統計',
     'current_shift_help' => '當前未交班數據（從上次交班時間至今）',
     'stats_time_range' => '統計時間範圍',
     'stats_start_time' => '統計開始時間',
