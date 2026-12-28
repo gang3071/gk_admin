@@ -57,6 +57,7 @@ class ShiftReportExporter extends Excel
         'profit' => 'shift_handover.profit',
         'ticket_unredeemed_amount' => 'shift_handover.ticket_unredeemed_amount',
         'activity_give_amount' => 'shift_handover.activity_give_amount',
+        'handover_balance' => 'shift_handover.handover_balance',
         'red_packet_reward_amount' => 'shift_handover.auto.red_packet_reward_amount',
     ];
 
@@ -144,6 +145,8 @@ class ShiftReportExporter extends Excel
             'total_out' => $detail ? $detail->total_out : 0,
             'profit' => $detail ? $detail->profit : 0,
             'activity_give_amount' => $detail ? ($detail->activity_give_amount ?? 0) : 0,
+            // 当班余额（交班时快照；旧记录未记录为 null，导出显示为空）
+            'handover_balance' => $detail ? $detail->handover_balance : 0,
             'red_packet_reward_amount' => $detail ? ($detail->red_packet_reward_amount ?? 0) : 0,
             default => 0,
         };
@@ -159,6 +162,8 @@ class ShiftReportExporter extends Excel
             'machine_point' => number_format($value, 0),
             // 未核销不展示负数，数值小于 0 时展示为 0
             'ticket_unredeemed_amount' => number_format(max((float)$value, 0), 2),
+            // 当班余额：未记录快照（旧交班记录）显示为空
+            'handover_balance' => is_null($value) ? '' : number_format($value, 2),
             default => number_format($value, 2),
         };
     }
@@ -195,6 +200,19 @@ class ShiftReportExporter extends Excel
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CCCCCC']]]
         ]);
         $sheet->getRowDimension($row)->setRowHeight(25);
+    }
+
+    /**
+     * 当班余额说明行（红色备注：该余额为交班时记录的用户余额）
+     */
+    protected function writeBalanceNoteRow($sheet, int $row, $endTime, string $lastColumnLetter): void
+    {
+        $noteText = admin_trans('shift_handover.handover_balance_note', null, ['time' => (string)$endTime]);
+        $sheet->setCellValue('A' . $row, $noteText);
+        $sheet->mergeCells('A' . $row . ':' . $lastColumnLetter . $row);
+        $sheet->getStyle('A' . $row)->getFont()->getColor()->setRGB('FF0000');
+        $sheet->getStyle('A' . $row)->getFont()->setSize(11);
+        $sheet->getStyle('A' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
     }
 
     /**
@@ -277,6 +295,12 @@ class ShiftReportExporter extends Excel
                              admin_trans('shift_handover.shift_time') . ': ' . $originalRecord->start_time . ' ~ ' . $originalRecord->end_time;
                 $this->writeShiftTitleRow($this->sheet, $this->currentRow, $titleText, $lastColumnLetter);
                 $this->currentRow++;
+
+                // 当班余额备注行（红色，位于明细表上方）：该余额为交班时记录的用户余额
+                if (in_array('handover_balance', $activeColumns)) {
+                    $this->writeBalanceNoteRow($this->sheet, $this->currentRow, $originalRecord->end_time, $lastColumnLetter);
+                    $this->currentRow++;
+                }
 
                 // 储值机设备明细行（按出票/储值设备拆分，位于汇总行上方）
                 $this->writeStorageDeviceRows($originalRecord);
@@ -1058,6 +1082,7 @@ class ShiftReportExporter extends Excel
             'ticket_unredeemed_amount' => 12,
             'experience_coupon_amount' => 12,
             'welfare_coupon_amount' => 12,
+            'handover_balance' => 12,
             'electronic_game_bet_amount' => 14,
             'machine_bet_amount' => 14,
             'total_in' => 14,

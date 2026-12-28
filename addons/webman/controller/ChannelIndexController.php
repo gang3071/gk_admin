@@ -4548,6 +4548,12 @@ class ChannelIndexController
             ->pluck('total_chip', 'player_id')
             ->map(fn($v) => (float)$v);
 
+        // 当班余额：交班时各设备（用户）钱包余额快照（Redis 为准，未命中回落 DB）
+        $handoverBalanceMap = \addons\webman\service\WalletService::getBatchBalance(
+            $playerIds,
+            \addons\webman\model\PlayerPlatformCash::PLATFORM_SELF
+        );
+
         foreach ($players as $player) {
             // 统计该设备在此时间段的数据（按 source 细分开分/开票、洗分/洗票）
             $result = PlayerDeliveryRecord::query()
@@ -4751,6 +4757,8 @@ class ChannelIndexController
                     'birthday_bonus_amount' => (float)($data['birthday_bonus_amount'] ?? 0),
                     'upgrade_bonus_amount' => (float)($data['upgrade_bonus_amount'] ?? 0),
                     'activity_give_amount' => (float)($data['activity_give_amount'] ?? 0),
+                    // 当班余额（交班时记录的用户余额快照）
+                    'handover_balance' => (float)($handoverBalanceMap[$player->id] ?? 0),
                     'electronic_game_bet_amount' => $electronicGameBet,
                     'machine_bet_amount' => $machineBet,
                     'total_in' => (float)$totalIn,

@@ -219,6 +219,8 @@ return [
     'modified_add_amount' => '後台加點',
     'modified_deduct_amount' => '後台扣點',
     'activity_give_amount' => '活動外增',
+    'handover_balance' => '當班餘額',
+    'handover_balance_note' => '該餘額為{time}交班時所記錄的用戶餘額',
     'subtotal' => '小計',
     'no_device_data' => '暫無設備明細數據（使用交班匯總）',
     'grand_total' => '總計',

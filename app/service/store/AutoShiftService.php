@@ -890,6 +890,12 @@ class AutoShiftService
             ->get()
             ->pluck('total_chip', 'player_id');
 
+        // 5. 当班余额：交班时各设备（用户）钱包余额快照（Redis 为准，未命中回落 DB）
+        $handoverBalanceMap = \addons\webman\service\WalletService::getBatchBalance(
+            $playerIds,
+            \addons\webman\model\PlayerPlatformCash::PLATFORM_SELF
+        );
+
         // 3. 在内存中合并数据（无数据库查询）
         $deviceDetails = [];
 
@@ -1097,6 +1103,8 @@ class AutoShiftService
                     'birthday_bonus_amount' => (float)($data['birthday_bonus_amount'] ?? 0),
                     'upgrade_bonus_amount' => (float)($data['upgrade_bonus_amount'] ?? 0),
                     'activity_give_amount' => (float)($data['activity_give_amount'] ?? 0),
+                    // 当班余额（交班时记录的用户余额快照）
+                    'handover_balance' => (float)($handoverBalanceMap[$player->id] ?? 0),
                     'electronic_game_bet_amount' => $electronicGameBet,
                     'machine_bet_amount' => $machineBet,
                     'total_in' => (float)$totalIn,
@@ -1111,7 +1119,8 @@ class AutoShiftService
         $statistics = null;
         $electronicGameBetMap = null;
         $machineBetMap = null;
-        unset($players, $statistics, $electronicGameBetMap, $machineBetMap);
+        $handoverBalanceMap = null;
+        unset($players, $statistics, $electronicGameBetMap, $machineBetMap, $handoverBalanceMap);
 
         return $deviceDetails;
     }

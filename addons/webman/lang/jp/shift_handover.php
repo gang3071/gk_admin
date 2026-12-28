@@ -220,6 +220,8 @@ return [
     'modified_add_amount' => '管理者追加',
     'modified_deduct_amount' => '管理者控除',
     'activity_give_amount' => 'イベント外付与',
+    'handover_balance' => 'シフト残高',
+    'handover_balance_note' => 'この残高は{time}のシフト引継ぎ時に記録されたユーザー残高です',
     'subtotal' => '小計',
     'no_device_data' => 'デバイス詳細なし（交代サマリーを使用）',
     'grand_total' => '合計',
