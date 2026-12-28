@@ -3,9 +3,11 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\model\AdminUser;
 use addons\webman\model\LotteryTicketActivity;
 use addons\webman\model\LotteryTicketPrizeLevel;
 use addons\webman\model\LotteryTicketRecord;
+use addons\webman\model\LotteryTicketWagerScope;
 use ExAdmin\ui\component\common\Button;
 use ExAdmin\ui\component\detail\Detail;
 use ExAdmin\ui\component\grid\grid\Actions;
@@ -33,8 +35,11 @@ class AgentLotteryTicketActivityController
             $admin = Admin::user();
             $departmentId = $admin->department_id;
 
-            // 数据权限过滤：只显示当前代理所属渠道的活动（代理查看整个渠道的活动）
+            // 数据权限过滤：只显示当前代理所属渠道的活动
             $grid->model()->where('department_id', $departmentId);
+
+            // 打码范围过滤：只显示参与门店覆盖本代理下属门店的活动（无参与门店范围 = 全部门店，存量兜底）
+            self::applyAgentVisibility($grid->model(), $admin);
 
             $grid->title(admin_trans('lottery_ticket.title.main'));
             $grid->bordered(true);
@@ -184,6 +189,11 @@ class AgentLotteryTicketActivityController
             throw new \Exception(admin_trans('common.no_permission'));
         }
 
+        // 打码范围：参与门店未覆盖本代理下属门店的活动不可见（与列表口径一致）
+        if (!self::applyAgentVisibility(LotteryTicketActivity::where('id', $id), Admin::user())->exists()) {
+            throw new \Exception(admin_trans('common.no_permission'));
+        }
+
         return Detail::create($activity, function (Detail $detail) use ($activity) {
             $detail->item('name', admin_trans('lottery_ticket.fields.activity_name'));
             $detail->item('start_time', admin_trans('lottery_ticket.fields.start_time'));
@@ -240,11 +250,13 @@ class AgentLotteryTicketActivityController
      */
     public function prizeConfig(int $activity_id): Grid
     {
-        // 验证活动是否属于当前代理
+        // 验证活动是否属于当前代理（含打码范围-参与门店校验）
         $admin = Admin::user();
-        $activity = LotteryTicketActivity::where('id', $activity_id)
-            ->where('department_id', $admin->department_id)
-            ->first();
+        $activity = self::applyAgentVisibility(
+            LotteryTicketActivity::where('id', $activity_id)
+                ->where('department_id', $admin->department_id),
+            $admin
+        )->first();
 
         if (!$activity) {
             throw new \Exception(admin_trans('common.no_permission'));
@@ -300,6 +312,38 @@ class AgentLotteryTicketActivityController
                     } else {
                         return Tag::create($remaining)->color('success');
                     }
+                });
+        });
+    }
+
+    /**
+     * 按打码范围的「参与门店」维度过滤出与本代理相关的活动（列表/详情/奖品配置共用同一口径）
+     *
+     * 与 StoreLotteryTicketActivityController::applyStoreVisibility 同源扩展到代理维度：
+     * - 无 department scope 记录（存量兜底）→ 覆盖全部门店，可见
+     * - 有 department scope → 与本代理下属门店（childStores，TYPE_STORE）存在交集才可见
+     * 打码来源维度（machine_category / game_platform）只决定哪些打码计入门槛，不影响活动可见性。
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query LotteryTicketActivity 查询
+     * @param AdminUser $admin 代理管理员
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    private static function applyAgentVisibility($query, AdminUser $admin)
+    {
+        // 本代理下属门店（department scope 的 ref_id = AdminUser.id，门店 type=4）
+        $storeIds = $admin->childStores()
+            ->where('type', AdminUser::TYPE_STORE)
+            ->pluck('id')
+            ->map(fn($id) => (int)$id)
+            ->all();
+
+        return $query->where(function ($q) use ($storeIds) {
+            $q->whereDoesntHave('wagerScopes', function ($s) {
+                    $s->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT);
+                })
+                ->orWhereHas('wagerScopes', function ($s) use ($storeIds) {
+                    $s->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+                        ->whereIn('ref_id', $storeIds);
                 });
         });
     }

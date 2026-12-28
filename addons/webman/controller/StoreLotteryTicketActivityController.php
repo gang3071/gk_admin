@@ -5,6 +5,7 @@ namespace addons\webman\controller;
 use addons\webman\Admin;
 use addons\webman\model\LotteryTicketActivity;
 use addons\webman\model\LotteryTicketRecord;
+use addons\webman\model\LotteryTicketWagerScope;
 use ExAdmin\ui\component\common\Button;
 use ExAdmin\ui\component\detail\Detail;
 use ExAdmin\ui\component\grid\grid\Actions;
@@ -32,8 +33,11 @@ class StoreLotteryTicketActivityController
             $admin = Admin::user();
             $departmentId = $admin->department_id;
 
-            // 数据权限过滤：只显示当前店家所属渠道的活动（店家查看整个渠道的活动）
+            // 数据权限过滤：只显示当前店家所属渠道的活动
             $grid->model()->where('department_id', $departmentId);
+
+            // 打码范围过滤：只显示参与门店覆盖本店的活动（无参与门店范围 = 全部门店，存量兜底）
+            self::applyStoreVisibility($grid->model(), (int)$admin->id);
 
             $grid->title(admin_trans('lottery_ticket.title.main'));
             $grid->bordered(true);
@@ -183,6 +187,11 @@ class StoreLotteryTicketActivityController
             throw new \Exception(admin_trans('common.no_permission'));
         }
 
+        // 打码范围：参与门店未覆盖本店的活动不可见（与列表口径一致）
+        if (!self::applyStoreVisibility(LotteryTicketActivity::where('id', $id), (int)Admin::user()->id)->exists()) {
+            throw new \Exception(admin_trans('common.no_permission'));
+        }
+
         return Detail::create($activity, function (Detail $detail) use ($activity) {
             $detail->item('name', admin_trans('lottery_ticket.fields.activity_name'));
             $detail->item('start_time', admin_trans('lottery_ticket.fields.start_time'));
@@ -228,5 +237,30 @@ class StoreLotteryTicketActivityController
                     return implode("\n", $lines);
                 });
         })->bordered()->layout('vertical');
+    }
+
+    /**
+     * 按打码范围的「参与门店」维度过滤出对本店可见的活动（列表与详情共用同一口径）
+     *
+     * 与 ChannelLotteryTicketActivityController::checkActivityTimeConflict 的门店集合口径一致：
+     * - 无 department scope 记录（存量兜底）→ 覆盖全部门店，可见
+     * - 有 department scope → 本店（ref_id = AdminUser.id，门店 type=4）必须命中
+     * 打码来源维度（machine_category / game_platform）只决定哪些打码计入门槛，不影响活动可见性。
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query LotteryTicketActivity 查询
+     * @param int $storeAdminId 本店管理员 ID
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    private static function applyStoreVisibility($query, int $storeAdminId)
+    {
+        return $query->where(function ($q) use ($storeAdminId) {
+            $q->whereDoesntHave('wagerScopes', function ($s) {
+                    $s->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT);
+                })
+                ->orWhereHas('wagerScopes', function ($s) use ($storeAdminId) {
+                    $s->where('scope_type', LotteryTicketWagerScope::TYPE_DEPARTMENT)
+                        ->where('ref_id', $storeAdminId);
+                });
+        });
     }
 }
