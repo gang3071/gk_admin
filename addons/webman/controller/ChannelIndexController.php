@@ -90,6 +90,7 @@ class ChannelIndexController
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS . " THEN `amount` ELSE 0 END) AS activity_total,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . " THEN `amount` ELSE 0 END) AS spin_reward_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS . " THEN `amount` ELSE 0 END) AS birthday_bonus_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS . " THEN `amount` ELSE 0 END) AS upgrade_bonus_amount
             ")
@@ -104,6 +105,7 @@ class ChannelIndexController
             'activity_total' => $operationStatisticsQuery->activity_total ?? 0,
             'lottery_ticket_reward_amount' => $operationStatisticsQuery->lottery_ticket_reward_amount ?? 0,
             'red_packet_reward_amount' => $operationStatisticsQuery->red_packet_reward_amount ?? 0,
+            'spin_reward_amount' => $operationStatisticsQuery->spin_reward_amount ?? 0,
             'birthday_bonus_amount' => $operationStatisticsQuery->birthday_bonus_amount ?? 0,
             'upgrade_bonus_amount' => $operationStatisticsQuery->upgrade_bonus_amount ?? 0,
         ];
@@ -1373,6 +1375,7 @@ class ChannelIndexController
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS . " THEN `amount` ELSE 0 END) AS activity_total,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . " THEN `amount` ELSE 0 END) AS spin_reward_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS . " THEN `amount` ELSE 0 END) AS birthday_bonus_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS . " THEN `amount` ELSE 0 END) AS upgrade_bonus_amount
             ")
@@ -1386,6 +1389,7 @@ class ChannelIndexController
         $activityTotal = $deliveryStatisticsQuery->activity_total ?? 0;
         $lotteryTicketRewardAmount = $deliveryStatisticsQuery->lottery_ticket_reward_amount ?? 0;
         $redPacketRewardAmount = $deliveryStatisticsQuery->red_packet_reward_amount ?? 0;
+        $spinRewardAmount = $deliveryStatisticsQuery->spin_reward_amount ?? 0;
         $birthdayBonusAmount = $deliveryStatisticsQuery->birthday_bonus_amount ?? 0;
         $upgradeBonusAmount = $deliveryStatisticsQuery->upgrade_bonus_amount ?? 0;
 
@@ -1478,6 +1482,7 @@ class ChannelIndexController
             'activity_total' => $activityTotal,
             'lottery_ticket_reward_amount' => $lotteryTicketRewardAmount,
             'red_packet_reward_amount' => $redPacketRewardAmount,
+            'spin_reward_amount' => $spinRewardAmount,
             'birthday_bonus_amount' => $birthdayBonusAmount,
             'upgrade_bonus_amount' => $upgradeBonusAmount,
             'electronic_bet' => $electronicBetTotal,
@@ -2106,6 +2111,7 @@ class ChannelIndexController
                     PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS,
                     PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD,
                     PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,
+                    PlayerDeliveryRecord::TYPE_SPIN_REWARD,
                 ])
                 ->groupBy('date')
                 ->orderBy('date', 'DESC')
@@ -2242,6 +2248,7 @@ class ChannelIndexController
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `source` = 'channel_withdrawal' THEN `amount` ELSE 0 END) AS channel_withdrawal_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . " THEN `amount` ELSE 0 END) AS spin_reward_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS . " THEN `amount` ELSE 0 END) AS birthday_bonus_amount,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS . " THEN `amount` ELSE 0 END) AS upgrade_bonus_amount
             ")
@@ -2357,6 +2364,7 @@ class ChannelIndexController
             'lottery_amount' => $currentShiftLotteryQuery->lottery_amount ?? 0,
             'lottery_ticket_reward_amount' => $currentShiftDeliveryQuery->lottery_ticket_reward_amount ?? 0,
             'red_packet_reward_amount' => $currentShiftDeliveryQuery->red_packet_reward_amount ?? 0,
+            'spin_reward_amount' => $currentShiftDeliveryQuery->spin_reward_amount ?? 0,
             'birthday_bonus_amount' => $currentShiftDeliveryQuery->birthday_bonus_amount ?? 0,
             'upgrade_bonus_amount' => $currentShiftDeliveryQuery->upgrade_bonus_amount ?? 0,
             'ticket_record_total_score' => floatval($currentShiftTicketRecordQuery->total_score ?? 0),
@@ -3007,6 +3015,7 @@ class ChannelIndexController
                             PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS,      // 活动奖励
                             PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD, // 摸奖券奖励
                             PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,   // 红包墙奖励
+                            PlayerDeliveryRecord::TYPE_SPIN_REWARD,   // 轉數活動獎勵
                             PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS,      // VIP生日礼金
                             PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS,   // VIP升级礼金
                             PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE,       // 活动外增
@@ -3026,6 +3035,8 @@ class ChannelIndexController
                                 THEN player_delivery_record.amount ELSE 0 END) AS lottery_ticket_reward_amount,
                             SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . "
                                 THEN player_delivery_record.amount ELSE 0 END) AS red_packet_reward_amount,
+                            SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . "
+                                THEN player_delivery_record.amount ELSE 0 END) AS spin_reward_amount,
                             SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS . "
                                 THEN player_delivery_record.amount ELSE 0 END) AS birthday_bonus_amount,
                             SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS . "
@@ -3058,6 +3069,7 @@ class ChannelIndexController
                         'activity_bonus_amount' => 0,
                         'lottery_ticket_reward_amount' => 0,
                         'red_packet_reward_amount' => 0,
+                        'spin_reward_amount' => 0,
                         'recharge_amount' => 0,
                         'open_score_amount' => 0,
                         'ticket_open_score_amount' => 0,
@@ -3398,6 +3410,8 @@ class ChannelIndexController
                         $playerDeliveryRecord['lottery_ticket_reward_amount'] ?? 0;
                     $storeAgentShiftHandoverRecord->red_packet_reward_amount =
                         $playerDeliveryRecord['red_packet_reward_amount'] ?? 0;
+                    $storeAgentShiftHandoverRecord->spin_reward_amount =
+                        $playerDeliveryRecord['spin_reward_amount'] ?? 0;
                     $storeAgentShiftHandoverRecord->birthday_bonus_amount =
                         $birthdayBonusAmount ?? 0;
                     $storeAgentShiftHandoverRecord->upgrade_bonus_amount =
@@ -4563,6 +4577,7 @@ class ChannelIndexController
                     SUM(CASE WHEN type = ' . PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS . ' THEN amount ELSE 0 END) as activity_bonus_amount,
                     SUM(CASE WHEN type = ' . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . ' THEN amount ELSE 0 END) as lottery_ticket_reward_amount,
                     SUM(CASE WHEN type = ' . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . ' THEN amount ELSE 0 END) as red_packet_reward_amount,
+                    SUM(CASE WHEN type = ' . PlayerDeliveryRecord::TYPE_SPIN_REWARD . ' THEN amount ELSE 0 END) as spin_reward_amount,
                     SUM(CASE WHEN type = ' . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS . ' THEN amount ELSE 0 END) as birthday_bonus_amount,
                     SUM(CASE WHEN type = ' . PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS . ' THEN amount ELSE 0 END) as upgrade_bonus_amount,
                     SUM(CASE WHEN type IN (' . PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE . ', ' . PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS . ', ' . PlayerDeliveryRecord::TYPE_LEADERBOARD_REWARD . ') THEN amount ELSE 0 END) as activity_give_amount,
@@ -4586,6 +4601,7 @@ class ChannelIndexController
                 'activity_bonus_amount' => 0,
                 'lottery_ticket_reward_amount' => 0,
                 'red_packet_reward_amount' => 0,
+                'spin_reward_amount' => 0,
                 'birthday_bonus_amount' => 0,
                 'upgrade_bonus_amount' => 0,
                 'activity_give_amount' => 0,
@@ -4709,6 +4725,7 @@ class ChannelIndexController
                 || $data['activity_bonus_amount'] > 0                          // 活动礼金
                 || $data['lottery_ticket_reward_amount'] > 0                   // 彩金券奖励
                 || ($data['red_packet_reward_amount'] ?? 0) > 0               // 红包墙奖励
+                || ($data['spin_reward_amount'] ?? 0) > 0               // 轉數活動獎勵
                 || $data['birthday_bonus_amount'] > 0                          // 生日礼金
                 || $data['upgrade_bonus_amount'] > 0                           // 升级礼金
                 || ($data['activity_give_amount'] ?? 0) > 0                   // 活动外增
@@ -4754,6 +4771,7 @@ class ChannelIndexController
                     'activity_bonus_amount' => (float)$data['activity_bonus_amount'],
                     'lottery_ticket_reward_amount' => (float)$data['lottery_ticket_reward_amount'],
                     'red_packet_reward_amount' => (float)($data['red_packet_reward_amount'] ?? 0),
+                    'spin_reward_amount' => (float)($data['spin_reward_amount'] ?? 0),
                     'birthday_bonus_amount' => (float)($data['birthday_bonus_amount'] ?? 0),
                     'upgrade_bonus_amount' => (float)($data['upgrade_bonus_amount'] ?? 0),
                     'activity_give_amount' => (float)($data['activity_give_amount'] ?? 0),

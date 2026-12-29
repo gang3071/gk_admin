@@ -59,6 +59,7 @@ class ShiftReportExporter extends Excel
         'activity_give_amount' => 'shift_handover.activity_give_amount',
         'handover_balance' => 'shift_handover.handover_balance',
         'red_packet_reward_amount' => 'shift_handover.auto.red_packet_reward_amount',
+        'spin_reward_amount' => 'shift_handover.auto.spin_reward_amount',
     ];
 
     // 用户选择的导出列
@@ -148,6 +149,7 @@ class ShiftReportExporter extends Excel
             // 当班余额（交班时快照；旧记录未记录为 null，导出显示为空）
             'handover_balance' => $detail ? $detail->handover_balance : 0,
             'red_packet_reward_amount' => $detail ? ($detail->red_packet_reward_amount ?? 0) : 0,
+            'spin_reward_amount' => $detail ? ($detail->spin_reward_amount ?? 0) : 0,
             default => 0,
         };
     }

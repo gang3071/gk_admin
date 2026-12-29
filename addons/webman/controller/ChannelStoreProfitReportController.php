@@ -55,7 +55,7 @@ class ChannelStoreProfitReportController
         'redeem_amount', 'redeem_machine_amount', 'ticket_unredeemed_amount', 'experience_coupon_amount',
         'welfare_coupon_amount',
         'electronic_lottery_amount', 'slot_lottery_amount', 'steel_ball_lottery_amount',
-        'activity_total', 'lottery_ticket_reward_amount', 'red_packet_reward_amount',
+        'activity_total', 'lottery_ticket_reward_amount', 'red_packet_reward_amount', 'spin_reward_amount',
         'electronic_game_bet_amount', 'machine_bet_amount',
         'total_income', 'total_expense',
     ];
@@ -171,6 +171,7 @@ class ChannelStoreProfitReportController
             $activityTotal = floatval($deliveryData->activity_total ?? 0);
             $lotteryTicketRewardAmount = floatval($deliveryData->lottery_ticket_reward_amount ?? 0);
             $redPacketRewardAmount = floatval($deliveryData->red_packet_reward_amount ?? 0);
+            $spinRewardAmount = floatval($deliveryData->spin_reward_amount ?? 0);
 
             // 票务数据
             $ticketData = $ticketDataByStore[$storeId] ?? null;
@@ -249,6 +250,7 @@ class ChannelStoreProfitReportController
                 'activity_total' => $activityTotal,
                 'lottery_ticket_reward_amount' => $lotteryTicketRewardAmount,
                 'red_packet_reward_amount' => $redPacketRewardAmount,
+                'spin_reward_amount' => $spinRewardAmount,
                 'electronic_game_bet_amount' => $electronicGameBetAmount,
                 'machine_bet_amount' => $machineBetAmount,
                 'incoming_ticket_amount' => $incomingTicketAmount,
@@ -281,6 +283,7 @@ class ChannelStoreProfitReportController
             'total_activity' => 0,
             'total_lottery_ticket_reward' => 0,
             'total_red_packet_reward' => 0,
+            'total_spin_reward' => 0,
             'total_agent_profit' => 0,
             'total_channel_profit' => 0,
             'total_income' => 0,
@@ -296,6 +299,7 @@ class ChannelStoreProfitReportController
             $totalStats['total_activity'] = bcadd($totalStats['total_activity'] ?? 0, $item['activity_total'], 2);
             $totalStats['total_lottery_ticket_reward'] = bcadd($totalStats['total_lottery_ticket_reward'], $item['lottery_ticket_reward_amount'], 2);
             $totalStats['total_red_packet_reward'] = bcadd($totalStats['total_red_packet_reward'], $item['red_packet_reward_amount'], 2);
+            $totalStats['total_spin_reward'] = bcadd($totalStats['total_spin_reward'], $item['spin_reward_amount'], 2);
             $totalStats['total_agent_profit'] = bcadd($totalStats['total_agent_profit'], $item['agent_profit'], 2);
             $totalStats['total_channel_profit'] = bcadd($totalStats['total_channel_profit'], $item['channel_profit'], 2);
             $totalStats['total_income'] = bcadd($totalStats['total_income'], $item['total_income'], 2);
@@ -385,7 +389,8 @@ class ChannelStoreProfitReportController
             SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_MACHINE . " AND `source` = 'storage_recharge' THEN `amount` ELSE 0 END) AS storage_recharge,
             SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS . " THEN `amount` ELSE 0 END) AS activity_total,
             SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount,
-            SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount
+            SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount,
+            SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . " THEN `amount` ELSE 0 END) AS spin_reward_amount
         ")->groupBy('player_id')->get();
 
         // 构建 playerId -> data 映射
@@ -404,6 +409,7 @@ class ChannelStoreProfitReportController
                 'activity_total' => 0,
                 'lottery_ticket_reward_amount' => 0,
                 'red_packet_reward_amount' => 0,
+                'spin_reward_amount' => 0,
             ];
 
             foreach ($playerIds as $playerId) {
@@ -418,6 +424,7 @@ class ChannelStoreProfitReportController
                     $storeData->activity_total += floatval($playerData->activity_total);
                     $storeData->lottery_ticket_reward_amount += floatval($playerData->lottery_ticket_reward_amount);
                     $storeData->red_packet_reward_amount += floatval($playerData->red_packet_reward_amount);
+                    $storeData->spin_reward_amount += floatval($playerData->spin_reward_amount);
                 }
             }
 
@@ -1083,6 +1090,7 @@ class ChannelStoreProfitReportController
             'total_activity' => 0,
             'total_lottery_ticket_reward' => 0,
             'total_red_packet_reward' => 0,
+            'total_spin_reward' => 0,
             'total_agent_profit' => 0,
             'total_channel_profit' => 0,
         ];
@@ -1104,6 +1112,7 @@ class ChannelStoreProfitReportController
             $activityTotal = floatval($deliveryData->activity_total ?? 0);
             $lotteryTicketRewardAmount = floatval($deliveryData->lottery_ticket_reward_amount ?? 0);
             $redPacketRewardAmount = floatval($deliveryData->red_packet_reward_amount ?? 0);
+            $spinRewardAmount = floatval($deliveryData->spin_reward_amount ?? 0);
 
             $ticketOpenScoreAmount = floatval($ticketData->ticket_open_score_amount ?? 0);
             $storageTicketPurchase = floatval($ticketData->storage_ticket_purchase ?? 0);
@@ -1138,6 +1147,7 @@ class ChannelStoreProfitReportController
             $totalStats['total_activity'] = bcadd($totalStats['total_activity'], $activityTotal, 2);
             $totalStats['total_lottery_ticket_reward'] = bcadd($totalStats['total_lottery_ticket_reward'], $lotteryTicketRewardAmount, 2);
             $totalStats['total_red_packet_reward'] = bcadd($totalStats['total_red_packet_reward'], $redPacketRewardAmount, 2);
+            $totalStats['total_spin_reward'] = bcadd($totalStats['total_spin_reward'], $spinRewardAmount, 2);
             $totalStats['total_agent_profit'] = bcadd($totalStats['total_agent_profit'], $agentProfit, 2);
             $totalStats['total_channel_profit'] = bcadd($totalStats['total_channel_profit'], $channelProfit, 2);
         }
@@ -1153,6 +1163,7 @@ class ChannelStoreProfitReportController
             ['title' => admin_trans('channel_store_profit.stats.total_activity'), 'number' => floatval($totalStats['total_activity']), 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_lottery_ticket_reward'), 'number' => floatval($totalStats['total_lottery_ticket_reward']), 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_red_packet_reward'), 'number' => floatval($totalStats['total_red_packet_reward']), 'prefix' => '', 'suffix' => ''],
+            ['title' => admin_trans('channel_store_profit.stats.total_spin_reward'), 'number' => floatval($totalStats['total_spin_reward']), 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_agent_profit'), 'number' => floatval($totalStats['total_agent_profit']), 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_channel_profit'), 'number' => floatval($totalStats['total_channel_profit']), 'prefix' => '', 'suffix' => ''],
         ];
@@ -1177,6 +1188,7 @@ class ChannelStoreProfitReportController
             ['title' => admin_trans('channel_store_profit.stats.total_activity'), 'number' => 0, 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_lottery_ticket_reward'), 'number' => 0, 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_red_packet_reward'), 'number' => 0, 'prefix' => '', 'suffix' => ''],
+            ['title' => admin_trans('channel_store_profit.stats.total_spin_reward'), 'number' => 0, 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_agent_profit'), 'number' => 0, 'prefix' => '', 'suffix' => ''],
             ['title' => admin_trans('channel_store_profit.stats.total_channel_profit'), 'number' => 0, 'prefix' => '', 'suffix' => ''],
         ];

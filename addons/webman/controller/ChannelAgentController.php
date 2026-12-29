@@ -2186,6 +2186,7 @@ class ChannelAgentController
                         'storage_recharge' => admin_trans('message.target.storage_recharge'),
                         'retry_refund' => admin_trans('message.target.retry_refund'),
                         'reverse_children_cashback' => admin_trans('message.target.reverse_children_cashback'),
+                        'spin_activity' => admin_trans('message.target.spin_reward'),
                     ]);
                 $filter->select('search_type')
                     ->showSearch()

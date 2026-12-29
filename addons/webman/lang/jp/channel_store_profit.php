@@ -33,6 +33,7 @@ return [
         'activity_total' => 'アクティビティ報酬',
         'lottery_ticket_reward_amount' => '抽選券当選報酬',
         'red_packet_reward_amount' => '紅包ウォール報酬',
+        'spin_reward_amount' => '回転報酬',
         'electronic_game_bet_amount' => '電子ベット',
         'machine_bet_amount' => 'マシンベット',
         'total_income' => '総収入',
@@ -90,6 +91,7 @@ return [
         'total_activity' => '総活動ボーナス',
         'total_lottery_ticket_reward' => '総抽選券当選報酬',
         'total_red_packet_reward' => '総紅包ウォール報酬',
+        'total_spin_reward' => '総回転報酬',
     ],
 
     // ページ集計

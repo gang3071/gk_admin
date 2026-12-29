@@ -145,6 +145,7 @@ return [
         'activity_bonus_amount' => 'アクティビティボーナス',
         'lottery_ticket_reward_amount' => '抽選券報酬',
         'red_packet_reward_amount' => '紅包ウォール報酬',
+        'spin_reward_amount' => '回転報酬',
         'total_profit' => '合計利益',
         'execution_duration' => '実行時間',
         'error_message' => 'エラーメッセージ',

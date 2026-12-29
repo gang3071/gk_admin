@@ -33,6 +33,7 @@ return [
         'activity_total' => '活動獎勵',
         'lottery_ticket_reward_amount' => '摸獎券獎勵',
         'red_packet_reward_amount' => '紅包牆獎勵',
+        'spin_reward_amount' => '轉數活動獎勵',
         'electronic_game_bet_amount' => '電子打碼量',
         'machine_bet_amount' => '機器打碼量',
         'total_income' => '總收入',
@@ -90,6 +91,7 @@ return [
         'total_activity' => '總活動獎勵',
         'total_lottery_ticket_reward' => '總摸獎券獎勵',
         'total_red_packet_reward' => '總紅包牆獎勵',
+        'total_spin_reward' => '總轉數活動獎勵',
     ],
 
     // 當前頁匯總

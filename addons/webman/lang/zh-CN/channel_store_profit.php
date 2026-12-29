@@ -33,6 +33,7 @@ return [
         'activity_total' => '活动奖励',
         'lottery_ticket_reward_amount' => '摸奖券奖励',
         'red_packet_reward_amount' => '红包墙奖励',
+        'spin_reward_amount' => '转数活动奖励',
         'electronic_game_bet_amount' => '电子打码量',
         'machine_bet_amount' => '机器打码量',
         'total_income' => '总收入',
@@ -90,6 +91,7 @@ return [
         'total_activity' => '总活动奖励',
         'total_lottery_ticket_reward' => '总摸奖券奖励',
         'total_red_packet_reward' => '总红包墙奖励',
+        'total_spin_reward' => '总转数活动奖励',
     ],
 
     // 当前页汇总

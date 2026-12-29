@@ -293,7 +293,8 @@ class StorePlayerController
                     SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RECHARGE . " THEN `amount` ELSE 0 END) AS recharge_amount,
                     SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `withdraw_status` = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN `amount` ELSE 0 END) AS withdraw_amount,
                     SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS lottery_ticket_reward_amount,
-                    SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount
+                    SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS red_packet_reward_amount,
+                    SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . " THEN `amount` ELSE 0 END) AS spin_reward_amount
                 ")->groupBy('player_id')->get()->mapWithKeys(function ($item) {
                     return [$item->player_id => $item];
                 })->toArray();
@@ -361,6 +362,7 @@ class StorePlayerController
                     $item['withdraw_amount'] = floatval($stats['withdraw_amount'] ?? 0);
                     $item['lottery_ticket_reward_amount'] = floatval($stats['lottery_ticket_reward_amount'] ?? 0);
                     $item['red_packet_reward_amount'] = floatval($stats['red_packet_reward_amount'] ?? 0);
+                    $item['spin_reward_amount'] = floatval($stats['spin_reward_amount'] ?? 0);
                     $item['lottery_amount'] = floatval($lotteryByPlayer[$playerId] ?? 0);
                 } else {
                     // 无时间筛选：使用 SQL 子查询结果（已在 select 中获取）
@@ -1344,7 +1346,8 @@ class StorePlayerController
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RECHARGE . " THEN `amount` ELSE 0 END) AS current_total_income,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `withdraw_status` = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN `amount` ELSE 0 END) AS current_total_outcome,
                 SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . " THEN `amount` ELSE 0 END) AS current_lottery_ticket_reward,
-                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS current_red_packet_reward
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . " THEN `amount` ELSE 0 END) AS current_red_packet_reward,
+                SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_SPIN_REWARD . " THEN `amount` ELSE 0 END) AS current_spin_reward
             ")
             ->first();
 
@@ -1390,6 +1393,7 @@ class StorePlayerController
             ['label' => admin_trans('shift_handover.lottery_amount') . ': ', 'value' => floatval($currentLotteryAmount), 'color' => '#E6A23C'],
             ['label' => admin_trans('shift_handover.lottery_ticket_reward_amount_short') . ': ', 'value' => floatval($deliveryStats->current_lottery_ticket_reward ?? 0), 'color' => '#E6A23C'],
             ['label' => admin_trans('shift_handover.auto.red_packet_reward_amount') . ': ', 'value' => floatval($deliveryStats->current_red_packet_reward ?? 0), 'color' => '#E6A23C'],
+            ['label' => admin_trans('shift_handover.auto.spin_reward_amount') . ': ', 'value' => floatval($deliveryStats->current_spin_reward ?? 0), 'color' => '#E6A23C'],
             ['label' => admin_trans('data_center.electronic_game_bet_amount') . ': ', 'value' => floatval($currentElectronicGameBet), 'color' => '#E6A23C'],
             ['label' => admin_trans('data_center.machine_bet_amount') . ': ', 'value' => floatval($currentMachineBet), 'color' => '#F56C6C'],
             ['label' => admin_trans('shift_handover.label.total_profit'), 'value' => $totalProfit, 'color' => $totalProfit >= 0 ? '#3f8600' : '#cf1322'],

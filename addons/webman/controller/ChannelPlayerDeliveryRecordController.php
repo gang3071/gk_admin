@@ -489,6 +489,7 @@ class ChannelPlayerDeliveryRecordController
                         'leaderboard_reward' => admin_trans('message.target.leaderboard_reward'),
                         'reverse_children_cashback' => admin_trans('message.target.reverse_children_cashback'),
                         'red_packet' => admin_trans('message.target.red_packet'),
+                        'spin_activity' => admin_trans('message.target.spin_reward'),
                     ]);
                 $filter->select('search_type')
                     ->showSearch()

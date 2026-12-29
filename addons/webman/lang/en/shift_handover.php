@@ -145,6 +145,7 @@ return [
         'activity_bonus_amount' => 'Activity Bonus',
         'lottery_ticket_reward_amount' => 'Lottery Ticket Reward',
         'red_packet_reward_amount' => 'Red Packet Wall Reward',
+        'spin_reward_amount' => 'Spin Activity Reward',
         'total_profit' => 'Total Profit',
         'execution_duration' => 'Execution Duration',
         'error_message' => 'Error Message',

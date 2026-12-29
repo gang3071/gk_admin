@@ -145,6 +145,7 @@ return [
         'activity_bonus_amount' => '活动奖励',
         'lottery_ticket_reward_amount' => '摸奖券奖励',
         'red_packet_reward_amount' => '红包墙奖励',
+        'spin_reward_amount' => '转数活动奖励',
         'total_profit' => '总利润',
         'execution_duration' => '执行耗时',
         'error_message' => '错误信息',

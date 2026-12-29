@@ -88,6 +88,7 @@ return [
         38 => 'External Activity Bonus',
         39 => 'Leaderboard Reward',
         41 => 'Red Packet Wall Reward',
+        42 => 'Spin Activity Reward',
     ],
 
     'desc_panel' => [

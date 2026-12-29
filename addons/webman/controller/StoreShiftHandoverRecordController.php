@@ -84,6 +84,7 @@ class StoreShiftHandoverRecordController
                 });
             $grid->column('lottery_ticket_reward_amount', admin_trans('shift_handover.auto.lottery_ticket_reward_amount'))->width(120)->align('center');
             $grid->column('red_packet_reward_amount', admin_trans('shift_handover.auto.red_packet_reward_amount'))->width(120)->align('center');
+            $grid->column('spin_reward_amount', admin_trans('shift_handover.auto.spin_reward_amount'))->width(120)->align('center');
             $grid->column('birthday_bonus_amount', admin_trans('shift_handover.record.birthday_bonus_amount'))->width(120)->align('center');
             $grid->column('upgrade_bonus_amount', admin_trans('shift_handover.record.upgrade_bonus_amount'))->width(120)->align('center');
             $grid->column('electronic_game_bet_amount', admin_trans('shift_handover.record.electronic_game_bet_amount'))->width(120)->align('center');
@@ -297,6 +298,7 @@ class StoreShiftHandoverRecordController
                 'activity_give_amount',
                 'handover_balance',
                 'red_packet_reward_amount',
+                'spin_reward_amount',
             ];
             // $selectedColumns = Cache::get($cacheKey, $defaultColumns);
             //
@@ -359,6 +361,7 @@ class StoreShiftHandoverRecordController
                 'activity_give_amount',
                 'handover_balance',
                 'red_packet_reward_amount',
+                'spin_reward_amount',
             ];
             $selectedColumns = Cache::get($cacheKey, $defaultColumns);
 

@@ -246,6 +246,7 @@ class AutoShiftService
             $shiftRecord->lottery_amount = $statistics['lottery_amount'];
             $shiftRecord->lottery_ticket_reward_amount = $statistics['lottery_ticket_reward_amount'];
             $shiftRecord->red_packet_reward_amount = $statistics['red_packet_reward_amount'];
+            $shiftRecord->spin_reward_amount = $statistics['spin_reward_amount'];
             $shiftRecord->birthday_bonus_amount = $statistics['birthday_bonus_amount'];
             $shiftRecord->upgrade_bonus_amount = $statistics['upgrade_bonus_amount'];
             $shiftRecord->activity_give_amount = $statistics['activity_give_amount'];
@@ -410,6 +411,7 @@ class AutoShiftService
                 SUM(CASE WHEN player_delivery_record.type = ? THEN player_delivery_record.amount ELSE 0 END) as lottery_amount,
                 SUM(CASE WHEN player_delivery_record.type = ? THEN player_delivery_record.amount ELSE 0 END) as lottery_ticket_reward_amount,
                 SUM(CASE WHEN player_delivery_record.type = ? THEN player_delivery_record.amount ELSE 0 END) as red_packet_reward_amount,
+                SUM(CASE WHEN player_delivery_record.type = ? THEN player_delivery_record.amount ELSE 0 END) as spin_reward_amount,
                 SUM(CASE WHEN player_delivery_record.type = ? THEN player_delivery_record.amount ELSE 0 END) as recharge_amount,
                 SUM(CASE WHEN (player_delivery_record.type = ? AND player_delivery_record.source = \'artificial_recharge\') OR (player_delivery_record.type = 23 AND player_delivery_record.source = \'storage_recharge\') THEN player_delivery_record.amount ELSE 0 END) as open_score_amount,
                 SUM(CASE WHEN player_delivery_record.type = ? AND player_delivery_record.source = \'ticket_open_score\' THEN player_delivery_record.amount ELSE 0 END) as ticket_open_score_amount,
@@ -423,6 +425,7 @@ class AutoShiftService
                 PlayerDeliveryRecord::TYPE_LOTTERY,
                 PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD,
                 PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,
+                PlayerDeliveryRecord::TYPE_SPIN_REWARD,
                 PlayerDeliveryRecord::TYPE_RECHARGE,            // 开分
                 PlayerDeliveryRecord::TYPE_RECHARGE,            // 开分 (source=artificial_recharge)
                 PlayerDeliveryRecord::TYPE_RECHARGE,            // 开分 (source=ticket_open_score)
@@ -445,6 +448,7 @@ class AutoShiftService
             'lottery_amount' => 0,
             'lottery_ticket_reward_amount' => 0,
             'red_packet_reward_amount' => 0,
+            'spin_reward_amount' => 0,
             'recharge_amount' => 0,
             'open_score_amount' => 0,
             'ticket_open_score_amount' => 0,
@@ -752,6 +756,7 @@ class AutoShiftService
             'lottery_amount' => (float)$data['lottery_amount'],
             'lottery_ticket_reward_amount' => (float)$data['lottery_ticket_reward_amount'],
             'red_packet_reward_amount' => (float)($data['red_packet_reward_amount'] ?? 0),
+            'spin_reward_amount' => (float)($data['spin_reward_amount'] ?? 0),
             'birthday_bonus_amount' => $birthdayBonusAmount,
             'upgrade_bonus_amount' => $upgradeBonusAmount,
             'activity_give_amount' => $activityGiveAmount,
@@ -832,6 +837,7 @@ class AutoShiftService
                 SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as activity_bonus_amount,
                 SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as lottery_ticket_reward_amount,
                 SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as red_packet_reward_amount,
+                SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as spin_reward_amount,
                 SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as birthday_bonus_amount,
                 SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as upgrade_bonus_amount,
                 SUM(CASE WHEN type IN (?, ?, ?) THEN amount ELSE 0 END) as activity_give_amount,
@@ -849,6 +855,7 @@ class AutoShiftService
                 PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS,
                 PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD,
                 PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,
+                PlayerDeliveryRecord::TYPE_SPIN_REWARD,
                 PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS,
                 PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS,
                 PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE,
@@ -997,6 +1004,7 @@ class AutoShiftService
                 'activity_bonus_amount' => 0,
                 'lottery_ticket_reward_amount' => 0,
                 'red_packet_reward_amount' => 0,
+                'spin_reward_amount' => 0,
                 'birthday_bonus_amount' => 0,
                 'upgrade_bonus_amount' => 0,
                 'activity_give_amount' => 0,
@@ -1056,6 +1064,7 @@ class AutoShiftService
                 || ($data['activity_bonus_amount'] ?? 0) > 0                   // 活动礼金
                 || $data['lottery_ticket_reward_amount'] > 0                   // 彩金券奖励
                 || ($data['red_packet_reward_amount'] ?? 0) > 0               // 红包墙奖励
+                || ($data['spin_reward_amount'] ?? 0) > 0               // 轉數活動獎勵
                 || $data['birthday_bonus_amount'] > 0                          // 生日礼金
                 || $data['upgrade_bonus_amount'] > 0                           // 升级礼金
                 || ($data['activity_give_amount'] ?? 0) > 0                   // 活动外增
@@ -1100,6 +1109,7 @@ class AutoShiftService
                     'activity_bonus_amount' => (float)($data['activity_bonus_amount'] ?? 0),
                     'lottery_ticket_reward_amount' => (float)$data['lottery_ticket_reward_amount'],
                     'red_packet_reward_amount' => (float)($data['red_packet_reward_amount'] ?? 0),
+                    'spin_reward_amount' => (float)($data['spin_reward_amount'] ?? 0),
                     'birthday_bonus_amount' => (float)($data['birthday_bonus_amount'] ?? 0),
                     'upgrade_bonus_amount' => (float)($data['upgrade_bonus_amount'] ?? 0),
                     'activity_give_amount' => (float)($data['activity_give_amount'] ?? 0),
