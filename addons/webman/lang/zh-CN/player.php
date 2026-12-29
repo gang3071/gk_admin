@@ -243,6 +243,7 @@ return [
     'machine_down_total' => '实体机台下分',
     'lottery_total' => '彩金奖励',
     'activity_total' => '活动奖励',
+    'spin_reward_total' => '转数活动奖励',
     'winn_los_total' => '实体机台输赢',
     'coin_transfer' => '币商出点',
     'coin_withdraw' => '币商入点',

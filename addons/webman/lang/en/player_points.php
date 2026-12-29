@@ -43,6 +43,7 @@ return [
         PlayerPointsRecord::TYPE_PROMOTE_POINTS => 'Promotional Points',
         PlayerPointsRecord::TYPE_PROMOTE_DEDUCT => 'Promotional Points Deduction',
         PlayerPointsRecord::TYPE_RED_PACKET => 'Red Packet Wall Points',
+        PlayerPointsRecord::TYPE_SPIN_ACTIVITY => 'Spin Activity Reward',
     ],
 
     'action' => [

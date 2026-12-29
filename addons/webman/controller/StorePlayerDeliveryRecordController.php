@@ -209,6 +209,7 @@ class StorePlayerDeliveryRecordController
                     case PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS:
                     case PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD:
                     case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD:
+                    case PlayerDeliveryRecord::TYPE_SPIN_REWARD:
                     case PlayerDeliveryRecord::TYPE_RE_SETTLEMENT:
                         return Tag::create($translatedText)->color('blue');
                     case PlayerDeliveryRecord::TYPE_GIFT:

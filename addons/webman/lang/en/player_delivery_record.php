@@ -64,6 +64,7 @@ return [
         PlayerDeliveryRecord::TYPE_LEADERBOARD_REWARD => 'Leaderboard Reward',
         PlayerDeliveryRecord::TYPE_CHILDREN_CASHBACK => 'Promotional Bonus',
         PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD => 'Red Packet Wall Reward',
+        PlayerDeliveryRecord::TYPE_SPIN_REWARD => 'Spin Activity Reward',
     ],
     'machine_refund' => 'Machine Refund',
     'detail' => 'details',

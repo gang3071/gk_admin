@@ -332,6 +332,8 @@ class ChannelPlayerMoneyEditLogController
                             return Tag::create(admin_trans('player_money_edit_log.action.' . $val))->color('processing');
                         case PlayerMoneyEditLog::ACTIVITY:
                             return Tag::create(admin_trans('player.wallet.wallet_type.' . $val) . '(' . $this->getActivity($data->activity) . ')')->color('processing');
+                        case PlayerMoneyEditLog::SPIN_REWARD:
+                            return Tag::create(admin_trans('player_money_edit_log.action.' . $val))->color('green');
                         default:
                             return '';
                     }

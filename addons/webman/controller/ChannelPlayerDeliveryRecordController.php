@@ -318,6 +318,7 @@ class ChannelPlayerDeliveryRecordController
                     case PlayerDeliveryRecord::TYPE_LOTTERY:
                     case PlayerDeliveryRecord::TYPE_CHILDREN_CASHBACK:
                     case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD:
+                    case PlayerDeliveryRecord::TYPE_SPIN_REWARD:
                         return Tag::create($translatedText)->color('orange');
                     case PlayerDeliveryRecord::TYPE_GAME_PLATFORM_OUT:
                         /** @var PlayerWalletTransfer $playerWalletTransfer */

@@ -327,8 +327,12 @@ return [
         'red_packet_manage' => '紅包壁管理',
         'red_packet_activity_list' => 'アクティビティ管理',
         'red_packet_winning_records' => '紅包当選記録',
+        'spin_reward_manage' => '回転報酬管理',
+        'spin_reward_activity_list' => 'キャンペーン管理',
+        'spin_reward_records' => '回転報酬付与履歴',
         // 店舗紅包壁
         'store_red_packet_records' => '紅包当選記録',
+        'store_spin_reward_records' => '回転報酬付与履歴',
         // ランキング
         'leaderboard' => 'ランキング',
         // ベンダーデータレポート

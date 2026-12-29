@@ -1045,4 +1045,23 @@ return [
             ],
         ],
     ],
+
+    // ── 轉數獎勵贈送記錄（門店唯讀）────────────────────────────────────────
+    [
+        'id'     => 'addons\webman\controller\StoreSpinRewardRecordController-',
+        'pid'    => 0,
+        'url'    => '',
+        'group'  => 'store',
+        'title'  => '轉數獎勵',
+        'children' => [],
+    ],
+    [
+        'id'     => 'addons\webman\controller\StoreSpinRewardRecordController\index',
+        'pid'    => 'addons\webman\controller\StoreSpinRewardRecordController-',
+        'action' => 'index',
+        'method' => 'get',
+        'group'  => 'store',
+        'url'    => 'ex-admin/addons-webman-controller-StoreSpinRewardRecordController/index',
+        'title'  => '贈送記錄',
+    ],
 ];

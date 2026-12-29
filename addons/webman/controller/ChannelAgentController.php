@@ -1881,6 +1881,7 @@ class ChannelAgentController
                     case PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS:
                     case PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD: // ⭐ 摸奖券奖励
                     case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD:
+                    case PlayerDeliveryRecord::TYPE_SPIN_REWARD:
                         return Tag::create($translatedText)->color('blue');
                     case PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS:
                     case PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS:
@@ -1949,6 +1950,9 @@ class ChannelAgentController
                             break;
                         case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD: // ⭐ 红包墙奖励
                             $tag = Tag::create(admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD))->color('#096dd9');
+                            break;
+                        case PlayerDeliveryRecord::TYPE_SPIN_REWARD: // 轉數活動獎勵
+                            $tag = Tag::create(admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_SPIN_REWARD))->color('#13c2c2');
                             break;
                         case PlayerDeliveryRecord::TYPE_REGISTER_PRESENT:
                             $tag = Tag::create(admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_REGISTER_PRESENT))->color('#CC6600');
@@ -2023,6 +2027,9 @@ class ChannelAgentController
                             break;
                         case PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD:
                             $tag = Tag::create(admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD))->color('#096dd9');
+                            break;
+                        case PlayerDeliveryRecord::TYPE_SPIN_REWARD:
+                            $tag = Tag::create(admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_SPIN_REWARD))->color('#13c2c2');
                             break;
                         case PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS:
                             $tag = Tag::create(admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS))->color('#eb2f96');
@@ -2249,6 +2256,7 @@ class ChannelAgentController
                         PlayerDeliveryRecord::TYPE_REFUND => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_REFUND),
                         PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD),
                         PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD),
+                        PlayerDeliveryRecord::TYPE_SPIN_REWARD => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_SPIN_REWARD),
                         PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS),
                         PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS),
                         PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS => admin_trans('player_delivery_record.type.' . PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS),

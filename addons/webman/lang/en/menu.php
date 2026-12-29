@@ -319,8 +319,12 @@ return [
         'red_packet_manage' => 'Red Packet Wall',
         'red_packet_activity_list' => 'Activity Management',
         'red_packet_winning_records' => 'Red Packet Records',
+        'spin_reward_manage' => 'Spin Reward',
+        'spin_reward_activity_list' => 'Spin Reward Activities',
+        'spin_reward_records' => 'Spin Reward Records',
         // Store Red Packet Wall
         'store_red_packet_records' => 'Red Packet Records',
+        'store_spin_reward_records' => 'Spin Reward Records',
         // Leaderboard
         'leaderboard' => 'Leaderboard',
         // Vendor Report

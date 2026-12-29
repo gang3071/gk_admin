@@ -43,6 +43,7 @@ return [
         PlayerPointsRecord::TYPE_PROMOTE_POINTS => 'プロモーションポイント',
         PlayerPointsRecord::TYPE_PROMOTE_DEDUCT => 'プロモーションポイント控除',
         PlayerPointsRecord::TYPE_RED_PACKET => '紅包ウォールポイント',
+        PlayerPointsRecord::TYPE_SPIN_ACTIVITY => '回転報酬ポイント',
     ],
 
     'action' => [

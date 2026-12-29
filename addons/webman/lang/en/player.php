@@ -242,6 +242,7 @@ return [
     'machine_down_total' => 'Machine sub division',
     'lottery_total' => 'prize money reward',
     'activity_total' => 'activity reward',
+    'spin_reward_total' => 'Spin Activity Reward',
     'winn_los_total' => 'Winning or losing on physical machines',
     'coin_transfer' => 'Coin merchant outlet',
     'coin_withdraw' => 'Coin merchant entry point',

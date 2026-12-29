@@ -242,6 +242,7 @@ return [
     'machine_down_total' => 'ソリッドテーブルの分割',
     'lottery_total' => 'カラーボーナス',
     'activity_total' => '活動奨励',
+    'spin_reward_total' => '回転報酬',
     'winn_los_total' => 'エンティティーマシンの勝ち負け',
     'coin_transfer' => '貨幣商の輸出点',
     'coin_withdraw' => '貨幣商入点',

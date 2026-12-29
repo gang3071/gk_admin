@@ -190,6 +190,7 @@ class ChannelPlayerPointsController
                         PlayerPointsRecord::TYPE_STEEL_BALL_JACKPOT  => admin_trans('player_points.type.' . PlayerPointsRecord::TYPE_STEEL_BALL_JACKPOT),
                         PlayerPointsRecord::TYPE_PROMOTE_POINTS      => admin_trans('player_points.type.' . PlayerPointsRecord::TYPE_PROMOTE_POINTS),
                         PlayerPointsRecord::TYPE_RED_PACKET          => admin_trans('player_points.type.' . PlayerPointsRecord::TYPE_RED_PACKET),
+                        PlayerPointsRecord::TYPE_SPIN_ACTIVITY       => admin_trans('player_points.type.' . PlayerPointsRecord::TYPE_SPIN_ACTIVITY),
                     ]);
             });
             $grid->expandFilter(false);

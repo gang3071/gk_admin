@@ -43,6 +43,7 @@ return [
         PlayerPointsRecord::TYPE_PROMOTE_POINTS => '推广积分',
         PlayerPointsRecord::TYPE_PROMOTE_DEDUCT => '推广积分抽成',
         PlayerPointsRecord::TYPE_RED_PACKET => '红包墙积分',
+        PlayerPointsRecord::TYPE_SPIN_ACTIVITY => '转数活动奖励',
     ],
 
     'action' => [

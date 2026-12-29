@@ -324,8 +324,12 @@ return [
         'red_packet_manage' => '紅包牆管理',
         'red_packet_activity_list' => '活動管理',
         'red_packet_winning_records' => '紅包中獎記錄',
+        'spin_reward_manage' => '轉數獎勵管理',
+        'spin_reward_activity_list' => '活動管理',
+        'spin_reward_records' => '轉數獎勵贈送記錄',
         // 門店後台紅包牆
         'store_red_packet_records' => '紅包中獎記錄',
+        'store_spin_reward_records' => '轉數獎勵贈送記錄',
         // 排行榜
         'leaderboard' => '排行榜',
         // 廠商數據報表

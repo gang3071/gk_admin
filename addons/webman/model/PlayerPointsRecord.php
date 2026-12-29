@@ -45,6 +45,7 @@ class PlayerPointsRecord extends Model
     const TYPE_PROMOTE_POINTS = 14;  // 推广积分（上级收入）
     const TYPE_PROMOTE_DEDUCT = 15;  // 推广积分抽成（下级扣除）
     const TYPE_RED_PACKET = 16;     // 紅包牆積分獎勵
+    const TYPE_SPIN_ACTIVITY = 17;  // 轉數獎勵活動積分
 
     // 来源常量
     const SOURCE_BETTING_SUMMARY = 'betting_summary';
@@ -57,6 +58,7 @@ class PlayerPointsRecord extends Model
     const SOURCE_STEEL_BALL = 'steel_ball';
     const SOURCE_PROMOTE_POINTS = 'children_points'; // 推广积分
     const SOURCE_RED_PACKET = 'red_packet';          // 紅包牆
+    const SOURCE_SPIN_ACTIVITY = 'spin_activity';    // 轉數獎勵活動
 
     protected $fillable = [
         'player_id',
@@ -108,6 +110,7 @@ class PlayerPointsRecord extends Model
             self::TYPE_PROMOTE_POINTS       => admin_trans('player_points.type.' . self::TYPE_PROMOTE_POINTS),
             self::TYPE_PROMOTE_DEDUCT       => admin_trans('player_points.type.' . self::TYPE_PROMOTE_DEDUCT),
             self::TYPE_RED_PACKET           => admin_trans('player_points.type.' . self::TYPE_RED_PACKET),
+            self::TYPE_SPIN_ACTIVITY        => admin_trans('player_points.type.' . self::TYPE_SPIN_ACTIVITY),
         ];
 
         return $types[$this->type] ?? admin_trans('admin.unknown', [], 'Unknown');
