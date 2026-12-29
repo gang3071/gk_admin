@@ -295,6 +295,7 @@ class StoreShiftHandoverRecordController
                 'profit',
                 'ticket_unredeemed_amount',
                 'activity_give_amount',
+                'handover_balance',
                 'red_packet_reward_amount',
             ];
             // $selectedColumns = Cache::get($cacheKey, $defaultColumns);
@@ -356,6 +357,7 @@ class StoreShiftHandoverRecordController
                 'profit',
                 'ticket_unredeemed_amount',
                 'activity_give_amount',
+                'handover_balance',
                 'red_packet_reward_amount',
             ];
             $selectedColumns = Cache::get($cacheKey, $defaultColumns);

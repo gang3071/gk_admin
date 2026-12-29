@@ -220,6 +220,8 @@ return [
     'modified_add_amount' => 'Admin Add',
     'modified_deduct_amount' => 'Admin Deduct',
     'activity_give_amount' => 'Activity Give',
+    'handover_balance' => 'Shift Balance',
+    'handover_balance_note' => 'This balance is the user balance recorded at the shift handover on {time}',
     'subtotal' => 'Subtotal',
     'no_device_data' => 'No Device Details (Use Shift Summary)',
     'grand_total' => 'Grand Total',

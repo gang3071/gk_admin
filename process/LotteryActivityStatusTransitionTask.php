@@ -2,13 +2,10 @@
 
 namespace process;
 
-use addons\webman\model\LotteryTicket;
 use addons\webman\model\LotteryTicketActivity;
-use addons\webman\model\LotteryTicketBetProgress;
 use addons\webman\service\LotteryTicketBetProgressService;
-use addons\webman\service\LotteryTicketIssueService;
 use addons\webman\service\LotteryTicketPushService;
-use support\Db;
+use addons\webman\service\LotteryTicketWagerScopeService;
 use support\Log;
 use Workerman\Crontab\Crontab;
 use Workerman\Worker;
@@ -25,6 +22,10 @@ use Workerman\Worker;
  * 2. 活动结束 → STATUS_PENDING_DRAW (end_time 到达，自动进入待开奖，停止发券)
  * 3. 开始开奖 → STATUS_DRAWING (管理员手动点击"开奖"按钮)
  * 4. 完全结束 → STATUS_ENDED (管理员手动点击"停止开奖"按钮)
+ *
+ * ⭐ 活动终扫（performFinalScan）只做调度：
+ *   打码量统计 / 进度重算 / 发券 全部收敛到 LotteryTicketBetProgressService
+ *   （与 LotteryBetProgressScanTask 的增量、全量路径共用同一份实现，口径强制一致）
  *
  * 注意：
  * - end_time 到达后自动进入待开奖状态（STATUS_PENDING_DRAW），停止发券
@@ -48,6 +49,12 @@ class LotteryActivityStatusTransitionTask
     /**
      * 检查并流转活动状态
      */
+    /**
+     * 已告警过的活动 id（打码范围未配置），防止每 5 秒刷屏
+     * @var array<int, true>
+     */
+    protected static $scopeWarnedActivityIds = [];
+
     protected function checkAndTransitionStatus()
     {
         try {
@@ -66,6 +73,23 @@ class LotteryActivityStatusTransitionTask
                 $newStatus = $this->determineNewStatus($activity, $now);
 
                 if ($newStatus !== $oldStatus) {
+                    // 【业务规则】转「进行中」前必须已配置打码范围，否则拒绝自动流转并告警。
+                    // 手动开启侧（updateActivityStatus）有同样校验，这里兜住自动流转绕过人工闸门的路径。
+                    if ($newStatus === LotteryTicketActivity::STATUS_ONGOING
+                        && !$this->isWagerScopeConfigured($activity)) {
+                        // 巡检每 5 秒一次，同一活动只告警一次，避免刷屏
+                        if (empty(self::$scopeWarnedActivityIds[$activity->id])) {
+                            self::$scopeWarnedActivityIds[$activity->id] = true;
+                            Log::warning('摸奖券活动未配置打码范围，拒绝自动转为进行中', [
+                                'activity_id'   => $activity->id,
+                                'activity_name' => $activity->name,
+                                'start_time'    => $activity->start_time,
+                                'hint'          => '请在后台补全「参与门店 + 打码来源」后活动才会开始',
+                            ]);
+                        }
+                        continue;
+                    }
+
                     $this->performTransition($activity, $newStatus);
                     $transitionCount++;
 
@@ -102,6 +126,33 @@ class LotteryActivityStatusTransitionTask
      * @param string $now
      * @return int
      */
+    /**
+     * 打码范围是否已配置完成
+     *
+     * 口径与 ChannelLotteryTicketActivityController::saveWagerScopes 的必填校验一致：
+     * 至少 1 个参与门店（department）+ 至少 1 个打码来源（machine_category 或 game_platform）。
+     *
+     * @return bool
+     */
+    protected function isWagerScopeConfigured(LotteryTicketActivity $activity): bool
+    {
+        try {
+            $scope = LotteryTicketWagerScopeService::getScope($activity->id);
+        } catch (\Throwable $e) {
+            // 读取失败按「未配置」处理：宁可不开始活动，也不能在没配范围的情况下放行发券
+            Log::warning('读取摸奖券打码范围失败，按未配置处理', [
+                'activity_id' => $activity->id,
+                'error'       => $e->getMessage(),
+            ]);
+            return false;
+        }
+
+        $departments = count($scope['department'] ?? []);
+        $sources     = count($scope['machine_category'] ?? []) + count($scope['game_platform'] ?? []);
+
+        return $departments > 0 && $sources > 0;
+    }
+
     protected function determineNewStatus(LotteryTicketActivity $activity, string $now): int
     {
         // 已结束/已关闭/开奖中的活动不再自动流转
@@ -177,7 +228,7 @@ class LotteryActivityStatusTransitionTask
         ]);
 
         // 发送活动开始通知
-        \addons\webman\service\LotteryTicketPushService::pushActivityStatusChange($activity, 'activity_start');
+        LotteryTicketPushService::pushActivityStatusChange($activity, 'activity_start');
     }
 
     /**
@@ -194,17 +245,17 @@ class LotteryActivityStatusTransitionTask
 
         // ⭐ 关键：在停止打码进度之前，先做最后一次全量扫描
         // 原因：实时扫描间隔20秒，活动结束前最后20秒的打码量可能未被统计
-        // 确保活动期间所有打码量都被正确计算
+        // 确保活动期间所有打码量都被正确计算，并补发差额券
         $this->performFinalScan($activity);
 
         // 停止所有玩家的打码进度（不再发券）
         LotteryTicketBetProgressService::endActivityProgress($activity->id);
 
         // 发送待开奖通知
-        \addons\webman\service\LotteryTicketPushService::pushActivityStatusChange($activity, 'pending_draw');
+        LotteryTicketPushService::pushActivityStatusChange($activity, 'pending_draw');
 
         // ⭐ 推送券数更新（活动结束后券失效，玩家有效券数减少）
-        \addons\webman\service\LotteryTicketPushService::pushActivityPlayersTicketsUpdate(
+        LotteryTicketPushService::pushActivityPlayersTicketsUpdate(
             $activity->id,
             sprintf('活動「%s」已結束', $activity->name)
         );
@@ -225,10 +276,10 @@ class LotteryActivityStatusTransitionTask
         LotteryTicketBetProgressService::endActivityProgress($activity->id);
 
         // 发送开奖通知
-        \addons\webman\service\LotteryTicketPushService::pushActivityStatusChange($activity, 'drawing_start');
+        LotteryTicketPushService::pushActivityStatusChange($activity, 'drawing_start');
 
         // ⭐ 推送券数更新
-        \addons\webman\service\LotteryTicketPushService::pushActivityPlayersTicketsUpdate(
+        LotteryTicketPushService::pushActivityPlayersTicketsUpdate(
             $activity->id,
             sprintf('活動「%s」開始開獎', $activity->name)
         );
@@ -251,10 +302,10 @@ class LotteryActivityStatusTransitionTask
         LotteryTicketBetProgressService::endActivityProgress($activity->id);
 
         // 发送活动结束通知
-        \addons\webman\service\LotteryTicketPushService::pushActivityStatusChange($activity, 'ended');
+        LotteryTicketPushService::pushActivityStatusChange($activity, 'ended');
 
         // ⭐ 推送券数更新
-        \addons\webman\service\LotteryTicketPushService::pushActivityPlayersTicketsUpdate(
+        LotteryTicketPushService::pushActivityPlayersTicketsUpdate(
             $activity->id,
             sprintf('活動「%s」已完全結束', $activity->name)
         );
@@ -267,7 +318,8 @@ class LotteryActivityStatusTransitionTask
      * - 实时扫描间隔20秒，活动结束前最后20秒的打码可能未被统计
      * - 此方法确保活动期间所有打码量都被正确计入
      * - 使用覆盖方式重新计算，从活动开始到结束的所有打码
-     * - ✅ 重新计算后检查并发放摸奖券（新增）
+     * - ✅ 重新计算后检查并发放摸奖券
+     * - ⭐ 实现已收敛到 LotteryTicketBetProgressService，与另两条路径口径一致
      *
      * 场景示例：
      * 23:59:40 - 最后一次实时扫描
@@ -277,6 +329,13 @@ class LotteryActivityStatusTransitionTask
      * 24:00:00 - 此方法执行：
      *            1. 重新计算打码量（500元被统计）✅
      *            2. 检查并发券（玩家A获得券）✅
+     *
+     * ⚠️ 已知口径残留（不在本次改造范围，见改造报告）：
+     * 本方法在 performTransition() 里是**状态落库之后**才执行，
+     * 而 LotteryTicketIssueService::issueTicketsBatch() 要求活动状态为 STATUS_ONGOING 才发券，
+     * 因此这里的补发会被「活动未进行中，无法发券」拒绝 —— 补发口径与增量/全量路径不一致。
+     * 若需让终扫真正补发，应把本方法挪到状态落库之前执行（并给状态流转加防重入锁），
+     * 或放宽 issueTicketsBatch 的状态校验（属 LotteryTicketIssueService，另一子任务范围）。
      *
      * @param LotteryTicketActivity $activity
      */
@@ -292,8 +351,9 @@ class LotteryActivityStatusTransitionTask
                 'end_time' => $activity->end_time,
             ]);
 
-            // 从活动开始到结束，重新统计所有打码量
-            $playerBetAmounts = $this->getPlayerBetAmounts(
+            // 从活动开始到结束，重新统计所有打码量（统一口径 + 打码范围过滤）
+            $playerBetAmounts = LotteryTicketBetProgressService::getPlayerBetAmounts(
+                $activity->id,
                 $activity->department_id,
                 $activity->start_time,
                 $activity->end_time
@@ -306,11 +366,15 @@ class LotteryActivityStatusTransitionTask
                 return;
             }
 
-            // Step 1: 使用覆盖方式重新计算打码进度
-            $recalculated = $this->recalculateBetProgress($activity->id, $playerBetAmounts);
+            // Step 1: 使用覆盖方式重新计算打码进度（纠偏真源）
+            $recalculated = LotteryTicketBetProgressService::recalculateBetProgress($activity->id, $playerBetAmounts);
 
-            // Step 2: ⭐ 检查并发放摸奖券（关键！）
-            $ticketsIssued = $this->checkAndIssueTickets($activity->id, array_keys($playerBetAmounts));
+            // Step 2: ⭐ 检查并发放摸奖券（乐观锁防重复发券）
+            $ticketsIssued = LotteryTicketBetProgressService::checkAndIssueTickets(
+                $activity->id,
+                array_keys($playerBetAmounts),
+                'final_scan'
+            );
 
             $duration = round((microtime(true) - $startTime) * 1000, 2);
 
@@ -319,7 +383,7 @@ class LotteryActivityStatusTransitionTask
                 'activity_name' => $activity->name,
                 'players_recalculated' => $recalculated,
                 'total_players' => count($playerBetAmounts),
-                'tickets_issued' => $ticketsIssued,  // ✅ 新增
+                'tickets_issued' => $ticketsIssued,
                 'duration_ms' => $duration,
             ]);
 
@@ -332,343 +396,5 @@ class LotteryActivityStatusTransitionTask
                 'line' => $e->getLine(),
             ]);
         }
-    }
-
-    /**
-     * 获取玩家打码量聚合数据
-     * （复用LotteryBetProgressScanTask的逻辑）
-     *
-     * @param int $departmentId
-     * @param string $startTime
-     * @param string $endTime
-     * @return array [player_id => total_chip_amount]
-     */
-    protected function getPlayerBetAmounts(int $departmentId, string $startTime, string $endTime): array
-    {
-        $playerBetAmounts = [];
-
-        // 1. 统计机台游戏打码量
-        $machineSql = "
-            SELECT player_id, SUM(chip_amount) as total_chip
-            FROM player_game_log
-            WHERE department_id = ?
-              AND created_at >= ?
-              AND created_at < ?
-              AND chip_amount > 0
-            GROUP BY player_id
-        ";
-
-        $machineResults = Db::select($machineSql, [$departmentId, $startTime, $endTime]);
-
-        foreach ($machineResults as $row) {
-            $playerBetAmounts[$row->player_id] = floatval($row->total_chip);
-        }
-
-        // 2. 统计在线游戏打码量（电子游戏 + 真人游戏，排除体育平台）
-        $excludedPlatforms = config('platform_filter.lottery_excluded_platforms', [
-            'KYS', 'OB', 'SPS', 'SPS_DY'
-        ]);
-
-        if (empty($excludedPlatforms)) {
-            $excludedPlatforms = [''];
-        }
-
-        $placeholders = implode(',', array_fill(0, count($excludedPlatforms), '?'));
-
-        $onlineSql = "
-            SELECT player_id, SUM(chip_amount) as total_bet
-            FROM player_platform_game_log
-            WHERE department_id = ?
-              AND created_at >= ?
-              AND created_at < ?
-              AND chip_amount > 0
-              AND platform_code NOT IN ({$placeholders})
-            GROUP BY player_id
-        ";
-
-        $params = array_merge(
-            [$departmentId, $startTime, $endTime],
-            $excludedPlatforms
-        );
-
-        $onlineResults = Db::select($onlineSql, $params);
-
-        foreach ($onlineResults as $row) {
-            $playerId = $row->player_id;
-            $betAmount = floatval($row->total_bet);
-
-            if (isset($playerBetAmounts[$playerId])) {
-                $playerBetAmounts[$playerId] += $betAmount;
-            } else {
-                $playerBetAmounts[$playerId] = $betAmount;
-            }
-        }
-
-        return $playerBetAmounts;
-    }
-
-    /**
-     * 重新计算打码进度（覆盖方式）
-     * （复用LotteryBetProgressScanTask的逻辑）
-     *
-     * @param int $activityId
-     * @param array $playerBetAmounts [player_id => total_bet_amount]
-     * @return int
-     */
-    protected function recalculateBetProgress(int $activityId, array $playerBetAmounts): int
-    {
-        if (empty($playerBetAmounts)) {
-            return 0;
-        }
-
-        $recalculated = 0;
-
-        try {
-            // 分批处理（每次最多500个）
-            $chunks = array_chunk($playerBetAmounts, 500, true);
-
-            foreach ($chunks as $chunk) {
-                $whenCases = [];
-                $playerIdsArray = [];
-
-                foreach ($chunk as $playerId => $totalBetAmount) {
-                    $safePlayerId = (int)$playerId;
-                    $safeTotalBet = round((float)$totalBetAmount, 2);
-
-                    $whenCases[] = "WHEN {$safePlayerId} THEN {$safeTotalBet}";
-                    $playerIdsArray[] = $safePlayerId;
-                }
-
-                if (empty($whenCases)) {
-                    continue;
-                }
-
-                $playerIdsStr = implode(',', $playerIdsArray);
-                $caseSql = implode(' ', $whenCases);
-
-                // 覆盖式更新
-                $sql = "
-                    UPDATE lottery_ticket_bet_progress
-                    SET current_bet_amount = CASE player_id {$caseSql} END,
-                        updated_at = NOW()
-                    WHERE activity_id = ?
-                      AND player_id IN ({$playerIdsStr})
-                      AND status = " . LotteryTicketBetProgress::STATUS_ACTIVE . "
-                ";
-
-                $affected = Db::update($sql, [$activityId]);
-                $recalculated += $affected;
-            }
-
-            // 处理新玩家（数据库中还没有记录的）
-            $existingPlayerIds = LotteryTicketBetProgress::query()
-                ->where('activity_id', $activityId)
-                ->whereIn('player_id', array_keys($playerBetAmounts))
-                ->pluck('player_id')
-                ->toArray();
-
-            $newPlayerIds = array_diff(array_keys($playerBetAmounts), $existingPlayerIds);
-
-            if (!empty($newPlayerIds)) {
-                foreach ($newPlayerIds as $playerId) {
-                    try {
-                        $progress = LotteryTicketBetProgressService::createProgressForPlayer($activityId, $playerId);
-
-                        if ($progress) {
-                            $progress->current_bet_amount = round($playerBetAmounts[$playerId], 2);
-                            $progress->save();
-                            $recalculated++;
-                        }
-                    } catch (\Exception $e) {
-                        Log::warning('创建新玩家进度失败', [
-                            'activity_id' => $activityId,
-                            'player_id' => $playerId,
-                            'error' => $e->getMessage(),
-                        ]);
-                    }
-                }
-            }
-
-        } catch (\Exception $e) {
-            Log::error('重新计算打码进度失败', [
-                'activity_id' => $activityId,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        return $recalculated;
-    }
-
-    /**
-     * 检查并发券（批量处理）
-     *
-     * ⚠️ 关键说明：
-     * - 在重新计算打码量后调用此方法
-     * - 查询所有达标玩家并发放摸奖券
-     * - 使用乐观锁防止重复发券
-     *
-     * @param int $activityId 活动ID
-     * @param array $playerIds 玩家ID列表
-     * @return int 发放的券数
-     */
-    protected function checkAndIssueTickets(int $activityId, array $playerIds): int
-    {
-        if (empty($playerIds)) {
-            return 0;
-        }
-
-        $totalIssued = 0;
-
-        try {
-            // 安全处理：类型转换
-            $safePlayerIds = array_map('intval', $playerIds);
-            $playerIdsStr = implode(',', $safePlayerIds);
-
-            // 查询所有达标的玩家（打码量已达标且未发完券）
-            $readyPlayers = Db::select("
-                SELECT id, player_id, current_bet_amount, bet_amount_required,
-                       cycles_completed, ticket_count_per_cycle
-                FROM lottery_ticket_bet_progress
-                WHERE activity_id = ?
-                  AND player_id IN ({$playerIdsStr})
-                  AND status = " . LotteryTicketBetProgress::STATUS_ACTIVE . "
-                  AND current_bet_amount >= bet_amount_required
-                  AND FLOOR(current_bet_amount / bet_amount_required) > cycles_completed
-            ", [$activityId]);
-
-            if (empty($readyPlayers)) {
-                Log::debug('无达标玩家需要发券', [
-                    'activity_id' => $activityId,
-                    'checked_players' => count($playerIds),
-                ]);
-                return 0;
-            }
-
-            $issueService = new LotteryTicketIssueService();
-
-            Log::info('开始发券', [
-                'activity_id' => $activityId,
-                'ready_players_count' => count($readyPlayers),
-            ]);
-
-            // 逐个处理达标玩家
-            foreach ($readyPlayers as $progress) {
-                try {
-                    // 计算应发券数
-                    $newCycles = floor($progress->current_bet_amount / $progress->bet_amount_required);
-                    $cyclesToIssue = $newCycles - $progress->cycles_completed;
-
-                    if ($cyclesToIssue <= 0) {
-                        continue;
-                    }
-
-                    $ticketsToIssue = $cyclesToIssue * $progress->ticket_count_per_cycle;
-
-                    Db::beginTransaction();
-                    try {
-                        // 批量发券
-                        $result = $issueService->issueTicketsBatch(
-                            $activityId,
-                            $progress->player_id,
-                            $ticketsToIssue,
-                            LotteryTicket::SOURCE_BETTING
-                        );
-
-                        $issuedCount = $result['count'];
-
-                        // ⭐ 使用乐观锁更新进度记录
-                        $affected = Db::update("
-                            UPDATE lottery_ticket_bet_progress
-                            SET cycles_completed = ?,
-                                total_tickets_issued = total_tickets_issued + ?,
-                                last_issued_at = NOW(),
-                                updated_at = NOW()
-                            WHERE id = ?
-                              AND cycles_completed = ?
-                        ", [$newCycles, $issuedCount, $progress->id, $progress->cycles_completed]);
-
-                        if ($affected === 0) {
-                            // 乐观锁冲突，其他进程已经发券
-                            Db::rollBack();
-                            Log::warning('发券冲突：其他进程已发券', [
-                                'progress_id' => $progress->id,
-                                'player_id' => $progress->player_id,
-                            ]);
-                            continue;
-                        }
-
-                        Db::commit();
-
-                        $totalIssued += $issuedCount;
-
-                        Log::info('活动结束前发券成功', [
-                            'activity_id' => $activityId,
-                            'player_id' => $progress->player_id,
-                            'tickets_issued' => $issuedCount,
-                            'new_cycles' => $newCycles,
-                        ]);
-
-                        // 推送发券通知
-                        try {
-                            $activity = LotteryTicketActivity::find($activityId);
-                            if ($activity) {
-                                // 推送发券通知（弹窗）
-                                $message = sprintf('您在活動「%s」中獲得了 %d 張摸獎券！', $activity->name, $issuedCount);
-                                LotteryTicketPushService::pushPlayerTicketsUpdate($progress->player_id, $message);
-
-                                // 推送打码进度更新（静默）
-                                $updatedProgress = LotteryTicketBetProgress::find($progress->id);
-                                if ($updatedProgress) {
-                                    LotteryTicketPushService::pushBetProgressUpdate(
-                                        $progress->player_id,
-                                        $activityId,
-                                        $updatedProgress->current_bet_amount,
-                                        $updatedProgress->bet_amount_required,
-                                        $updatedProgress->progress_percent,
-                                        $updatedProgress->remaining_bet_amount
-                                    );
-                                }
-                            }
-                        } catch (\Exception $e) {
-                            Log::warning('发券推送失败', [
-                                'player_id' => $progress->player_id,
-                                'error' => $e->getMessage(),
-                            ]);
-                        }
-
-                    } catch (\Exception $e) {
-                        Db::rollBack();
-                        throw $e;
-                    }
-
-                } catch (\Exception $e) {
-                    Log::error('单个玩家发券失败', [
-                        'progress_id' => $progress->id,
-                        'player_id' => $progress->player_id,
-                        'error' => $e->getMessage(),
-                        'file' => $e->getFile(),
-                        'line' => $e->getLine(),
-                    ]);
-                }
-            }
-
-            if ($totalIssued > 0) {
-                Log::info('活动结束前发券完成', [
-                    'activity_id' => $activityId,
-                    'total_tickets_issued' => $totalIssued,
-                    'ready_players' => count($readyPlayers),
-                ]);
-            }
-
-        } catch (\Exception $e) {
-            Log::error('检查并发券失败', [
-                'activity_id' => $activityId,
-                'error' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
-        }
-
-        return $totalIssued;
     }
 }

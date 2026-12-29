@@ -219,6 +219,8 @@ return [
     'modified_add_amount' => '后台加点',
     'modified_deduct_amount' => '后台扣点',
     'activity_give_amount' => '活动外增',
+    'handover_balance' => '当班余额',
+    'handover_balance_note' => '该余额为{time}交班时所记录的用户余额',
     'subtotal' => '小计',
     'no_device_data' => '暂无设备明细数据（使用交班汇总）',
     'grand_total' => '总计',
