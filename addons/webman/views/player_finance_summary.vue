@@ -568,7 +568,7 @@
           </div>
           <div class="desc-item" id="desc-steel-ball-ball-count" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-ball-count' }">
             <div class="desc-item-name">得珠數</div>
-            <div class="desc-item-body">= SUM(score)，玩家在該類別鋼珠機台取得的總珠數。<br><span class="desc-source">player_game_log score（machine.type=STEEL_BALL）</span></div>
+            <div class="desc-item-body">玩家在該類別鋼珠機台觸發大賞的中獎分合計。<br><span class="desc-source">machine_lottery_record draw_bet（machine.type=STEEL_BALL）</span></div>
           </div>
           <div class="desc-item" id="desc-steel-ball-reverse-water" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-reverse-water' }">
             <div class="desc-item-name">返水</div>

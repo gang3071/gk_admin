@@ -939,7 +939,7 @@ class ChannelPlayerReportController
             ->join("{$machTable} as m", 'mlr.machine_id', '=', 'm.id')
             ->whereIn('mlr.player_id', $playerIds)
             ->where('m.type', GameType::TYPE_STEEL_BALL)
-            ->selectRaw('COALESCE(m.cate_id, 0) AS cate_id, SUM(mlr.lottery_win) as total_balls')
+            ->selectRaw('COALESCE(m.cate_id, 0) AS cate_id, SUM(mlr.draw_bet) as total_balls')
             ->groupBy('m.cate_id');
         $this->applyPlayerTimeFilter($query, 'mlr.created_at', $dateType, $start, $end);
 
