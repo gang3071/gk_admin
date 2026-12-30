@@ -12,6 +12,7 @@ return [
     'Machine_not_found ' => ' The machine does not exist ',
     'machine_has_isabled ' => ' Machine disabled ',
     'Machine_has_delete ' => ' Machine deleted ',
+    'open_score_disabled' => 'Open score command is disabled',
     'machine_auto_stus' => 'Machine automatic status:',
     'machine_lettery_status' => 'Machine lottery status:',
     'Machine_rushvistus' => 'Machine Rush Confirmation Status:',

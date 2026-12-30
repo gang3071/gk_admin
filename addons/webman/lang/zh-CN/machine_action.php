@@ -12,6 +12,7 @@ return [
     'machine_not_found' => '机台不存在',
     'machine_has_disabled' => '机台已禁用',
     'machine_has_delete' => '机台已删除',
+    'open_score_disabled' => '开分指令已停用',
     'machine_auto_status' => '机台自动状态: ',
     'machine_lottery_status' => '机台开奖状态: ',
     'machine_rush_status' => '机台rush确变状态: ',

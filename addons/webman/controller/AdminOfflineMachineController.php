@@ -1026,7 +1026,7 @@ class AdminOfflineMachineController
             // 开分指令已停用（MEI: 41/42/49/4a；SONG Slot: a5；SONG 钢珠: 46ca）
             $blockedCmds = ['41', '42', '49', '4a', 'a5', '46ca'];
             if (in_array(strtolower($cmd), $blockedCmds)) {
-                return json(['code' => 0, 'msg' => '开分指令已停用', 'data' => []]);
+                return json(['code' => 0, 'msg' => admin_trans('machine_action.open_score_disabled'), 'data' => []]);
             }
 
             // ✅ 小淞线下Slot特殊处理：上分指令输入次数需转换为分数

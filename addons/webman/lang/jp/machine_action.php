@@ -12,6 +12,7 @@ return [
     'machine_not_found' => 'テーブルは存在しません',
     'machine_has_disabled' => 'コンソールが無効',
     'machine_has_delete' => 'テーブルが削除されました',
+    'open_score_disabled' => 'スコア追加コマンドは無効です',
     'machine_auto_status' => 'コンソール自動状態: ',
     'machine_lottery_status' => 'テーブル授賞ステータス: ',
     'machine_rush_status' => 'テーブルrush確変状態: ',

@@ -523,7 +523,7 @@ class System extends SystemAbstract
         // 开分指令已停用（MEI: 41/42/49/4a；SONG Slot: afca；SONG/线下 Jackpot: 46ca；SONG 线下 Slot: a5）
         $blockedCmds = ['41', '42', '49', '4a', 'afca', '46ca', 'a5'];
         if (in_array(strtolower($cmd), $blockedCmds)) {
-            return Response::success([], '开分指令已停用', 100);
+            return Response::success([], admin_trans('machine_action.open_score_disabled'), 100);
         }
 
         try {
