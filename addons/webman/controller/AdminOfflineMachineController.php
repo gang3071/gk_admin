@@ -783,7 +783,7 @@ class AdminOfflineMachineController
                         ['name' => '登出', 'cmd' => $serviceClass::LOGOUT, 'desc' => 'EA C5 - 玩家登出机台', 'danger' => false],
                     ],
                     '资金操作' => [
-                        ['name' => '上分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => 'A5 XX C0 - 上分指令（300分/次，输入开分次数）', 'danger' => false, 'has_input' => true, 'input_label' => '次数', 'default_value' => 1],
+//                        ['name' => '上分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => 'A5 XX C0 - 上分指令（300分/次，输入开分次数）', 'danger' => false, 'has_input' => true, 'input_label' => '次数', 'default_value' => 1],
                         ['name' => '下分', 'cmd' => $serviceClass::WASH_POINT, 'desc' => 'A5 00 C1 - 下分指令（全部洗分）', 'danger' => true],
                     ],
                     '管理指令' => [
@@ -804,7 +804,7 @@ class AdminOfflineMachineController
                         ['name' => '查询大赏灯', 'cmd' => $serviceClass::QUERY_REWARD_LIGHT, 'desc' => '46 CE B8 - 查询大赏灯状态', 'danger' => false],
                     ],
                     '开分洗分' => [
-                        ['name' => '开任意分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => '46 CA - 开任意分数（300的倍数）', 'danger' => false, 'has_input' => true, 'input_label' => '分数', 'default_value' => 300],
+//                        ['name' => '开任意分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => '46 CA - 开任意分数（300的倍数）', 'danger' => false, 'has_input' => true, 'input_label' => '分数', 'default_value' => 300],
                         ['name' => '洗分清零', 'cmd' => $serviceClass::WASH_ZERO, 'desc' => '46 CC - ⚠️ 洗分并清零', 'danger' => true],
                     ],
                     '转数操作' => [
@@ -846,12 +846,12 @@ class AdminOfflineMachineController
                         ['name' => '读取开分表', 'cmd' => $serviceClass::OPEN_TABLE, 'desc' => 'A2 27 - 查询开分表数据', 'danger' => false],
                         ['name' => '读取洗分表', 'cmd' => $serviceClass::WASH_TABLE, 'desc' => 'A2 28 - 查询洗分表数据', 'danger' => false],
                     ],
-                    '开分指令' => [
-                        ['name' => '开分一次', 'cmd' => $serviceClass::OPEN_ONE, 'desc' => 'A2 41 - 开分1次（100分）', 'danger' => false],
-                        ['name' => '开分10次', 'cmd' => $serviceClass::OPEN_TEN, 'desc' => 'A2 42 - 开分10次（1000分）', 'danger' => false],
-                        ['name' => '开分5次', 'cmd' => $serviceClass::OPEN_FIVE, 'desc' => 'A2 49 - 开分5次（500分）', 'danger' => false],
-                        ['name' => '开任意分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => 'A2 4A - 开任意分数（可输入）', 'danger' => false, 'has_input' => true, 'input_label' => '分数', 'default_value' => 100],
-                    ],
+//                    '开分指令' => [
+//                        ['name' => '开分一次', 'cmd' => $serviceClass::OPEN_ONE, 'desc' => 'A2 41 - 开分1次（100分）', 'danger' => false],
+//                        ['name' => '开分10次', 'cmd' => $serviceClass::OPEN_TEN, 'desc' => 'A2 42 - 开分10次（1000分）', 'danger' => false],
+//                        ['name' => '开分5次', 'cmd' => $serviceClass::OPEN_FIVE, 'desc' => 'A2 49 - 开分5次（500分）', 'danger' => false],
+//                        ['name' => '开任意分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => 'A2 4A - 开任意分数（可输入）', 'danger' => false, 'has_input' => true, 'input_label' => '分数', 'default_value' => 100],
+//                    ],
                     '控制指令' => [
                         ['name' => '移分ON', 'cmd' => $serviceClass::MOVE_POINT_ON, 'desc' => 'A2 45 - 开启移分功能', 'danger' => false],
                         ['name' => '移分OFF', 'cmd' => $serviceClass::MOVE_POINT_OFF, 'desc' => 'A2 46 - 关闭移分功能', 'danger' => false],
@@ -874,11 +874,11 @@ class AdminOfflineMachineController
                         ['name' => '读取总下分', 'cmd' => $serviceClass::READ_WASH_POINT, 'desc' => 'A2 26 - 读取总下分', 'danger' => false],
                         ['name' => '读取BB Rush', 'cmd' => $serviceClass::BB_RUSH, 'desc' => 'A2 2B - 读取BB Rush状态', 'danger' => false],
                     ],
-                    '开分指令' => [
-                        ['name' => '开分一次', 'cmd' => $serviceClass::OPEN_ONE, 'desc' => 'A2 41 - 开分1次（100分）', 'danger' => false],
-                        ['name' => '开分10次', 'cmd' => $serviceClass::OPEN_TEN, 'desc' => 'A2 42 - 开分10次（1000分）', 'danger' => false],
-                        ['name' => '开任意分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => 'A2 4A - 开任意分数（可输入）', 'danger' => false, 'has_input' => true, 'input_label' => '分数', 'default_value' => 100],
-                    ],
+//                    '开分指令' => [
+//                        ['name' => '开分一次', 'cmd' => $serviceClass::OPEN_ONE, 'desc' => 'A2 41 - 开分1次（100分）', 'danger' => false],
+//                        ['name' => '开分10次', 'cmd' => $serviceClass::OPEN_TEN, 'desc' => 'A2 42 - 开分10次（1000分）', 'danger' => false],
+//                        ['name' => '开任意分', 'cmd' => $serviceClass::OPEN_ANY_POINT, 'desc' => 'A2 4A - 开任意分数（可输入）', 'danger' => false, 'has_input' => true, 'input_label' => '分数', 'default_value' => 100],
+//                    ],
                     '转数操作' => [
                         ['name' => '自动上转', 'cmd' => $serviceClass::AUTO_UP_TURN, 'desc' => 'A2 45 - 自动上转（开始游戏）', 'danger' => false],
                         ['name' => '上转一次', 'cmd' => $serviceClass::POINT_TO_TURN, 'desc' => 'A2 49 - 分数转转数（上转一次）', 'danger' => false],
@@ -1021,6 +1021,12 @@ class AdminOfflineMachineController
                     'machine_id' => $machineId,
                 ]);
                 return json(['code' => 0, 'msg' => '机台不存在', 'data' => []]);
+            }
+
+            // 开分指令已停用（MEI: 41/42/49/4a；SONG Slot: a5；SONG 钢珠: 46ca）
+            $blockedCmds = ['41', '42', '49', '4a', 'a5', '46ca'];
+            if (in_array(strtolower($cmd), $blockedCmds)) {
+                return json(['code' => 0, 'msg' => '开分指令已停用', 'data' => []]);
             }
 
             // ✅ 小淞线下Slot特殊处理：上分指令输入次数需转换为分数
