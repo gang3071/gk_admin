@@ -600,6 +600,73 @@ class ChannelPlayerReportController
     }
 
     /**
+     * 鋼珠大賞記錄 + 機台控制日志（AJAX）
+     * @auth true
+     */
+    public function playerSteelBallLotteryDetail(): Response
+    {
+        $playerId = (int)Request::input('player_id', 0);
+        $cateId   = Request::input('cate_id');
+        $dateType = (string)Request::input('date_type', '');
+        $start    = $dateType ? '' : (string)Request::input('start_date', '');
+        $end      = $dateType ? '' : (string)Request::input('end_date', '');
+
+        if (!$playerId) {
+            return json(['code' => 400, 'msg' => '玩家ID不能為空']);
+        }
+
+        $mlrTable  = plugin()->webman->config('database.machine_lottery_record_table');
+        $machTable = plugin()->webman->config('database.machine_table');
+        $molTable  = plugin()->webman->config('database.machine_operation_log_table');
+        $userTable = plugin()->webman->config('database.user_table');
+
+        // 1. 大賞記錄（machine_lottery_record JOIN machine）
+        $lotteryQuery = Db::table("{$mlrTable} as mlr")
+            ->join("{$machTable} as m", 'mlr.machine_id', '=', 'm.id')
+            ->where('mlr.player_id', $playerId)
+            ->where('m.type', GameType::TYPE_STEEL_BALL);
+
+        if ($cateId !== null && $cateId !== '') {
+            $lotteryQuery->where('m.cate_id', (int)$cateId);
+        }
+
+        $this->applyPlayerTimeFilter($lotteryQuery, 'mlr.created_at', $dateType, $start, $end);
+
+        $lotteryRecords = $lotteryQuery
+            ->selectRaw('mlr.id, mlr.machine_id, m.name as machine_name, m.code as machine_code, mlr.lottery_win, mlr.odds_x, mlr.odds_y, mlr.created_at')
+            ->orderBy('mlr.created_at', 'desc')
+            ->limit(500)
+            ->get()->toArray();
+
+        // 2. 機台控制日志（同機台、同時段）
+        $machineIds = array_unique(array_column($lotteryRecords, 'machine_id'));
+
+        $opLogs = [];
+        if (!empty($machineIds)) {
+            $opQuery = Db::table("{$molTable} as mol")
+                ->leftJoin("{$machTable} as m", 'mol.machine_id', '=', 'm.id')
+                ->leftJoin("{$userTable} as u", 'mol.user_id', '=', 'u.id')
+                ->whereIn('mol.machine_id', $machineIds);
+
+            $this->applyPlayerTimeFilter($opQuery, 'mol.created_at', $dateType, $start, $end);
+
+            $opLogs = $opQuery
+                ->selectRaw("mol.id, m.name as machine_name, m.code as machine_code, mol.action, mol.content, COALESCE(u.nickname, u.username, '') as admin_name, mol.created_at")
+                ->orderBy('mol.created_at', 'desc')
+                ->limit(1000)
+                ->get()->toArray();
+        }
+
+        return json([
+            'code' => 200,
+            'data' => [
+                'lottery_records' => $lotteryRecords,
+                'operation_logs'  => $opLogs,
+            ],
+        ]);
+    }
+
+    /**
      * 玩家財務詳細報表查詢（AJAX）
      * @auth true
      */
