@@ -224,6 +224,23 @@
                   <td class="val-expense">{{ fmtExpense(row.children_cashback) }}</td>
                 </tr>
               </tbody>
+              <tfoot v-if="slotTotal">
+                <tr class="total-row">
+                  <td class="item-label total-label">合計</td>
+                  <td class="val-income">{{ fmtIncome(slotTotal.up_point) }}</td>
+                  <td class="val-expense">{{ fmtExpense(slotTotal.down_point) }}</td>
+                  <td :class="profitClass(slotTotal.subtotal)">{{ fmtNumSign(slotTotal.subtotal) }}</td>
+                  <td class="val-expense">{{ fmtExpense(slotTotal.lottery) }}</td>
+                  <td :class="profitClass(slotTotal.total_profit)">{{ fmtNumSign(slotTotal.total_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(slotTotal.rtp)]">{{ fmtPct(slotTotal.rtp) }}</td>
+                  <td>{{ fmtNum(slotTotal.pressure) }}</td>
+                  <td>{{ fmtNum(slotTotal.score) }}</td>
+                  <td :class="profitClass(slotTotal.press_score_profit)">{{ fmtNumSign(slotTotal.press_score_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(slotTotal.press_score_rtp)]">{{ fmtPct(slotTotal.press_score_rtp) }}</td>
+                  <td class="val-expense">{{ fmtExpense(slotTotal.reverse_water_pool) }}</td>
+                  <td class="val-expense">{{ fmtExpense(slotTotal.children_cashback) }}</td>
+                </tr>
+              </tfoot>
             </table>
           </a-card>
 
@@ -263,6 +280,23 @@
                   <td class="val-expense">{{ fmtExpense(row.children_cashback) }}</td>
                 </tr>
               </tbody>
+              <tfoot v-if="steelBallTotal">
+                <tr class="total-row">
+                  <td class="item-label total-label">合計</td>
+                  <td class="val-income">{{ fmtIncome(steelBallTotal.up_point) }}</td>
+                  <td class="val-expense">{{ fmtExpense(steelBallTotal.down_point) }}</td>
+                  <td :class="profitClass(steelBallTotal.subtotal)">{{ fmtNumSign(steelBallTotal.subtotal) }}</td>
+                  <td class="val-expense">{{ fmtExpense(steelBallTotal.lottery) }}</td>
+                  <td :class="profitClass(steelBallTotal.total_profit)">{{ fmtNumSign(steelBallTotal.total_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(steelBallTotal.rtp)]">{{ fmtPct(steelBallTotal.rtp) }}</td>
+                  <td>
+                    <a v-if="steelBallTotal.ball_count > 0" class="val-link" @click="showLotteryDetail(null, '全部鋼珠類別')">{{ fmtNum(steelBallTotal.ball_count) }}</a>
+                    <span v-else>{{ fmtNum(steelBallTotal.ball_count) }}</span>
+                  </td>
+                  <td class="val-expense">{{ fmtExpense(steelBallTotal.reverse_water_pool) }}</td>
+                  <td class="val-expense">{{ fmtExpense(steelBallTotal.children_cashback) }}</td>
+                </tr>
+              </tfoot>
             </table>
           </a-card>
         </div><!-- /v-else-if reportData -->
@@ -654,6 +688,44 @@ export default {
     lotteryDetailUrl() {
       return this.search_url.replace('playerFinanceSearch', 'playerSteelBallLotteryDetail');
     },
+    slotTotal() {
+      if (!this.reportData?.slot?.length) return null;
+      const rows = this.reportData.slot;
+      const sum  = k => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+      const up   = sum('up_point'), down = sum('down_point');
+      const pres = sum('pressure'), scr  = sum('score');
+      return {
+        up_point:           up,
+        down_point:         down,
+        subtotal:           up - down,
+        lottery:            sum('lottery'),
+        total_profit:       sum('total_profit'),
+        rtp:                up > 0 ? Math.round(down / up * 10000) / 100 : 0,
+        pressure:           pres,
+        score:              scr,
+        press_score_profit: scr - pres,
+        press_score_rtp:    pres > 0 ? Math.round(scr / pres * 10000) / 100 : 0,
+        reverse_water_pool: sum('reverse_water_pool'),
+        children_cashback:  sum('children_cashback'),
+      };
+    },
+    steelBallTotal() {
+      if (!this.reportData?.steel_ball?.length) return null;
+      const rows = this.reportData.steel_ball;
+      const sum  = k => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+      const up   = sum('up_point'), down = sum('down_point');
+      return {
+        up_point:           up,
+        down_point:         down,
+        subtotal:           up - down,
+        lottery:            sum('lottery'),
+        total_profit:       sum('total_profit'),
+        rtp:                up > 0 ? Math.round(down / up * 10000) / 100 : 0,
+        ball_count:         sum('ball_count'),
+        reverse_water_pool: sum('reverse_water_pool'),
+        children_cashback:  sum('children_cashback'),
+      };
+    },
     electronicDataRange() {
       const pad = n => String(n).padStart(2, '0');
       const now  = new Date();
@@ -849,6 +921,10 @@ export default {
 .desc-item-body   { font-size: 10px; color: #595959; line-height: 1.6; }
 .desc-item-active { background: #e6f4ff; border-left-color: #1677ff; }
 .desc-source      { display: inline-block; margin-top: 3px; font-size: 10px; color: #8c8c8c; font-style: italic; }
+
+/* 合計列 */
+.total-row       { background: #f0f5ff; font-weight: 700; }
+.total-label     { color: #1677ff !important; }
 
 /* 可點擊鏈接 */
 .val-link { color: #1677ff; cursor: pointer; text-decoration: underline; font-weight: 600; }
