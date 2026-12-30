@@ -185,120 +185,83 @@
             </table>
           </a-card>
 
-          <!-- 5+6. 斯洛 / 鋼珠 並排 -->
-          <div class="side-by-side-cards">
+          <!-- 5. 斯洛（機台）按類別 -->
+          <a-card class="section-card">
+            <template #title><span class="section-title-link" @click="scrollToDesc('desc-slot')">五、斯洛（機台）— 按類別</span></template>
+            <div v-if="!reportData.slot || reportData.slot.length === 0" style="color:#8c8c8c;padding:8px 0;">暫無數據</div>
+            <table v-else class="report-table">
+              <thead>
+                <tr>
+                  <th>機台類別</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-up')">總上分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-down')">總下分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-subtotal')">上下點小計</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-lottery')">彩金</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-profit')">總盈虧</th>
+                  <th class="th-link th-rtp" @click="scrollToDesc('desc-slot-updown-rtp')">RTP</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-pressure')">總押分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-score')">總得分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-press-profit')">押得盈虧</th>
+                  <th class="th-link th-rtp" @click="scrollToDesc('desc-slot-press-rtp')">押得RTP</th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-reverse-water')">返水<span class="note-small">含未領取</span></th>
+                  <th class="th-link" @click="scrollToDesc('desc-slot-children-cashback')">推廣紅利<span class="note-small">含未領取</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in reportData.slot" :key="row.cate_name">
+                  <td class="item-label">{{ row.cate_name }}</td>
+                  <td class="val-income">{{ fmtIncome(row.up_point) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.down_point) }}</td>
+                  <td :class="profitClass(row.subtotal)">{{ fmtNumSign(row.subtotal) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.lottery) }}</td>
+                  <td :class="profitClass(row.total_profit)">{{ fmtNumSign(row.total_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(row.rtp)]">{{ fmtPct(row.rtp) }}</td>
+                  <td>{{ fmtNum(row.pressure) }}</td>
+                  <td>{{ fmtNum(row.score) }}</td>
+                  <td :class="profitClass(row.press_score_profit)">{{ fmtNumSign(row.press_score_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(row.press_score_rtp)]">{{ fmtPct(row.press_score_rtp) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.reverse_water_pool) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.children_cashback) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </a-card>
 
-            <!-- 4. 斯洛 -->
-            <a-card class="section-card side-card">
-              <template #title><span class="section-title-link" @click="scrollToDesc('desc-slot')">斯洛（機台）</span></template>
-              <table class="report-table vertical-table">
-                <thead>
-                  <tr>
-                    <th>項目</th>
-                    <th style="width:160px">數值</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-up')">斯洛總上點</td>
-                    <td class="val-income">{{ fmtIncome(reportData.slot.up_point) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-down')">斯洛總下點</td>
-                    <td class="val-expense">{{ fmtExpense(reportData.slot.down_point) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-subtotal')">上下點小計</td>
-                    <td :class="profitClass(reportData.slot.subtotal)">{{ fmtNumSign(reportData.slot.subtotal) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-lottery')">斯洛彩金</td>
-                    <td class="val-expense">{{ fmtExpense(reportData.slot.lottery) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-profit')">總盈虧</td>
-                    <td :class="profitClass(reportData.slot.total_profit)">{{ fmtNumSign(reportData.slot.total_profit) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link th-rtp" @click="scrollToDesc('desc-slot-updown-rtp')">上下點RTP</td>
-                    <td :class="['td-rtp', rtpClass(reportData.slot.rtp)]">{{ fmtPct(reportData.slot.rtp) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-pressure')">斯洛總押分</td>
-                    <td>{{ fmtNum(reportData.slot.pressure) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-score')">斯洛總得分</td>
-                    <td>{{ fmtNum(reportData.slot.score) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-press-profit')">押得總盈虧</td>
-                    <td :class="profitClass(reportData.slot.press_score_profit)">{{ fmtNumSign(reportData.slot.press_score_profit) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-press-rtp')">押得RTP</td>
-                    <td :class="['td-rtp', rtpClass(reportData.slot.press_score_rtp)]">{{ fmtPct(reportData.slot.press_score_rtp) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-reverse-water')">返水<span class="note-small">含未領取</span></td>
-                    <td class="val-expense">{{ fmtExpense(reportData.slot.reverse_water_pool) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-slot-children-cashback')">推廣紅利<span class="note-small">含未領取</span></td>
-                    <td class="val-expense">{{ fmtExpense(reportData.slot.children_cashback) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </a-card>
-
-            <!-- 5. 鋼珠 -->
-            <a-card class="section-card side-card">
-              <template #title><span class="section-title-link" @click="scrollToDesc('desc-steel-ball')">鋼珠（機台）</span></template>
-              <table class="report-table vertical-table">
-                <thead>
-                  <tr>
-                    <th>項目</th>
-                    <th style="width:160px">數值</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-up')">鋼珠總上點</td>
-                    <td class="val-income">{{ fmtIncome(reportData.steel_ball.up_point) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-down')">鋼珠總下點</td>
-                    <td class="val-expense">{{ fmtExpense(reportData.steel_ball.down_point) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-subtotal')">上下點小計</td>
-                    <td :class="profitClass(reportData.steel_ball.subtotal)">{{ fmtNumSign(reportData.steel_ball.subtotal) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-lottery')">鋼珠彩金</td>
-                    <td class="val-expense">{{ fmtExpense(reportData.steel_ball.lottery) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-profit')">鋼珠總盈虧</td>
-                    <td :class="profitClass(reportData.steel_ball.total_profit)">{{ fmtNumSign(reportData.steel_ball.total_profit) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link th-rtp" @click="scrollToDesc('desc-steel-ball-rtp')">RTP</td>
-                    <td :class="['td-rtp', rtpClass(reportData.steel_ball.rtp)]">{{ fmtPct(reportData.steel_ball.rtp) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-reverse-water')">返水<span class="note-small">含未領取</span></td>
-                    <td class="val-expense">{{ fmtExpense(reportData.steel_ball.reverse_water_pool) }}</td>
-                  </tr>
-                  <tr>
-                    <td class="item-label th-link" @click="scrollToDesc('desc-steel-ball-children-cashback')">推廣紅利<span class="note-small">含未領取</span></td>
-                    <td class="val-expense">{{ fmtExpense(reportData.steel_ball.children_cashback) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </a-card>
-
-          </div><!-- /side-by-side-cards -->
+          <!-- 6. 鋼珠（機台）按類別 -->
+          <a-card class="section-card">
+            <template #title><span class="section-title-link" @click="scrollToDesc('desc-steel-ball')">六、鋼珠（機台）— 按類別</span></template>
+            <div v-if="!reportData.steel_ball || reportData.steel_ball.length === 0" style="color:#8c8c8c;padding:8px 0;">暫無數據</div>
+            <table v-else class="report-table">
+              <thead>
+                <tr>
+                  <th>機台類別</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-up')">總上分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-down')">總下分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-subtotal')">上下點小計</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-lottery')">彩金</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-profit')">總盈虧</th>
+                  <th class="th-link th-rtp" @click="scrollToDesc('desc-steel-ball-rtp')">RTP</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-ball-count')">得珠數</th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-reverse-water')">返水<span class="note-small">含未領取</span></th>
+                  <th class="th-link" @click="scrollToDesc('desc-steel-ball-children-cashback')">推廣紅利<span class="note-small">含未領取</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in reportData.steel_ball" :key="row.cate_name">
+                  <td class="item-label">{{ row.cate_name }}</td>
+                  <td class="val-income">{{ fmtIncome(row.up_point) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.down_point) }}</td>
+                  <td :class="profitClass(row.subtotal)">{{ fmtNumSign(row.subtotal) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.lottery) }}</td>
+                  <td :class="profitClass(row.total_profit)">{{ fmtNumSign(row.total_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(row.rtp)]">{{ fmtPct(row.rtp) }}</td>
+                  <td>{{ fmtNum(row.ball_count) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.reverse_water_pool) }}</td>
+                  <td class="val-expense">{{ fmtExpense(row.children_cashback) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </a-card>
         </div><!-- /v-else-if reportData -->
 
         <!-- 空狀態 -->
@@ -564,6 +527,10 @@
           <div class="desc-item" id="desc-steel-ball-rtp" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-rtp' }">
             <div class="desc-item-name">RTP</div>
             <div class="desc-item-body">= 總下點 ÷ 總上點 × 100%</div>
+          </div>
+          <div class="desc-item" id="desc-steel-ball-ball-count" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-ball-count' }">
+            <div class="desc-item-name">得珠數</div>
+            <div class="desc-item-body">= SUM(score)，玩家在該類別鋼珠機台取得的總珠數。<br><span class="desc-source">player_game_log score（machine.type=STEEL_BALL）</span></div>
           </div>
           <div class="desc-item" id="desc-steel-ball-reverse-water" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-reverse-water' }">
             <div class="desc-item-name">返水</div>

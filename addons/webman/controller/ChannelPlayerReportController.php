@@ -620,11 +620,10 @@ class ChannelPlayerReportController
         $electronicGame    = $this->queryPlayerElectronicGame($playerIds, $eStart, $end, $dateType);
         $electronicLottery = $this->queryPlayerElectronicLottery($playerIds, $eStart, $end, $dateType);
         $machineLottery    = $this->queryPlayerMachineLottery($playerIds, $start, $end, $dateType);
-        $slotPressure      = $this->queryPlayerSlotPressure($playerIds, $start, $end, $dateType);
 
         return json(['code' => 200, 'data' => $this->buildPlayerReportData(
             $overviewData, $welfareData, $couponData, $machineData,
-            $electronicGame, $electronicLottery, $machineLottery, $slotPressure
+            $electronicGame, $electronicLottery, $machineLottery
         )]);
     }
 
@@ -731,29 +730,39 @@ class ChannelPlayerReportController
     {
         $pglTable   = plugin()->webman->config('database.player_game_log_table');
         $machTable  = plugin()->webman->config('database.machine_table');
+        $cateTable  = plugin()->webman->config('database.machine_category_table');
         $openAction = PlayerGameLog::ACTION_OPEN;
 
         $query = Db::table("{$pglTable} as pgl")
             ->join("{$machTable} as m", 'pgl.machine_id', '=', 'm.id')
+            ->leftJoin("{$cateTable} as mc", 'm.cate_id', '=', 'mc.id')
             ->where('pgl.machine_id', '>', 0)
             ->whereIn('m.type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
             ->whereIn('pgl.player_id', $playerIds)
             ->selectRaw("m.type AS game_type,
+                COALESCE(m.cate_id, 0) AS cate_id,
+                COALESCE(mc.name, '未分類') AS cate_name,
                 SUM(CASE WHEN pgl.action = {$openAction} THEN ABS(pgl.game_amount) ELSE 0 END) AS total_open,
                 SUM(CASE WHEN pgl.action <> {$openAction} THEN ABS(pgl.game_amount) ELSE 0 END) AS total_wash,
                 COALESCE(SUM(pgl.cashback_amount), 0) AS cashback_amount,
-                COALESCE(SUM(pgl.parent_cashback_amount), 0) AS parent_cashback_amount")
-            ->groupBy('m.type');
+                COALESCE(SUM(pgl.parent_cashback_amount), 0) AS parent_cashback_amount,
+                COALESCE(SUM(pgl.pressure), 0) AS pressure,
+                COALESCE(SUM(pgl.score), 0) AS score")
+            ->groupBy('m.type', 'm.cate_id', 'mc.name');
         $this->applyPlayerTimeFilter($query, 'pgl.created_at', $dateType, $start, $end);
 
         $result = [];
         foreach ($query->get() as $row) {
             $gameType = (int)$row->game_type;
-            $result[$gameType] = [
+            $cateId   = (int)$row->cate_id;
+            $result[$gameType][$cateId] = [
+                'cate_name'              => $row->cate_name,
                 PlayerDeliveryRecord::TYPE_MACHINE_UP   => (float)$row->total_open,
                 PlayerDeliveryRecord::TYPE_MACHINE_DOWN => (float)$row->total_wash,
                 'cashback_amount'        => (float)$row->cashback_amount,
                 'parent_cashback_amount' => (float)$row->parent_cashback_amount,
+                'pressure'               => (float)$row->pressure,
+                'score'                  => (float)$row->score,
             ];
         }
         return $result;
@@ -792,35 +801,15 @@ class ChannelPlayerReportController
             ->where('plr.status', PlayerLotteryRecord::STATUS_COMPLETE)
             ->whereIn('plr.game_type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
             ->where('plr.machine_id', '>', 0)
-            ->selectRaw('plr.game_type, SUM(plr.amount) as total_amount')
-            ->groupBy('plr.game_type');
+            ->selectRaw('plr.game_type, COALESCE(m.cate_id, 0) AS cate_id, SUM(plr.amount) as total_amount')
+            ->groupBy('plr.game_type', 'm.cate_id');
         $this->applyPlayerTimeFilter($query, 'plr.created_at', $dateType, $start, $end);
 
         $result = [];
         foreach ($query->get() as $row) {
-            $result[(int)$row->game_type] = (float)$row->total_amount;
+            $result[(int)$row->game_type][(int)$row->cate_id] = (float)$row->total_amount;
         }
         return $result;
-    }
-
-    private function queryPlayerSlotPressure(array $playerIds, string $start, string $end, string $dateType = ''): array
-    {
-        $pglTable  = plugin()->webman->config('database.player_game_log_table');
-        $machTable = plugin()->webman->config('database.machine_table');
-
-        $query = Db::table("{$pglTable} as pgl")
-            ->join("{$machTable} as m", 'pgl.machine_id', '=', 'm.id')
-            ->where('pgl.machine_id', '>', 0)
-            ->where('m.type', GameType::TYPE_SLOT)
-            ->whereIn('pgl.player_id', $playerIds)
-            ->selectRaw('COALESCE(SUM(pgl.pressure), 0) as total_pressure, COALESCE(SUM(pgl.score), 0) as total_score');
-        $this->applyPlayerTimeFilter($query, 'pgl.created_at', $dateType, $start, $end);
-
-        $row = $query->first();
-        return [
-            'pressure' => (float)($row->total_pressure ?? 0),
-            'score'    => (float)($row->total_score    ?? 0),
-        ];
     }
 
     private function buildPlayerReportData(
@@ -830,42 +819,79 @@ class ChannelPlayerReportController
         array $machineData,
         object $electronicGame,
         float $electronicLottery,
-        array $machineLottery,
-        array $slotPressure
+        array $machineLottery
     ): array {
         $slot      = GameType::TYPE_SLOT;
         $steelBall = GameType::TYPE_STEEL_BALL;
         $upType    = PlayerDeliveryRecord::TYPE_MACHINE_UP;
         $downType  = PlayerDeliveryRecord::TYPE_MACHINE_DOWN;
 
-        // 斯洛
-        $slotUp             = $machineData[$slot][$upType]                     ?? 0.0;
-        $slotDown           = $machineData[$slot][$downType]                   ?? 0.0;
-        $slotLottery        = $machineLottery[$slot]                           ?? 0.0;
-        $slotCashback       = $machineData[$slot]['cashback_amount']        ?? 0.0;
-        $slotParentCashback = $machineData[$slot]['parent_cashback_amount'] ?? 0.0;
-        $slotSubtotal       = bcsub((string)$slotUp, (string)$slotDown, 2);
-        $slotProfit         = bcsub(
-            bcsub((string)$slotSubtotal, (string)$slotLottery, 2),
-            bcadd((string)$slotCashback, (string)$slotParentCashback, 2),
-            2
-        );
-        $slotPressureVal = $slotPressure['pressure'] ?? 0.0;
-        $slotScoreVal    = $slotPressure['score']    ?? 0.0;
-        $slotPressProfit = bcsub((string)$slotScoreVal, (string)$slotPressureVal, 2);
+        // 斯洛 per-category
+        $slotCategories = [];
+        $slotUp = $slotDown = $slotLottery = $slotCashback = $slotParentCashback = 0.0;
+        foreach ($machineData[$slot] ?? [] as $cateId => $cateData) {
+            $cUp   = $cateData[$upType]                 ?? 0.0;
+            $cDown = $cateData[$downType]               ?? 0.0;
+            $cLot  = $machineLottery[$slot][$cateId]    ?? 0.0;
+            $cCb   = $cateData['cashback_amount']        ?? 0.0;
+            $cPCb  = $cateData['parent_cashback_amount'] ?? 0.0;
+            $cPres = $cateData['pressure']              ?? 0.0;
+            $cScr  = $cateData['score']                 ?? 0.0;
+            $cSub  = bcsub((string)$cUp, (string)$cDown, 2);
+            $cProf = bcsub(bcsub((string)$cSub, (string)$cLot, 2), bcadd((string)$cCb, (string)$cPCb, 2), 2);
+            $cPP   = bcsub((string)$cScr, (string)$cPres, 2);
+            $slotCategories[] = [
+                'cate_name'          => $cateData['cate_name'],
+                'up_point'           => $cUp,
+                'down_point'         => $cDown,
+                'subtotal'           => (float)$cSub,
+                'lottery'            => $cLot,
+                'total_profit'       => (float)$cProf,
+                'rtp'                => $this->calcPlayerRtp($cDown, $cUp),
+                'pressure'           => $cPres,
+                'score'              => $cScr,
+                'press_score_profit' => (float)$cPP,
+                'press_score_rtp'    => $this->calcPlayerRtp($cScr, $cPres),
+                'reverse_water_pool' => $cCb,
+                'children_cashback'  => $cPCb,
+            ];
+            $slotUp             += $cUp;
+            $slotDown           += $cDown;
+            $slotLottery        += $cLot;
+            $slotCashback       += $cCb;
+            $slotParentCashback += $cPCb;
+        }
 
-        // 鋼珠
-        $steelUp             = $machineData[$steelBall][$upType]                     ?? 0.0;
-        $steelDown           = $machineData[$steelBall][$downType]                   ?? 0.0;
-        $steelLottery        = $machineLottery[$steelBall]                           ?? 0.0;
-        $steelCashback       = $machineData[$steelBall]['cashback_amount']        ?? 0.0;
-        $steelParentCashback = $machineData[$steelBall]['parent_cashback_amount'] ?? 0.0;
-        $steelSubtotal       = bcsub((string)$steelUp, (string)$steelDown, 2);
-        $steelProfit         = bcsub(
-            bcsub((string)$steelSubtotal, (string)$steelLottery, 2),
-            bcadd((string)$steelCashback, (string)$steelParentCashback, 2),
-            2
-        );
+        // 鋼珠 per-category
+        $steelCategories = [];
+        $steelUp = $steelDown = $steelLottery = $steelCashback = $steelParentCashback = 0.0;
+        foreach ($machineData[$steelBall] ?? [] as $cateId => $cateData) {
+            $cUp      = $cateData[$upType]                   ?? 0.0;
+            $cDown    = $cateData[$downType]                 ?? 0.0;
+            $cLot     = $machineLottery[$steelBall][$cateId] ?? 0.0;
+            $cCb      = $cateData['cashback_amount']          ?? 0.0;
+            $cPCb     = $cateData['parent_cashback_amount']   ?? 0.0;
+            $cBallCnt = $cateData['score']                   ?? 0.0;
+            $cSub     = bcsub((string)$cUp, (string)$cDown, 2);
+            $cProf    = bcsub(bcsub((string)$cSub, (string)$cLot, 2), bcadd((string)$cCb, (string)$cPCb, 2), 2);
+            $steelCategories[] = [
+                'cate_name'          => $cateData['cate_name'],
+                'up_point'           => $cUp,
+                'down_point'         => $cDown,
+                'subtotal'           => (float)$cSub,
+                'lottery'            => $cLot,
+                'total_profit'       => (float)$cProf,
+                'rtp'                => $this->calcPlayerRtp($cDown, $cUp),
+                'ball_count'         => $cBallCnt,
+                'reverse_water_pool' => $cCb,
+                'children_cashback'  => $cPCb,
+            ];
+            $steelUp             += $cUp;
+            $steelDown           += $cDown;
+            $steelLottery        += $cLot;
+            $steelCashback       += $cCb;
+            $steelParentCashback += $cPCb;
+        }
 
         // 實體機台匯總（斯洛 + 鋼珠）
         $machineTotalUp         = bcadd((string)$slotUp, (string)$steelUp, 2);
@@ -881,12 +907,10 @@ class ChannelPlayerReportController
         );
 
         // 總覽
-        $totalIn  = (string)($overviewData['total_in']  ?? 0.0);
-        $totalOut = (string)($overviewData['total_out'] ?? 0.0);
-
-        $machineLotteryTotal = bcadd((string)$slotLottery, (string)$steelLottery, 2);
-        $totalLottery        = bcadd((string)$electronicLottery, (string)$machineLotteryTotal, 2);
-        $totalProfit         = bcsub($totalIn, $totalOut, 2);
+        $totalIn      = (string)($overviewData['total_in']  ?? 0.0);
+        $totalOut     = (string)($overviewData['total_out'] ?? 0.0);
+        $totalLottery = bcadd((string)$electronicLottery, (string)$machineTotalLottery, 2);
+        $totalProfit  = bcsub($totalIn, $totalOut, 2);
 
         // 贈點福利
         $vipBirthday      = $welfareData[PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS]        ?? 0.0;
@@ -960,30 +984,8 @@ class ChannelPlayerReportController
                 'rtp'                => $this->calcPlayerRtp($totalWin, $totalBet),
                 'reverse_water_pool' => $electronicReverseWater,
             ],
-            'slot' => [
-                'up_point'           => $slotUp,
-                'down_point'         => $slotDown,
-                'subtotal'           => (float)$slotSubtotal,
-                'lottery'            => $slotLottery,
-                'total_profit'       => (float)$slotProfit,
-                'rtp'                => $this->calcPlayerRtp($slotDown, $slotUp),
-                'pressure'           => $slotPressureVal,
-                'score'              => $slotScoreVal,
-                'press_score_profit' => (float)$slotPressProfit,
-                'press_score_rtp'    => $this->calcPlayerRtp($slotScoreVal, $slotPressureVal),
-                'reverse_water_pool' => $slotCashback,
-                'children_cashback'  => $slotParentCashback,
-            ],
-            'steel_ball' => [
-                'up_point'           => $steelUp,
-                'down_point'         => $steelDown,
-                'subtotal'           => (float)$steelSubtotal,
-                'lottery'            => $steelLottery,
-                'total_profit'       => (float)$steelProfit,
-                'rtp'                => $this->calcPlayerRtp($steelDown, $steelUp),
-                'reverse_water_pool' => $steelCashback,
-                'children_cashback'  => $steelParentCashback,
-            ],
+            'slot'       => $slotCategories,
+            'steel_ball' => $steelCategories,
             'machine' => [
                 'up_point'           => (float)$machineTotalUp,
                 'down_point'         => (float)$machineTotalDown,
