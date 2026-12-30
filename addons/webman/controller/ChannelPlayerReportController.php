@@ -640,11 +640,11 @@ class ChannelPlayerReportController
         $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
         $lotteryRows = $lotteryQuery->get()->toArray();
 
-        // 3. 查詢上分（ACTION_OPEN）和下分（ACTION_DOWN），略過棄台（ACTION_LEAVE）
+        // 3. 查詢上分（ACTION_OPEN）、下分（ACTION_DOWN）、棄台（ACTION_LEAVE）
         $pglQuery = Db::table($pglTable)
             ->where('player_id', $playerId)
             ->whereIn('machine_id', $machineIds)
-            ->whereIn('action', [PlayerGameLog::ACTION_OPEN, PlayerGameLog::ACTION_DOWN])
+            ->whereIn('action', [PlayerGameLog::ACTION_OPEN, PlayerGameLog::ACTION_DOWN, PlayerGameLog::ACTION_LEAVE])
             ->selectRaw('id, machine_id, action, game_amount, created_at')
             ->orderBy('created_at', 'asc');
         $this->applyPlayerTimeFilter($pglQuery, 'created_at', $dateType, $start, $end);
@@ -691,6 +691,16 @@ class ChannelPlayerReportController
                 $grouped[$mid]['last_down_at'] = $row->created_at;
                 $grouped[$mid]['down_records'][] = [
                     'type'      => 'down',
+                    'id'        => $row->id,
+                    'amount'    => $amt,
+                    'sort_time' => $row->created_at,
+                    'created_at'=> $row->created_at,
+                ];
+            } elseif ($row->action == PlayerGameLog::ACTION_LEAVE) {
+                $grouped[$mid]['total_down'] += $amt;
+                $grouped[$mid]['last_down_at'] = $row->created_at;
+                $grouped[$mid]['down_records'][] = [
+                    'type'      => 'leave',
                     'id'        => $row->id,
                     'amount'    => $amt,
                     'sort_time' => $row->created_at,

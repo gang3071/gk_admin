@@ -647,11 +647,11 @@
                         </td>
                         <td>
                           <span :class="'timeline-tag timeline-tag-' + ev.type">
-                            {{ ev.type === 'up' ? '上分' : ev.type === 'down' ? '下分' : '中獎' }}
+                            {{ ev.type === 'up' ? '上分' : ev.type === 'down' ? '下分' : ev.type === 'leave' ? '棄台' : '中獎' }}
                           </span>
                         </td>
-                        <td :class="ev.type === 'down' ? 'val-expense' : 'val-income'">
-                          {{ ev.type === 'up' ? '+' : ev.type === 'down' ? '-' : '' }}{{ fmtNum(ev.amount || ev.lottery_win) }}
+                        <td :class="ev.type === 'down' || ev.type === 'leave' ? 'val-expense' : 'val-income'">
+                          {{ ev.type === 'up' ? '+' : (ev.type === 'down' || ev.type === 'leave') ? '-' : '' }}{{ fmtNum(ev.amount || ev.lottery_win) }}
                         </td>
                         <td style="font-size:11px;color:#8c8c8c;">
                           <span v-if="ev.type === 'lottery'"
@@ -1257,7 +1257,9 @@ export default {
 .timeline-tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; }
 .timeline-tag-up      { background: #d9f7be; color: #237804; }
 .timeline-tag-down    { background: #ffa39e; color: #820014; }
+.timeline-tag-leave   { background: #d9d9d9; color: #434343; }
 .timeline-tag-lottery { background: #ffd591; color: #874d00; }
+.timeline-row-leave   { background: #fafafa; }
 
 /* 控制日志專用表格 */
 .ctrl-log-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
