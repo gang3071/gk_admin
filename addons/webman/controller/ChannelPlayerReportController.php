@@ -639,7 +639,7 @@ class ChannelPlayerReportController
         $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
 
         $lotteryRows = $lotteryQuery
-            ->selectRaw('id, machine_id, draw_bet, use_turn, created_at')
+            ->selectRaw('id, machine_id, lottery_win, draw_bet, use_turn, created_at')
             ->orderBy('created_at', 'desc')
             ->limit(500)
             ->get()->toArray();
@@ -953,7 +953,7 @@ class ChannelPlayerReportController
             ->join("{$machTable} as m", 'mlr.machine_id', '=', 'm.id')
             ->whereIn('mlr.player_id', $playerIds)
             ->where('m.type', GameType::TYPE_STEEL_BALL)
-            ->selectRaw('COALESCE(m.cate_id, 0) AS cate_id, SUM(mlr.draw_bet) as total_balls')
+            ->selectRaw('COALESCE(m.cate_id, 0) AS cate_id, SUM(mlr.lottery_win) as total_balls')
             ->groupBy('m.cate_id');
         $this->applyPlayerTimeFilter($query, 'mlr.created_at', $dateType, $start, $end);
 

@@ -568,7 +568,7 @@
           </div>
           <div class="desc-item" id="desc-steel-ball-ball-count" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-ball-count' }">
             <div class="desc-item-name">得珠數</div>
-            <div class="desc-item-body">玩家在該類別鋼珠機台觸發大賞的中獎分合計。<br><span class="desc-source">machine_lottery_record draw_bet（machine.type=STEEL_BALL）</span></div>
+            <div class="desc-item-body">玩家在該類別鋼珠機台中獎的珠數合計。<br><span class="desc-source">machine_lottery_record lottery_win（machine.type=STEEL_BALL）</span></div>
           </div>
           <div class="desc-item" id="desc-steel-ball-reverse-water" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-reverse-water' }">
             <div class="desc-item-name">返水</div>
@@ -604,6 +604,7 @@
               <th>時間</th>
               <th>機台</th>
               <th>編號</th>
+              <th>中獎珠數</th>
               <th>中獎分</th>
               <th>使用轉數</th>
             </tr>
@@ -613,11 +614,12 @@
               <td style="white-space:nowrap;">{{ r.created_at }}</td>
               <td>{{ r.machine_name }}</td>
               <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
-              <td class="val-income" style="font-weight:700;">{{ r.draw_bet }}</td>
+              <td class="val-income" style="font-weight:700;">{{ r.lottery_win }}</td>
+              <td>{{ r.draw_bet }}</td>
               <td>{{ r.use_turn }}</td>
             </tr>
             <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
-              <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
+              <td colspan="6" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
             </tr>
           </tbody>
         </table>
