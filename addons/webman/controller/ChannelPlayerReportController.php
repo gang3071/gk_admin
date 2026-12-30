@@ -622,7 +622,8 @@ class ChannelPlayerReportController
         if ($cateId !== null && $cateId !== '') {
             $machineQuery->where('cate_id', (int)$cateId);
         }
-        $machines   = $machineQuery->get(['id', 'name', 'code']);
+        // name 是 accessor（來自 machine_label.name），不能在 get() 裡直接 SELECT
+        $machines   = $machineQuery->with('machineLabel')->get(['id', 'code', 'label_id']);
         $machineIds = $machines->pluck('id')->toArray();
         $machineMap = $machines->keyBy('id');
 
