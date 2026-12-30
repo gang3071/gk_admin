@@ -673,80 +673,103 @@
   >
     <a-spin :spinning="ctrlLogLoading">
       <div v-if="ctrlLogData" ref="ctrlLogWrap">
-        <table class="report-table">
-          <thead>
-            <tr>
-              <th>時間</th>
-              <th>方向</th>
-              <th>指令</th>
-              <th>說明</th>
-              <th>機台狀態</th>
-            </tr>
-          </thead>
-          <tbody>
-            <!-- 預覽模式：開始10筆 + "..." + 結束10筆 -->
-            <template v-if="ctrlLogData.mode === 'preview'">
-              <tr v-for="(r, idx) in ctrlLogData.start_logs" :key="'s'+idx"
-                :id="'ctrl-row-' + idx"
-                :class="ctrlLogRowClass(r)">
-                <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
-                <td><a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">{{ r.log_direction === 'send' ? '送出' : '回傳' }}</a-tag></td>
-                <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
-                <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
-                <td style="font-size:11px;max-width:200px;">
-                  <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
-                </td>
+        <div style="overflow-x:auto;">
+          <table class="ctrl-log-table">
+            <colgroup>
+              <col style="width:158px">
+              <col style="width:58px">
+              <col style="width:120px">
+              <col style="width:200px">
+              <col>
+            </colgroup>
+            <thead>
+              <tr>
+                <th>時間</th>
+                <th>方向</th>
+                <th>指令</th>
+                <th>說明</th>
+                <th>機台狀態</th>
               </tr>
-              <!-- 展開按鈕 -->
-              <tr class="ctrl-expand-row">
-                <td colspan="5" style="text-align:center;padding:6px;">
-                  <a-spin v-if="ctrlLogExpandLoading" size="small" />
-                  <a-button v-else size="small" type="dashed" style="font-size:12px;color:#8c8c8c;" @click="expandCtrlLog">
-                    ··· 點擊展開完整開獎過程 ···
-                  </a-button>
-                </td>
-              </tr>
-              <tr v-for="(r, idx) in ctrlLogData.end_logs" :key="'e'+idx"
-                :id="'ctrl-row-' + ((ctrlLogData.start_logs ? ctrlLogData.start_logs.length : 0) + idx)"
-                :class="ctrlLogRowClass(r)">
-                <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
-                <td><a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">{{ r.log_direction === 'send' ? '送出' : '回傳' }}</a-tag></td>
-                <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
-                <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
-                <td style="font-size:11px;max-width:200px;">
-                  <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
-                </td>
-              </tr>
-              <tr v-if="(!ctrlLogData.start_logs || ctrlLogData.start_logs.length === 0) && (!ctrlLogData.end_logs || ctrlLogData.end_logs.length === 0)">
-                <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
-              </tr>
-            </template>
-            <!-- 完整模式 -->
-            <template v-else>
-              <tr v-for="(r, idx) in ctrlLogData.ctrl_logs" :key="idx"
-                :id="'ctrl-row-' + idx"
-                :class="ctrlLogRowClass(r)">
-                <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
-                <td><a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">{{ r.log_direction === 'send' ? '送出' : '回傳' }}</a-tag></td>
-                <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
-                <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
-                <td style="font-size:11px;max-width:200px;">
-                  <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
-                </td>
-              </tr>
-              <tr v-if="!ctrlLogData.ctrl_logs || ctrlLogData.ctrl_logs.length === 0">
-                <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-        <div v-if="ctrlLogData.time_range" style="margin-top:8px;font-size:11px;color:#8c8c8c;">
-          開獎時段：{{ ctrlLogData.time_range.start }} ~ {{ ctrlLogData.time_range.end }}
-          <span v-if="ctrlLogData.mode === 'preview'" style="margin-left:6px;">（預覽：開始10筆 + 結束10筆）</span>
-          <span v-else style="margin-left:6px;">（完整日志）</span>
-          <span v-if="ctrlLogTargetWin" style="margin-left:12px;">
-            🎯 目標得分：<b>{{ ctrlLogTargetWin }}</b>（綠色高亮行）
-          </span>
+            </thead>
+            <tbody>
+              <!-- 預覽模式：開始10筆 + "..." + 結束10筆 -->
+              <template v-if="ctrlLogData.mode === 'preview'">
+                <tr v-for="(r, idx) in ctrlLogData.start_logs" :key="'s'+idx"
+                  :id="'ctrl-row-' + idx" :class="ctrlLogRowClass(r)">
+                  <td class="ctrl-cell-time">{{ r.datetime }}</td>
+                  <td class="ctrl-cell-dir">
+                    <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="margin:0;font-size:11px;">
+                      {{ r.log_direction === 'send' ? '送出' : '回傳' }}
+                    </a-tag>
+                  </td>
+                  <td class="ctrl-cell-action">
+                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action }}</a-tag>
+                  </td>
+                  <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
+                  <td class="ctrl-cell-state">
+                    <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
+                  </td>
+                </tr>
+                <!-- 展開按鈕 -->
+                <tr class="ctrl-expand-row">
+                  <td colspan="5">
+                    <a-spin v-if="ctrlLogExpandLoading" size="small" />
+                    <a-button v-else size="small" type="dashed" style="font-size:12px;color:#8c8c8c;width:100%;" @click="expandCtrlLog">
+                      ··· 點擊展開完整開獎過程 ···
+                    </a-button>
+                  </td>
+                </tr>
+                <tr v-for="(r, idx) in ctrlLogData.end_logs" :key="'e'+idx"
+                  :id="'ctrl-row-' + ((ctrlLogData.start_logs ? ctrlLogData.start_logs.length : 0) + idx)"
+                  :class="ctrlLogRowClass(r)">
+                  <td class="ctrl-cell-time">{{ r.datetime }}</td>
+                  <td class="ctrl-cell-dir">
+                    <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="margin:0;font-size:11px;">
+                      {{ r.log_direction === 'send' ? '送出' : '回傳' }}
+                    </a-tag>
+                  </td>
+                  <td class="ctrl-cell-action">
+                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action }}</a-tag>
+                  </td>
+                  <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
+                  <td class="ctrl-cell-state">
+                    <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
+                  </td>
+                </tr>
+                <tr v-if="(!ctrlLogData.start_logs || ctrlLogData.start_logs.length === 0) && (!ctrlLogData.end_logs || ctrlLogData.end_logs.length === 0)">
+                  <td colspan="5" style="text-align:center;color:#8c8c8c;padding:16px;">暫無控制日志</td>
+                </tr>
+              </template>
+              <!-- 完整模式 -->
+              <template v-else>
+                <tr v-for="(r, idx) in ctrlLogData.ctrl_logs" :key="idx"
+                  :id="'ctrl-row-' + idx" :class="ctrlLogRowClass(r)">
+                  <td class="ctrl-cell-time">{{ r.datetime }}</td>
+                  <td class="ctrl-cell-dir">
+                    <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="margin:0;font-size:11px;">
+                      {{ r.log_direction === 'send' ? '送出' : '回傳' }}
+                    </a-tag>
+                  </td>
+                  <td class="ctrl-cell-action">
+                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action }}</a-tag>
+                  </td>
+                  <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
+                  <td class="ctrl-cell-state">
+                    <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
+                  </td>
+                </tr>
+                <tr v-if="!ctrlLogData.ctrl_logs || ctrlLogData.ctrl_logs.length === 0">
+                  <td colspan="5" style="text-align:center;color:#8c8c8c;padding:16px;">暫無控制日志</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="ctrlLogData.time_range" style="margin-top:8px;font-size:11px;color:#8c8c8c;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span>開獎時段：<b>{{ ctrlLogData.time_range.start }}</b> ~ <b>{{ ctrlLogData.time_range.end }}</b></span>
+          <a-tag v-if="ctrlLogData.mode === 'preview'" color="default" style="font-size:10px;margin:0;">預覽模式：開始 + 結束各10筆</a-tag>
+          <a-tag v-else color="blue" style="font-size:10px;margin:0;">完整日志</a-tag>
+          <span v-if="ctrlLogTargetWin" style="color:#389e0d;font-weight:600;">🎯 目標得分 {{ ctrlLogTargetWin }}（綠色高亮）</span>
         </div>
       </div>
     </a-spin>
@@ -1155,11 +1178,26 @@ export default {
 .detail-sub-table td { font-size: 12px; padding: 6px 10px; }
 .detail-win-anchor:hover { text-decoration: underline; }
 
+/* 控制日志專用表格 */
+.ctrl-log-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.ctrl-log-table th,
+.ctrl-log-table td { border: 1px solid #d9d9d9; padding: 6px 8px; vertical-align: middle; white-space: normal; word-break: break-word; text-align: left; }
+.ctrl-log-table thead tr { background: #fafafa; font-weight: 600; color: #595959; }
+.ctrl-log-table tbody tr:hover { background: #f5f5f5; }
+
+/* 各欄 */
+.ctrl-cell-time   { white-space: nowrap; color: #595959; font-size: 11px; }
+.ctrl-cell-dir    { text-align: center; }
+.ctrl-cell-action { text-align: center; }
+.ctrl-cell-desc   { color: #595959; font-size: 11px; word-break: break-all; }
+.ctrl-cell-state  { }
+
 /* 控制日志行高亮 */
 .ctrl-row-match   { background: #f6ffed !important; border-left: 3px solid #52c41a !important; }
 .ctrl-row-special { background: #fff7e6 !important; border-left: 3px solid #fa8c16 !important; }
-.ctrl-expand-row  { background: #fafafa; }
-.ctrl-expand-row td { padding: 4px 8px !important; border-color: #e8e8e8 !important; }
+
+/* 展開行 */
+.ctrl-expand-row td { background: #f0f0f0; padding: 5px 8px !important; border-color: #e0e0e0 !important; }
 
 /* 機台狀態 tag */
 .state-tag        { display: inline-block; margin: 1px 2px; padding: 1px 5px; border-radius: 3px; font-size: 10px; background: #f5f5f5; color: #595959; }
