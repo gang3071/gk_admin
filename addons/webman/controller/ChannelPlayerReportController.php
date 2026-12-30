@@ -609,6 +609,7 @@ class ChannelPlayerReportController
         $welfareData     = $this->queryPlayerWelfareData($playerIds, $start, $end, $dateType);
         $couponData      = $this->queryPlayerCouponData($playerId, $start, $end, $dateType);
         $machineData     = $this->queryPlayerMachineData($playerIds, $start, $end, $dateType);
+        $steelBallCount  = $this->queryPlayerSteelBallCount($playerIds, $start, $end, $dateType);
 
         $eStart = $start;
         if (!$dateType && !empty($eStart)) {
@@ -623,7 +624,7 @@ class ChannelPlayerReportController
 
         return json(['code' => 200, 'data' => $this->buildPlayerReportData(
             $overviewData, $welfareData, $couponData, $machineData,
-            $electronicGame, $electronicLottery, $machineLottery
+            $electronicGame, $electronicLottery, $machineLottery, $steelBallCount
         )]);
     }
 
@@ -790,6 +791,26 @@ class ChannelPlayerReportController
         return (float)$query->sum('amount');
     }
 
+    private function queryPlayerSteelBallCount(array $playerIds, string $start, string $end, string $dateType = ''): array
+    {
+        $mlrTable  = plugin()->webman->config('database.machine_lottery_record_table');
+        $machTable = plugin()->webman->config('database.machine_table');
+
+        $query = Db::table("{$mlrTable} as mlr")
+            ->join("{$machTable} as m", 'mlr.machine_id', '=', 'm.id')
+            ->whereIn('mlr.player_id', $playerIds)
+            ->where('m.type', GameType::TYPE_STEEL_BALL)
+            ->selectRaw('COALESCE(m.cate_id, 0) AS cate_id, SUM(mlr.lottery_win) as total_balls')
+            ->groupBy('m.cate_id');
+        $this->applyPlayerTimeFilter($query, 'mlr.created_at', $dateType, $start, $end);
+
+        $result = [];
+        foreach ($query->get() as $row) {
+            $result[(int)$row->cate_id] = (float)$row->total_balls;
+        }
+        return $result;
+    }
+
     private function queryPlayerMachineLottery(array $playerIds, string $start, string $end, string $dateType = ''): array
     {
         $plrTable  = plugin()->webman->config('database.player_lottery_record_table') ?? 'player_lottery_record';
@@ -820,7 +841,8 @@ class ChannelPlayerReportController
         array $machineData,
         object $electronicGame,
         float $electronicLottery,
-        array $machineLottery
+        array $machineLottery,
+        array $steelBallCount = []
     ): array {
         $slot      = GameType::TYPE_SLOT;
         $steelBall = GameType::TYPE_STEEL_BALL;
@@ -873,7 +895,7 @@ class ChannelPlayerReportController
             $cLot     = $machineLottery[$steelBall][$cateId] ?? 0.0;
             $cCb      = $cateData['cashback_amount']          ?? 0.0;
             $cPCb     = $cateData['parent_cashback_amount']   ?? 0.0;
-            $cBallCnt = $cateData['score']                   ?? 0.0;
+            $cBallCnt = $steelBallCount[$cateId]             ?? 0.0;
             $cSub     = bcsub((string)$cUp, (string)$cDown, 2);
             $cProf    = bcsub(bcsub((string)$cSub, (string)$cLot, 2), bcadd((string)$cCb, (string)$cPCb, 2), 2);
             $steelCategories[] = [
