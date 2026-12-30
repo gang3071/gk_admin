@@ -616,6 +616,7 @@ class ChannelPlayerReportController
         }
 
         $mlrTable = plugin()->webman->config('database.machine_lottery_record_table');
+        $pglTable = plugin()->webman->config('database.player_game_log_table');
 
         // 1. 用 Machine Eloquent 取得符合條件的機台（name 是 accessor，不能直接 SELECT）
         $machineQuery = \addons\webman\model\Machine::where('type', GameType::TYPE_STEEL_BALL);
@@ -630,58 +631,100 @@ class ChannelPlayerReportController
             return json(['code' => 200, 'data' => ['lottery_records' => []]]);
         }
 
-        // 2. 查詢所有大賞明細，PHP 端按機台分組
+        // 2. 查詢大賞記錄（ASC，created_at = 開始，updated_at = 結束）
         $lotteryQuery = Db::table($mlrTable)
             ->where('player_id', $playerId)
-            ->whereIn('machine_id', $machineIds);
-
+            ->whereIn('machine_id', $machineIds)
+            ->selectRaw('id, machine_id, lottery_win, created_at, updated_at')
+            ->orderBy('created_at', 'asc');
         $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
+        $lotteryRows = $lotteryQuery->get()->toArray();
 
-        $allRows = $lotteryQuery
-            ->selectRaw('id, machine_id, lottery_win, draw_bet, use_turn, created_at, updated_at')
-            ->orderBy('created_at', 'desc')
-            ->get()->toArray();
+        // 3. 查詢上分（ACTION_OPEN）和下分（ACTION_DOWN），略過棄台（ACTION_LEAVE）
+        $pglQuery = Db::table($pglTable)
+            ->where('player_id', $playerId)
+            ->whereIn('machine_id', $machineIds)
+            ->whereIn('action', [PlayerGameLog::ACTION_OPEN, PlayerGameLog::ACTION_DOWN])
+            ->selectRaw('id, machine_id, action, game_amount, created_at')
+            ->orderBy('created_at', 'asc');
+        $this->applyPlayerTimeFilter($pglQuery, 'created_at', $dateType, $start, $end);
+        $pglRows = $pglQuery->get()->toArray();
 
-        // 按機台分組彙總
+        // 4. 按機台分組
         $grouped = [];
-        foreach ($allRows as $row) {
+
+        foreach ($lotteryRows as $row) {
             $mid = $row->machine_id;
             if (!isset($grouped[$mid])) {
-                $m = $machineMap->get($mid);
-                $grouped[$mid] = [
-                    'machine_id'        => $mid,
-                    'machine_name'      => $m ? $m->name : '',
-                    'machine_code'      => $m ? $m->code : '',
-                    'count'             => 0,
-                    'total_lottery_win' => 0.0,
-                    'total_draw_bet'    => 0.0,
-                    'first_at'          => null,
-                    'last_at'           => null,
-                    'details'           => [],
-                ];
+                $grouped[$mid] = $this->initMachineGroup($mid, $machineMap->get($mid));
             }
-            $grouped[$mid]['count']++;
+            $grouped[$mid]['lottery_count']++;
             $grouped[$mid]['total_lottery_win'] += (float)$row->lottery_win;
-            $grouped[$mid]['total_draw_bet']    += (float)$row->draw_bet;
-            $t = $row->created_at;
-            if (!$grouped[$mid]['last_at']) $grouped[$mid]['last_at'] = $t;   // 已 DESC 排序，第一條即最新
-            $grouped[$mid]['first_at'] = $t;                                   // 最後一條即最舊
-            $grouped[$mid]['details'][] = [
+            $grouped[$mid]['lottery_records'][] = [
+                'type'        => 'lottery',
                 'id'          => $row->id,
                 'lottery_win' => (float)$row->lottery_win,
-                'draw_bet'    => (float)$row->draw_bet,
-                'use_turn'    => (int)$row->use_turn,
-                'created_at'  => $row->created_at,
-                'updated_at'  => $row->updated_at,
+                'start_at'    => $row->created_at,
+                'end_at'      => $row->updated_at,
+                'sort_time'   => $row->created_at,
             ];
         }
 
+        foreach ($pglRows as $row) {
+            $mid = $row->machine_id;
+            if (!isset($grouped[$mid])) {
+                $grouped[$mid] = $this->initMachineGroup($mid, $machineMap->get($mid));
+            }
+            $amt = abs((float)$row->game_amount);
+            if ($row->action == PlayerGameLog::ACTION_OPEN) {
+                $grouped[$mid]['total_up'] += $amt;
+                if (!$grouped[$mid]['first_up_at']) $grouped[$mid]['first_up_at'] = $row->created_at;
+                $grouped[$mid]['up_records'][] = [
+                    'type'      => 'up',
+                    'id'        => $row->id,
+                    'amount'    => $amt,
+                    'sort_time' => $row->created_at,
+                    'created_at'=> $row->created_at,
+                ];
+            } elseif ($row->action == PlayerGameLog::ACTION_DOWN) {
+                $grouped[$mid]['total_down'] += $amt;
+                $grouped[$mid]['last_down_at'] = $row->created_at;
+                $grouped[$mid]['down_records'][] = [
+                    'type'      => 'down',
+                    'id'        => $row->id,
+                    'amount'    => $amt,
+                    'sort_time' => $row->created_at,
+                    'created_at'=> $row->created_at,
+                ];
+            }
+        }
+
+        // 5. 過濾空機台，依總珠數降冪排序
+        $grouped = array_filter($grouped, fn($g) => $g['lottery_count'] > 0 || $g['total_up'] > 0 || $g['total_down'] > 0);
         usort($grouped, fn($a, $b) => $b['total_lottery_win'] <=> $a['total_lottery_win']);
 
         return json([
             'code' => 200,
-            'data' => ['lottery_records' => array_values($grouped)],
+            'data' => ['lottery_records' => $grouped],
         ]);
+    }
+
+    private function initMachineGroup(int $mid, $m): array
+    {
+        return [
+            'machine_id'        => $mid,
+            'machine_name'      => $m ? $m->name : '',
+            'machine_code'      => $m ? $m->code : '',
+            'total_up'          => 0.0,
+            'total_down'        => 0.0,
+            'lottery_count'     => 0,
+            'total_lottery_win' => 0.0,
+            'first_up_at'       => null,
+            'last_down_at'      => null,
+            'up_records'        => [],
+            'lottery_records'   => [],
+            'down_records'      => [],
+        ];
     }
 
     /**
@@ -696,10 +739,15 @@ class ChannelPlayerReportController
         $endTime   = (string)Request::input('end_time', '');
         $mode      = Request::input('mode', 'preview') === 'full' ? 'full' : 'preview';
 
-        if (!$machineId || !$startTime) {
+        $dtPattern = '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/';
+        if (!$machineId || !$startTime || !preg_match($dtPattern, $startTime)) {
             return json(['code' => 400, 'msg' => '參數錯誤']);
         }
-        if (!$endTime) $endTime = $startTime;
+        if (!$endTime) {
+            $endTime = $startTime;
+        } elseif (!preg_match($dtPattern, $endTime)) {
+            return json(['code' => 400, 'msg' => '參數錯誤']);
+        }
 
         $hidden       = ['read_point', 'read_win_number', 'push', 'clear_log'];
         $result       = ['mode' => $mode, 'time_range' => ['start' => $startTime, 'end' => $endTime]];
@@ -710,40 +758,44 @@ class ChannelPlayerReportController
             return $r;
         };
 
-        try {
-            $cfg    = config('clickhouse');
-            $client = new \GuzzleHttp\Client();
-            $db     = $cfg['database'];
-            $cols   = 'datetime, source_type, log_direction, action, action_desc, machine_state';
-            $where  = "machine_id = {$machineId}
-                       AND datetime >= '{$startTime}.000'
-                       AND datetime <= '{$endTime}.999'";
-            $auth   = ['auth' => [$cfg['user'], $cfg['password']], 'timeout' => 15];
+        $cfg    = config('clickhouse');
+        $client = new \GuzzleHttp\Client();
+        $db     = $cfg['database'];
+        $cols   = 'datetime, source_type, log_direction, action, action_desc, machine_state';
+        $where  = "machine_id = {$machineId}
+                   AND datetime >= '{$startTime}.000'
+                   AND datetime <= '{$endTime}.999'";
+        $auth   = ['auth' => [$cfg['user'], $cfg['password']], 'timeout' => 15];
 
-            if ($mode === 'full') {
+        if ($mode === 'full') {
+            $result['ctrl_logs'] = [];
+            try {
                 $sql  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC LIMIT 500 FORMAT JSON";
                 $resp = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sql]));
                 $rows = json_decode($resp->getBody()->getContents(), true)['data'] ?? [];
                 $result['ctrl_logs'] = array_map($labelRow, array_values(array_filter($rows, $filterFn)));
-            } else {
-                // 開始：從 start_time 往後取前 20 筆，過濾後留 10 筆
-                $sqlS  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC  LIMIT 20 FORMAT JSON";
-                // 結束：從 end_time 往前取 20 筆，過濾後留尾 10 筆
-                $sqlE  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime DESC LIMIT 20 FORMAT JSON";
+            } catch (\Throwable $e) {}
+        } else {
+            $sqlS = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC  LIMIT 20 FORMAT JSON";
+            $sqlE = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime DESC LIMIT 20 FORMAT JSON";
+
+            // 開始段：失敗不影響結束段
+            $result['start_logs'] = [];
+            try {
                 $respS = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sqlS]));
-                $respE = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sqlE]));
                 $rowsS = json_decode($respS->getBody()->getContents(), true)['data'] ?? [];
-                $rowsE = array_reverse(json_decode($respE->getBody()->getContents(), true)['data'] ?? []);
                 $result['start_logs'] = array_map($labelRow, array_slice(array_values(array_filter($rowsS, $filterFn)), 0, 10));
-                $result['end_logs']   = array_map($labelRow, array_slice(array_values(array_filter($rowsE, $filterFn)), -10));
-            }
-        } catch (\Throwable $e) {
-            if ($mode === 'full') {
-                $result['ctrl_logs'] = [];
-            } else {
-                $result['start_logs'] = [];
-                $result['end_logs']   = [];
-            }
+            } catch (\Throwable $e) {}
+
+            // 結束段：去除已出現在 start_logs 中的相同時間戳，避免短開獎時重複顯示
+            $result['end_logs'] = [];
+            try {
+                $respE      = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sqlE]));
+                $rowsE      = array_reverse(json_decode($respE->getBody()->getContents(), true)['data'] ?? []);
+                $endSlice   = array_map($labelRow, array_slice(array_values(array_filter($rowsE, $filterFn)), -10));
+                $seenDt     = array_flip(array_column($result['start_logs'], 'datetime'));
+                $result['end_logs'] = array_values(array_filter($endSlice, fn($r) => !isset($seenDt[$r['datetime']])));
+            } catch (\Throwable $e) {}
         }
 
         return json(['code' => 200, 'data' => $result]);

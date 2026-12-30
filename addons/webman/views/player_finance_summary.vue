@@ -588,7 +588,7 @@
   <!-- 大賞記錄 Modal（按機台可展開） -->
   <a-modal
     v-model:visible="lotteryDetailVisible"
-    :title="lotteryDetailCateName + ' — 大賞記錄'"
+    :title="lotteryDetailCateName + ' — 遊戲記錄'"
     width="85%"
     :footer="null"
     destroy-on-close
@@ -601,10 +601,12 @@
               <th style="width:28px;"></th>
               <th>機台</th>
               <th>編號</th>
-              <th>次數</th>
+              <th>總上分</th>
+              <th>總下分</th>
+              <th>中獎次數</th>
               <th>總珠數</th>
-              <th>首次時間</th>
-              <th>末次時間</th>
+              <th>首次上分時間</th>
+              <th>最後下分時間</th>
             </tr>
           </thead>
           <tbody>
@@ -616,38 +618,59 @@
                 </td>
                 <td>{{ r.machine_name || '-' }}</td>
                 <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
-                <td>{{ r.count }}</td>
-                <td class="val-income" style="font-weight:700;">{{ r.total_lottery_win }}</td>
-                <td style="white-space:nowrap;font-size:12px;">{{ r.first_at }}</td>
-                <td style="white-space:nowrap;font-size:12px;">{{ r.last_at }}</td>
+                <td class="val-income">{{ fmtNum(r.total_up) }}</td>
+                <td class="val-expense">{{ fmtNum(r.total_down) }}</td>
+                <td>{{ r.lottery_count }}</td>
+                <td class="val-income" style="font-weight:700;">{{ fmtNum(r.total_lottery_win) }}</td>
+                <td style="white-space:nowrap;font-size:12px;">{{ r.first_up_at || '-' }}</td>
+                <td style="white-space:nowrap;font-size:12px;">{{ r.last_down_at || '-' }}</td>
               </tr>
-              <!-- 展開明細行 -->
+              <!-- 展開明細行：合併時間軸 -->
               <tr v-if="expandedMachines[r.machine_id]" class="detail-expand-row">
-                <td colspan="7" style="padding:0;">
-                  <table class="report-table detail-sub-table">
+                <td colspan="9" style="padding:0;">
+                  <table class="detail-sub-table timeline-table">
                     <thead>
                       <tr>
-                        <th>時間</th>
-                        <th>中獎珠數</th>
-                        <th>控制日志</th>
+                        <th style="width:160px;">時間</th>
+                        <th style="width:60px;">類型</th>
+                        <th style="width:90px;">金額/珠數</th>
+                        <th>備注</th>
+                        <th style="width:50px;">日志</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr v-for="d in r.details" :key="d.id">
-                        <td style="white-space:nowrap;font-size:12px;">{{ d.created_at }}</td>
+                      <tr v-for="ev in mergedTimeline(r)" :key="ev.uid"
+                          :class="'timeline-row-' + ev.type">
+                        <td style="white-space:nowrap;font-size:12px;">
+                          {{ ev.start_at || ev.created_at }}
+                          <span v-if="ev.type === 'lottery'" class="note-small">~ {{ ev.end_at }}</span>
+                        </td>
                         <td>
-                          <span class="val-income detail-win-anchor" style="font-weight:700;cursor:pointer;"
-                            :title="'點擊在控制日志中定位得分=' + d.lottery_win"
-                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at, d.updated_at, d.lottery_win)">
-                            {{ d.lottery_win }}
+                          <span :class="'timeline-tag timeline-tag-' + ev.type">
+                            {{ ev.type === 'up' ? '上分' : ev.type === 'down' ? '下分' : '中獎' }}
+                          </span>
+                        </td>
+                        <td :class="ev.type === 'down' ? 'val-expense' : 'val-income'">
+                          {{ ev.type === 'up' ? '+' : ev.type === 'down' ? '-' : '' }}{{ fmtNum(ev.amount || ev.lottery_win) }}
+                        </td>
+                        <td style="font-size:11px;color:#8c8c8c;">
+                          <span v-if="ev.type === 'lottery'"
+                            class="detail-win-anchor" style="cursor:pointer;"
+                            :title="'點擊在控制日志中定位得分=' + ev.lottery_win"
+                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, ev.start_at, ev.end_at, ev.lottery_win)">
+                            點擊定位控制日志
                           </span>
                         </td>
                         <td>
-                          <a-button size="small" type="link" style="padding:0;font-size:12px;"
-                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at, d.updated_at, d.lottery_win)">
+                          <a-button v-if="ev.type === 'lottery'" size="small" type="link"
+                            style="padding:0;font-size:12px;"
+                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, ev.start_at, ev.end_at, ev.lottery_win)">
                             日志
                           </a-button>
                         </td>
+                      </tr>
+                      <tr v-if="mergedTimeline(r).length === 0">
+                        <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無記錄</td>
                       </tr>
                     </tbody>
                   </table>
@@ -655,7 +678,7 @@
               </tr>
             </template>
             <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
-              <td colspan="7" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
+              <td colspan="9" style="text-align:center;color:#8c8c8c;padding:12px;">暫無遊戲記錄</td>
             </tr>
           </tbody>
         </table>
@@ -801,6 +824,7 @@ export default {
       lotteryDetailData:     null,
       lotteryDetailCateName: '',
       expandedMachines:      {},
+      _timelineCache:        {},
       ctrlLogVisible:       false,
       ctrlLogLoading:       false,
       ctrlLogExpandLoading: false,
@@ -964,6 +988,21 @@ export default {
         this.expandedMachines[machineId] = true;
       }
     },
+    mergedTimeline(r) {
+      if (!this._timelineCache) this._timelineCache = {};
+      if (this._timelineCache[r.machine_id]) return this._timelineCache[r.machine_id];
+      const rows = [];
+      (r.up_records || []).forEach(u => rows.push({ ...u, uid: 'u' + u.id }));
+      (r.down_records || []).forEach(d => rows.push({ ...d, uid: 'd' + d.id }));
+      (r.lottery_records || []).forEach(l => rows.push({ ...l, uid: 'l' + l.id }));
+      rows.sort((a, b) => {
+        const ta = a.sort_time || a.created_at || a.start_at || '';
+        const tb = b.sort_time || b.created_at || b.start_at || '';
+        return ta < tb ? -1 : ta > tb ? 1 : 0;
+      });
+      this._timelineCache[r.machine_id] = rows;
+      return rows;
+    },
     fmtActionDesc(desc) {
       if (!desc) return '-';
       // 先 escape HTML，再對 key=value 做高亮
@@ -1088,6 +1127,7 @@ export default {
       this.lotteryDetailLoading  = true;
       this.lotteryDetailData     = null;
       this.expandedMachines      = {};
+      this._timelineCache        = {};
 
       const payload = {
         player_id:  this.player_id,
@@ -1194,6 +1234,16 @@ export default {
 .detail-sub-table th { background: #f0f5ff !important; font-size: 12px; padding: 6px 10px; }
 .detail-sub-table td { font-size: 12px; padding: 6px 10px; }
 .detail-win-anchor:hover { text-decoration: underline; }
+
+/* 合併時間軸 */
+.timeline-table { table-layout: fixed; width: 100%; }
+.timeline-row-up     { background: #f6ffed; }
+.timeline-row-down   { background: #fff1f0; }
+.timeline-row-lottery{ background: #fff7e6; }
+.timeline-tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.timeline-tag-up      { background: #d9f7be; color: #237804; }
+.timeline-tag-down    { background: #ffa39e; color: #820014; }
+.timeline-tag-lottery { background: #ffd591; color: #874d00; }
 
 /* 控制日志專用表格 */
 .ctrl-log-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
