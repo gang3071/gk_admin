@@ -617,10 +617,8 @@ class ChannelPlayerReportController
 
         $mlrTable  = plugin()->webman->config('database.machine_lottery_record_table');
         $machTable = plugin()->webman->config('database.machine_table');
-        $molTable  = plugin()->webman->config('database.machine_operation_log_table');
-        $userTable = plugin()->webman->config('database.user_table');
 
-        // 1. 大賞記錄（machine_lottery_record JOIN machine）
+        // 1. 大賞記錄（只用 machine_lottery_record 確定存在的欄位）
         $lotteryQuery = Db::table("{$mlrTable} as mlr")
             ->join("{$machTable} as m", 'mlr.machine_id', '=', 'm.id')
             ->where('mlr.player_id', $playerId)
@@ -633,37 +631,92 @@ class ChannelPlayerReportController
         $this->applyPlayerTimeFilter($lotteryQuery, 'mlr.created_at', $dateType, $start, $end);
 
         $lotteryRecords = $lotteryQuery
-            ->selectRaw('mlr.id, mlr.machine_id, m.name as machine_name, m.code as machine_code, mlr.lottery_win, mlr.odds_x, mlr.odds_y, mlr.created_at')
+            ->selectRaw('mlr.id, mlr.machine_id, m.name as machine_name, m.code as machine_code, mlr.draw_bet, mlr.use_turn, mlr.created_at')
             ->orderBy('mlr.created_at', 'desc')
             ->limit(500)
             ->get()->toArray();
 
-        // 2. 機台控制日志（同機台、同時段）
-        $machineIds = array_unique(array_column($lotteryRecords, 'machine_id'));
-
-        $opLogs = [];
+        // 2. ClickHouse 機台控制日志（machine_ctrl）
+        $machineIds   = array_unique(array_column($lotteryRecords, 'machine_id'));
+        $machineCodes = [];
         if (!empty($machineIds)) {
-            $opQuery = Db::table("{$molTable} as mol")
-                ->leftJoin("{$machTable} as m", 'mol.machine_id', '=', 'm.id')
-                ->leftJoin("{$userTable} as u", 'mol.user_id', '=', 'u.id')
-                ->whereIn('mol.machine_id', $machineIds);
+            $machineCodes = Db::table($machTable)->whereIn('id', $machineIds)->pluck('code', 'id')->toArray();
+        }
 
-            $this->applyPlayerTimeFilter($opQuery, 'mol.created_at', $dateType, $start, $end);
+        [$chStart, $chEnd] = $this->resolveCtrlLogTimeRange($dateType, $start, $end);
 
-            $opLogs = $opQuery
-                ->selectRaw("mol.id, m.name as machine_name, m.code as machine_code, mol.action, mol.content, COALESCE(u.nickname, u.username, '') as admin_name, mol.created_at")
-                ->orderBy('mol.created_at', 'desc')
-                ->limit(1000)
-                ->get()->toArray();
+        $ctrlLogs = [];
+        if (!empty($machineIds) && $chStart && $chEnd) {
+            try {
+                $cfg    = config('clickhouse');
+                $client = new \GuzzleHttp\Client();
+                $ids    = implode(',', array_map('intval', $machineIds));
+
+                $sql = "SELECT machine_id, datetime, source_type, log_direction, action, action_desc, machine_state
+                        FROM {$cfg['database']}.machine_ctrl
+                        WHERE machine_id IN ({$ids})
+                          AND datetime >= '{$chStart}.000'
+                          AND datetime <= '{$chEnd}.999'
+                        ORDER BY datetime ASC
+                        LIMIT 2000
+                        FORMAT JSON";
+
+                $response = $client->post($cfg['endpoint'], [
+                    'auth'    => [$cfg['user'], $cfg['password']],
+                    'body'    => $sql,
+                    'timeout' => 15,
+                ]);
+
+                $rows = json_decode($response->getBody()->getContents(), true)['data'] ?? [];
+                $hidden = ['read_point', 'read_win_number', 'push', 'clear_log'];
+                foreach ($rows as $row) {
+                    if (in_array($row['action'] ?? '', $hidden)) continue;
+                    $row['machine_code'] = $machineCodes[$row['machine_id']] ?? '';
+                    $ctrlLogs[] = $row;
+                }
+            } catch (\Throwable $e) {
+                // ClickHouse 不可用時不中斷主流程
+            }
         }
 
         return json([
             'code' => 200,
             'data' => [
                 'lottery_records' => $lotteryRecords,
-                'operation_logs'  => $opLogs,
+                'ctrl_logs'       => $ctrlLogs,
             ],
         ]);
+    }
+
+    private function resolveCtrlLogTimeRange(string $dateType, string $start, string $end): array
+    {
+        if ($dateType) {
+            $today    = \Carbon\Carbon::today();
+            $today8am = $today->copy()->setTime(8, 0, 0);
+            $bd       = \Carbon\Carbon::now()->gte($today8am) ? $today : $today->copy()->subDay();
+            switch ((int)$dateType) {
+                case 1:
+                    $s = $bd->copy()->setTime(8, 0, 0);
+                    return [$s->format('Y-m-d H:i:s'), $s->copy()->addDay()->subSecond()->format('Y-m-d H:i:s')];
+                case 2:
+                    $s = $bd->copy()->subDay()->setTime(8, 0, 0);
+                    return [$s->format('Y-m-d H:i:s'), $s->copy()->addDay()->subSecond()->format('Y-m-d H:i:s')];
+                case 3:
+                    $s = $today->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->setTime(8, 0, 0);
+                    return [$s->format('Y-m-d H:i:s'), $s->copy()->addWeek()->subSecond()->format('Y-m-d H:i:s')];
+                case 4:
+                    $s = $today->copy()->subWeek()->startOfWeek(\Carbon\Carbon::MONDAY)->setTime(8, 0, 0);
+                    return [$s->format('Y-m-d H:i:s'), $today->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->setTime(8, 0, 0)->subSecond()->format('Y-m-d H:i:s')];
+                case 5:
+                    $s = $today->copy()->firstOfMonth()->setTime(8, 0, 0);
+                    return [$s->format('Y-m-d H:i:s'), $s->copy()->addMonth()->subSecond()->format('Y-m-d H:i:s')];
+                case 6:
+                    $s = $today->copy()->firstOfMonth()->subMonth()->setTime(8, 0, 0);
+                    return [$s->format('Y-m-d H:i:s'), $today->copy()->firstOfMonth()->setTime(8, 0, 0)->subSecond()->format('Y-m-d H:i:s')];
+            }
+            return ['', ''];
+        }
+        return [$start, $end];
     }
 
     /**

@@ -604,8 +604,8 @@
               <th>時間</th>
               <th>機台</th>
               <th>編號</th>
-              <th>中獎珠數</th>
-              <th>比值</th>
+              <th>中獎分</th>
+              <th>使用轉數</th>
             </tr>
           </thead>
           <tbody>
@@ -613,8 +613,8 @@
               <td style="white-space:nowrap;">{{ r.created_at }}</td>
               <td>{{ r.machine_name }}</td>
               <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
-              <td class="val-income" style="font-weight:700;">{{ r.lottery_win }}</td>
-              <td>{{ r.odds_x }}:{{ r.odds_y }}</td>
+              <td class="val-income" style="font-weight:700;">{{ r.draw_bet }}</td>
+              <td>{{ r.use_turn }}</td>
             </tr>
             <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
               <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
@@ -623,29 +623,31 @@
         </table>
 
         <!-- 機台控制日志 -->
-        <div class="lottery-detail-section-title">機台控制日志（machine_operation_log）</div>
+        <div class="lottery-detail-section-title">機台控制日志（machine_ctrl）</div>
         <table class="report-table">
           <thead>
             <tr>
               <th>時間</th>
-              <th>機台</th>
               <th>編號</th>
-              <th>操作</th>
-              <th>內容</th>
-              <th>管理員</th>
+              <th>方向</th>
+              <th>指令</th>
+              <th>說明</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in lotteryDetailData.operation_logs" :key="r.id">
-              <td style="white-space:nowrap;">{{ r.created_at }}</td>
-              <td>{{ r.machine_name }}</td>
+            <tr v-for="(r, idx) in lotteryDetailData.ctrl_logs" :key="idx">
+              <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
               <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
+              <td>
+                <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">
+                  {{ r.log_direction === 'send' ? '送出' : '回傳' }}
+                </a-tag>
+              </td>
               <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
-              <td style="font-size:11px;color:#595959;max-width:240px;word-break:break-all;">{{ fmtOpContent(r.content) }}</td>
-              <td>{{ r.admin_name || '-' }}</td>
+              <td style="font-size:11px;color:#595959;max-width:280px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
             </tr>
-            <tr v-if="!lotteryDetailData.operation_logs || lotteryDetailData.operation_logs.length === 0">
-              <td colspan="6" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
+            <tr v-if="!lotteryDetailData.ctrl_logs || lotteryDetailData.ctrl_logs.length === 0">
+              <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
             </tr>
           </tbody>
         </table>
