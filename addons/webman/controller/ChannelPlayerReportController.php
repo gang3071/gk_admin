@@ -630,36 +630,112 @@ class ChannelPlayerReportController
             return json(['code' => 200, 'data' => ['lottery_records' => []]]);
         }
 
-        // 2. 按機台彙總大賞記錄
+        // 2. 查詢所有大賞明細，PHP 端按機台分組
         $lotteryQuery = Db::table($mlrTable)
             ->where('player_id', $playerId)
             ->whereIn('machine_id', $machineIds);
 
         $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
 
-        $rows = $lotteryQuery
-            ->selectRaw('machine_id, COUNT(*) as count, SUM(lottery_win) as total_lottery_win, SUM(draw_bet) as total_draw_bet, MIN(created_at) as first_at, MAX(created_at) as last_at')
-            ->groupBy('machine_id')
-            ->orderByRaw('SUM(lottery_win) DESC')
+        $allRows = $lotteryQuery
+            ->selectRaw('id, machine_id, lottery_win, draw_bet, use_turn, created_at')
+            ->orderBy('created_at', 'desc')
             ->get()->toArray();
 
-        $lotteryRecords = array_map(function ($row) use ($machineMap) {
-            $m = $machineMap->get($row->machine_id);
-            return [
-                'machine_id'        => $row->machine_id,
-                'machine_name'      => $m ? $m->name : '',
-                'machine_code'      => $m ? $m->code : '',
-                'count'             => (int)$row->count,
-                'total_lottery_win' => (float)$row->total_lottery_win,
-                'total_draw_bet'    => (float)$row->total_draw_bet,
-                'first_at'          => $row->first_at,
-                'last_at'           => $row->last_at,
+        // 按機台分組彙總
+        $grouped = [];
+        foreach ($allRows as $row) {
+            $mid = $row->machine_id;
+            if (!isset($grouped[$mid])) {
+                $m = $machineMap->get($mid);
+                $grouped[$mid] = [
+                    'machine_id'        => $mid,
+                    'machine_name'      => $m ? $m->name : '',
+                    'machine_code'      => $m ? $m->code : '',
+                    'count'             => 0,
+                    'total_lottery_win' => 0.0,
+                    'total_draw_bet'    => 0.0,
+                    'first_at'          => null,
+                    'last_at'           => null,
+                    'details'           => [],
+                ];
+            }
+            $grouped[$mid]['count']++;
+            $grouped[$mid]['total_lottery_win'] += (float)$row->lottery_win;
+            $grouped[$mid]['total_draw_bet']    += (float)$row->draw_bet;
+            $t = $row->created_at;
+            if (!$grouped[$mid]['last_at']) $grouped[$mid]['last_at'] = $t;   // 已 DESC 排序，第一條即最新
+            $grouped[$mid]['first_at'] = $t;                                   // 最後一條即最舊
+            $grouped[$mid]['details'][] = [
+                'id'          => $row->id,
+                'lottery_win' => (float)$row->lottery_win,
+                'draw_bet'    => (float)$row->draw_bet,
+                'use_turn'    => (int)$row->use_turn,
+                'created_at'  => $row->created_at,
             ];
-        }, $rows);
+        }
+
+        usort($grouped, fn($a, $b) => $b['total_lottery_win'] <=> $a['total_lottery_win']);
 
         return json([
             'code' => 200,
-            'data' => ['lottery_records' => $lotteryRecords],
+            'data' => ['lottery_records' => array_values($grouped)],
+        ]);
+    }
+
+    /**
+     * 大賞記錄對應機台控制日志（±30分鐘，ClickHouse）
+     * @auth true
+     */
+    public function playerSteelBallCtrlLog(): Response
+    {
+        $machineId  = (int)Request::input('machine_id', 0);
+        $recordTime = (string)Request::input('record_time', '');
+
+        if (!$machineId || !$recordTime) {
+            return json(['code' => 400, 'msg' => '參數錯誤']);
+        }
+
+        $center  = \Carbon\Carbon::parse($recordTime);
+        $chStart = $center->copy()->subMinutes(30)->format('Y-m-d H:i:s');
+        $chEnd   = $center->copy()->addMinutes(30)->format('Y-m-d H:i:s');
+
+        $ctrlLogs = [];
+        try {
+            $cfg    = config('clickhouse');
+            $client = new \GuzzleHttp\Client();
+
+            $sql = "SELECT datetime, source_type, log_direction, action, action_desc, machine_state
+                    FROM {$cfg['database']}.machine_ctrl
+                    WHERE machine_id = {$machineId}
+                      AND datetime >= '{$chStart}.000'
+                      AND datetime <= '{$chEnd}.999'
+                    ORDER BY datetime ASC
+                    LIMIT 500
+                    FORMAT JSON";
+
+            $response = $client->post($cfg['endpoint'], [
+                'auth'    => [$cfg['user'], $cfg['password']],
+                'body'    => $sql,
+                'timeout' => 15,
+            ]);
+
+            $rows   = json_decode($response->getBody()->getContents(), true)['data'] ?? [];
+            $hidden = ['read_point', 'read_win_number', 'push', 'clear_log'];
+            foreach ($rows as $row) {
+                if (in_array($row['action'] ?? '', $hidden)) continue;
+                $ctrlLogs[] = $row;
+            }
+        } catch (\Throwable $e) {
+            // ClickHouse 不可用時返回空列表
+        }
+
+        return json([
+            'code' => 200,
+            'data' => [
+                'ctrl_logs'  => $ctrlLogs,
+                'time_range' => ['start' => $chStart, 'end' => $chEnd],
+            ],
         ]);
     }
 

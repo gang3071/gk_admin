@@ -585,46 +585,122 @@
     </div><!-- /pfs-main -->
   </div><!-- /pfs-wrap -->
 
-  <!-- 大賞記錄 + 機台控制日志 Modal -->
+  <!-- 大賞記錄 Modal（按機台可展開） -->
   <a-modal
     v-model:visible="lotteryDetailVisible"
     :title="lotteryDetailCateName + ' — 大賞記錄'"
-    width="80%"
+    width="85%"
     :footer="null"
     destroy-on-close
   >
     <a-spin :spinning="lotteryDetailLoading">
       <div v-if="lotteryDetailData">
-
-        <!-- 大賞記錄（按機台彙總） -->
         <table class="report-table">
           <thead>
             <tr>
+              <th style="width:28px;"></th>
               <th>機台</th>
               <th>編號</th>
-              <th>中獎次數</th>
-              <th>總中獎珠數</th>
+              <th>次數</th>
+              <th>總珠數</th>
               <th>總中獎分</th>
               <th>首次時間</th>
               <th>末次時間</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in lotteryDetailData.lottery_records" :key="r.machine_id">
-              <td>{{ r.machine_name || '-' }}</td>
-              <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
-              <td>{{ r.count }}</td>
-              <td class="val-income" style="font-weight:700;">{{ r.total_lottery_win }}</td>
-              <td>{{ r.total_draw_bet }}</td>
-              <td style="white-space:nowrap;font-size:12px;">{{ r.first_at }}</td>
-              <td style="white-space:nowrap;font-size:12px;">{{ r.last_at }}</td>
-            </tr>
+            <template v-for="r in lotteryDetailData.lottery_records" :key="r.machine_id">
+              <!-- 機台彙總行 -->
+              <tr class="machine-summary-row" @click="toggleMachine(r.machine_id)">
+                <td style="text-align:center;color:#1677ff;font-size:12px;">
+                  {{ expandedMachines[r.machine_id] ? '▼' : '▶' }}
+                </td>
+                <td>{{ r.machine_name || '-' }}</td>
+                <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
+                <td>{{ r.count }}</td>
+                <td class="val-income" style="font-weight:700;">{{ r.total_lottery_win }}</td>
+                <td>{{ r.total_draw_bet }}</td>
+                <td style="white-space:nowrap;font-size:12px;">{{ r.first_at }}</td>
+                <td style="white-space:nowrap;font-size:12px;">{{ r.last_at }}</td>
+              </tr>
+              <!-- 展開明細行 -->
+              <tr v-if="expandedMachines[r.machine_id]" class="detail-expand-row">
+                <td colspan="8" style="padding:0;">
+                  <table class="report-table detail-sub-table">
+                    <thead>
+                      <tr>
+                        <th>時間</th>
+                        <th>中獎珠數</th>
+                        <th>中獎分</th>
+                        <th>使用轉數</th>
+                        <th>控制日志</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="d in r.details" :key="d.id">
+                        <td style="white-space:nowrap;font-size:12px;">{{ d.created_at }}</td>
+                        <td class="val-income" style="font-weight:700;">{{ d.lottery_win }}</td>
+                        <td>{{ d.draw_bet }}</td>
+                        <td>{{ d.use_turn }}</td>
+                        <td>
+                          <a-button size="small" type="link" style="padding:0;font-size:12px;"
+                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at)">
+                            日志
+                          </a-button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            </template>
             <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
-              <td colspan="7" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
+              <td colspan="8" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
             </tr>
           </tbody>
         </table>
+      </div>
+    </a-spin>
+  </a-modal>
 
+  <!-- 控制日志 Modal -->
+  <a-modal
+    v-model:visible="ctrlLogVisible"
+    :title="ctrlLogTitle"
+    width="80%"
+    :footer="null"
+    destroy-on-close
+  >
+    <a-spin :spinning="ctrlLogLoading">
+      <div v-if="ctrlLogData">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>時間</th>
+              <th>方向</th>
+              <th>指令</th>
+              <th>說明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(r, idx) in ctrlLogData.ctrl_logs" :key="idx">
+              <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
+              <td>
+                <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">
+                  {{ r.log_direction === 'send' ? '送出' : '回傳' }}
+                </a-tag>
+              </td>
+              <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
+              <td style="font-size:11px;color:#595959;max-width:280px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
+            </tr>
+            <tr v-if="!ctrlLogData.ctrl_logs || ctrlLogData.ctrl_logs.length === 0">
+              <td colspan="4" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-if="ctrlLogData.time_range" style="margin-top:8px;font-size:11px;color:#8c8c8c;">
+          查詢時段：{{ ctrlLogData.time_range.start }} ~ {{ ctrlLogData.time_range.end }}（±30 分鐘）
+        </div>
       </div>
     </a-spin>
   </a-modal>
@@ -650,10 +726,15 @@ export default {
       reportData:  null,
       reportMeta:  null,
       activeDescId: null,
-      lotteryDetailVisible: false,
-      lotteryDetailLoading: false,
-      lotteryDetailData:    null,
+      lotteryDetailVisible:  false,
+      lotteryDetailLoading:  false,
+      lotteryDetailData:     null,
       lotteryDetailCateName: '',
+      expandedMachines:      {},
+      ctrlLogVisible:  false,
+      ctrlLogLoading:  false,
+      ctrlLogData:     null,
+      ctrlLogTitle:    '',
     };
   },
   computed: {
@@ -662,6 +743,9 @@ export default {
     },
     lotteryDetailUrl() {
       return this.search_url.replace('playerFinanceSearch', 'playerSteelBallLotteryDetail');
+    },
+    ctrlLogUrl() {
+      return this.search_url.replace('playerFinanceSearch', 'playerSteelBallCtrlLog');
     },
     slotTotal() {
       if (!this.reportData?.slot?.length) return null;
@@ -798,11 +882,40 @@ export default {
       } catch (_) {}
       return content;
     },
+    toggleMachine(machineId) {
+      if (this.expandedMachines[machineId]) {
+        delete this.expandedMachines[machineId];
+      } else {
+        this.expandedMachines[machineId] = true;
+      }
+    },
+    showCtrlLog(machineId, machineCode, recordTime) {
+      this.ctrlLogTitle   = `機台 ${machineCode || machineId} — 大賞 ${recordTime} ±30 分鐘 控制日志`;
+      this.ctrlLogVisible = true;
+      this.ctrlLogLoading = true;
+      this.ctrlLogData    = null;
+      this.$request({
+        url:    this.ctrlLogUrl,
+        method: 'post',
+        data:   { machine_id: machineId, record_time: recordTime },
+      }).then(res => {
+        this.ctrlLogLoading = false;
+        if (res.code === 200) {
+          this.ctrlLogData = res.data;
+        } else {
+          this.$message.error(res.msg || '查詢失敗');
+        }
+      }).catch(() => {
+        this.ctrlLogLoading = false;
+        this.$message.error('查詢失敗，請稍後重試');
+      });
+    },
     showLotteryDetail(cateId, cateName) {
       this.lotteryDetailCateName = cateName;
       this.lotteryDetailVisible  = true;
       this.lotteryDetailLoading  = true;
       this.lotteryDetailData     = null;
+      this.expandedMachines      = {};
 
       const payload = {
         player_id:  this.player_id,
@@ -900,6 +1013,14 @@ export default {
 /* 合計列 */
 .total-row       { background: #f0f5ff; font-weight: 700; }
 .total-label     { color: #1677ff !important; }
+
+/* 大賞可展開行 */
+.machine-summary-row { cursor: pointer; }
+.machine-summary-row:hover { background: #e6f4ff !important; }
+.detail-expand-row { background: #fafafa; }
+.detail-sub-table { margin: 0; border: none; }
+.detail-sub-table th { background: #f0f5ff !important; font-size: 12px; padding: 6px 10px; }
+.detail-sub-table td { font-size: 12px; padding: 6px 10px; }
 
 /* 可點擊鏈接 */
 .val-link { color: #1677ff; cursor: pointer; text-decoration: underline; font-weight: 600; }
