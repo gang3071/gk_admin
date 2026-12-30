@@ -202,7 +202,7 @@
                   </tr>
                   <tr>
                     <td class="item-label th-link" @click="scrollToDesc('desc-slot-press-profit')">押得總盈虧</td>
-                    <td :class="profitClass(-reportData.slot.press_score_profit)">{{ fmtNumSign(-reportData.slot.press_score_profit) }}</td>
+                    <td :class="profitClass(reportData.slot.press_score_profit)">{{ fmtNumSign(reportData.slot.press_score_profit) }}</td>
                   </tr>
                   <tr>
                     <td class="item-label th-link" @click="scrollToDesc('desc-slot-press-rtp')">押得RTP</td>
@@ -560,7 +560,7 @@ export default {
     fmtExpense(val) {
       const n = Number(val) || 0;
       if (n === 0) return '0.00';
-      return '-' + this.truncateDecimals(n, 2).toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return '-' + this.truncateDecimals(Math.abs(n), 2).toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
     fmtNumSign(val) {
       const n = Number(val) || 0;

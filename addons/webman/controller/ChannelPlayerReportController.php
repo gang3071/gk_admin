@@ -163,7 +163,20 @@ class ChannelPlayerReportController
             SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_RECHARGE . " and player_delivery_record.source in ('self_recharge','gb_recharge') THEN player_delivery_record.amount ELSE 0 END) AS self_recharge_total,
             SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_RECHARGE . " and player_delivery_record.source = 'artificial_recharge' THEN player_delivery_record.amount ELSE 0 END) AS artificial_recharge_total,
             SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " and player_delivery_record.source in ('channel_withdrawal', 'gb_withdrawal') and player_delivery_record.withdraw_status = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN -player_delivery_record.amount ELSE 0 END) AS channel_withdrawal_total,
-            SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " and player_delivery_record.source = 'artificial_withdrawal' and player_delivery_record.withdraw_status = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN -player_delivery_record.amount ELSE 0 END) AS artificial_withdrawal_total
+            SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " and player_delivery_record.source = 'artificial_withdrawal' and player_delivery_record.withdraw_status = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN -player_delivery_record.amount ELSE 0 END) AS artificial_withdrawal_total,
+
+            -- 衍生欄位（移入 SQL 以支援 ORDER BY 排序）
+            (
+                SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_MACHINE_DOWN . " THEN player_delivery_record.amount ELSE 0 END) -
+                SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_MACHINE_UP . " THEN player_delivery_record.amount ELSE 0 END) -
+                SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_LOTTERY . " THEN player_delivery_record.amount ELSE 0 END) -
+                SUM(CASE WHEN player_delivery_record.type IN (" . PlayerDeliveryRecord::TYPE_ACTIVITY_BONUS . "," . PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD . "," . PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD . ") THEN player_delivery_record.amount ELSE 0 END)
+            ) AS winn_los_total,
+            (
+                SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_RECHARGE . " THEN player_delivery_record.amount ELSE 0 END) +
+                SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_MACHINE . " THEN player_delivery_record.amount ELSE 0 END) +
+                SUM(CASE WHEN player_delivery_record.type = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " and player_delivery_record.withdraw_status = " . PlayerWithdrawRecord::STATUS_SUCCESS . " THEN -player_delivery_record.amount ELSE 0 END)
+            ) AS total_amount
         ");
         $list = $baseQuery->with([
             'recommend_promoter.player',
@@ -199,24 +212,6 @@ class ChannelPlayerReportController
 
         $total = $totalQuery ?? 0;
 
-        // ⚡ 性能优化：在 PHP 中计算衍生字段，避免 SQL 中重复计算
-        // 原逻辑：SELECT 中计算 winn_los_total 和 total_amount（重复计算 machine_down_total 等）
-        // 优化后：在 PHP 中计算（更高效，逻辑更清晰）
-        foreach ($list as &$player) {
-            // 机台盈利 = 机台下分 - 机台上分 - 彩金 - 活动奖励
-            $player['winn_los_total'] =
-                $player['machine_down_total'] -
-                $player['machine_up_total'] -
-                $player['lottery_total'] -
-                $player['activity_total'];
-
-            // 总计金额 = 充值 + 投钞 + 提现
-            $player['total_amount'] =
-                $player['recharge_total'] +
-                $player['machine_chip_total'] +
-                $player['withdrawal_total'];
-        }
-        unset($player); // 释放引用
         return Grid::create($list, function (Grid $grid) use ($total, $list, $playGameRecord, $exAdminFilter) {
             $grid->bordered(true);
             $grid->autoHeight();
@@ -651,7 +646,6 @@ class ChannelPlayerReportController
 
         $issueQuery = TicketRecord::query()
             ->where('player_id', $playerId)
-            ->where('player_id', '>', 0)
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_RECHARGE . " AND `status` IN (" . TicketRecord::STATUS_NORMAL . "," . TicketRecord::STATUS_BACKEND_USED . "," . TicketRecord::STATUS_MACHINE_USED . ") THEN `score` ELSE 0 END), 0) AS ticket_open_score_amount,
                 COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_WITHDRAW . " AND `status` IN (" . TicketRecord::STATUS_SPLIT . "," . TicketRecord::STATUS_MERGED . ") THEN `score` ELSE 0 END), 0) AS split_merged_amount
@@ -661,9 +655,8 @@ class ChannelPlayerReportController
 
         $redeemQuery = TicketRecord::query()
             ->where('player_id', $playerId)
-            ->where('player_id', '>', 0)
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN `status` = " . TicketRecord::STATUS_BACKEND_USED . " THEN `score` ELSE 0 END), 0) AS redeem_amount,
+                COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_WITHDRAW . " AND `status` = " . TicketRecord::STATUS_BACKEND_USED . " THEN `score` ELSE 0 END), 0) AS redeem_amount,
                 COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_WITHDRAW . " AND `status` = " . TicketRecord::STATUS_MACHINE_USED . " THEN `score` ELSE 0 END), 0) AS redeem_machine_amount
             ");
         $this->applyPlayerTimeFilter($redeemQuery, 'scanned_at', $dateType, $start, $end);
@@ -721,7 +714,6 @@ class ChannelPlayerReportController
     {
         $query = TicketRecord::query()
             ->where('player_id', $playerId)
-            ->where('player_id', '>', 0)
             ->whereIn('ticket_type', [TicketRecord::TYPE_EXPERIENCE, TicketRecord::TYPE_WELFARE])
             ->where('status', '!=', TicketRecord::STATUS_DISABLED)
             ->selectRaw('ticket_type, SUM(score) as total')
@@ -860,7 +852,7 @@ class ChannelPlayerReportController
         );
         $slotPressureVal = $slotPressure['pressure'] ?? 0.0;
         $slotScoreVal    = $slotPressure['score']    ?? 0.0;
-        $slotPressProfit = bcsub((string)$slotPressureVal, (string)$slotScoreVal, 2);
+        $slotPressProfit = bcsub((string)$slotScoreVal, (string)$slotPressureVal, 2);
 
         // 鋼珠
         $steelUp             = $machineData[$steelBall][$upType]                     ?? 0.0;
