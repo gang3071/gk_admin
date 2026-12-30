@@ -406,9 +406,9 @@ class PlayerReportController
                             ->icon(Icon::create('UnorderedListOutlined'))
                             ->type('primary')
                             ->size('small')
-                            ->modal('ex-admin/addons-webman-controller-ChannelPlayerController/playerRecord', [
-                                ['id' => $data['id']],
-                            ])->width('70%')->title(admin_trans('player.fields.uuid') . ': ' . $data['uuid'])
+                            ->modal([$this, 'playerFinanceDetail'], ['player_id' => $data['id']])
+                            ->width('90%')
+                            ->title(admin_trans('player.fields.uuid') . ': ' . $data['uuid'])
                     ]);
                 });
                 $grid->filter(function (Filter $filter) {
@@ -542,5 +542,37 @@ class PlayerReportController
                 ], ['id' => $data->id])->width('70%')->title($data->name . ' ' . $data->uuid);
             });
         })->bordered();
+    }
+
+    /**
+     * 玩家財務詳細報表（彈窗 Vue 頁面）
+     * @auth true
+     */
+    public function playerFinanceDetail(int $player_id = 0): mixed
+    {
+        $player = Player::withTrashed()->find($player_id);
+        if (!$player) {
+            return admin_view(plugin()->webman->getPath() . '/views/player_finance_summary.vue')
+                ->attrs(['player_id' => 0, 'player_uuid' => '', 'player_phone' => '', 'player_name' => '',
+                    'search_url' => '', 'date_types' => []]);
+        }
+
+        return admin_view(plugin()->webman->getPath() . '/views/player_finance_summary.vue')
+            ->attr('ex_admin_title', '玩家財務詳細報表')
+            ->attrs([
+                'player_id'    => (int)$player_id,
+                'player_uuid'  => $player->uuid ?? '',
+                'player_phone' => $player->phone ?? '',
+                'player_name'  => $player->name ?? '',
+                'search_url'   => 'ex-admin/addons-webman-controller-ChannelPlayerReportController/playerFinanceSearch',
+                'date_types'   => [
+                    ['value' => 1, 'label' => admin_trans('machine_report.date_type.1')],
+                    ['value' => 2, 'label' => admin_trans('machine_report.date_type.2')],
+                    ['value' => 3, 'label' => admin_trans('machine_report.date_type.3')],
+                    ['value' => 4, 'label' => admin_trans('machine_report.date_type.4')],
+                    ['value' => 5, 'label' => admin_trans('machine_report.date_type.5')],
+                    ['value' => 6, 'label' => admin_trans('machine_report.date_type.6')],
+                ],
+            ]);
     }
 }
