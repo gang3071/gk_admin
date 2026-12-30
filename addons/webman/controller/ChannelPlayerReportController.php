@@ -638,7 +638,7 @@ class ChannelPlayerReportController
         $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
 
         $allRows = $lotteryQuery
-            ->selectRaw('id, machine_id, lottery_win, draw_bet, use_turn, created_at')
+            ->selectRaw('id, machine_id, lottery_win, draw_bet, use_turn, created_at, updated_at')
             ->orderBy('created_at', 'desc')
             ->get()->toArray();
 
@@ -672,6 +672,7 @@ class ChannelPlayerReportController
                 'draw_bet'    => (float)$row->draw_bet,
                 'use_turn'    => (int)$row->use_turn,
                 'created_at'  => $row->created_at,
+                'updated_at'  => $row->updated_at,
             ];
         }
 
@@ -684,59 +685,63 @@ class ChannelPlayerReportController
     }
 
     /**
-     * 大賞記錄對應機台控制日志（±30分鐘，ClickHouse）
+     * 大賞記錄對應機台控制日志（開獎時段，ClickHouse）
+     * mode=preview：開始前10筆 + 結束後10筆；mode=full：完整日志
      * @auth true
      */
     public function playerSteelBallCtrlLog(): Response
     {
-        $machineId  = (int)Request::input('machine_id', 0);
-        $recordTime = (string)Request::input('record_time', '');
+        $machineId = (int)Request::input('machine_id', 0);
+        $startTime = (string)Request::input('start_time', '');
+        $endTime   = (string)Request::input('end_time', '');
+        $mode      = Request::input('mode', 'preview') === 'full' ? 'full' : 'preview';
 
-        if (!$machineId || !$recordTime) {
+        if (!$machineId || !$startTime) {
             return json(['code' => 400, 'msg' => '參數錯誤']);
         }
+        if (!$endTime) $endTime = $startTime;
 
-        $center  = \Carbon\Carbon::parse($recordTime);
-        $chStart = $center->copy()->subMinutes(30)->format('Y-m-d H:i:s');
-        $chEnd   = $center->copy()->addMinutes(30)->format('Y-m-d H:i:s');
+        $hidden   = ['read_point', 'read_win_number', 'push', 'clear_log'];
+        $result   = ['mode' => $mode, 'time_range' => ['start' => $startTime, 'end' => $endTime]];
+        $filterFn = fn($r) => !in_array($r['action'] ?? '', $hidden);
 
-        $ctrlLogs = [];
         try {
             $cfg    = config('clickhouse');
             $client = new \GuzzleHttp\Client();
+            $db     = $cfg['database'];
+            $cols   = 'datetime, source_type, log_direction, action, action_desc, machine_state';
+            $where  = "machine_id = {$machineId}
+                       AND datetime >= '{$startTime}.000'
+                       AND datetime <= '{$endTime}.999'";
+            $auth   = ['auth' => [$cfg['user'], $cfg['password']], 'timeout' => 15];
 
-            $sql = "SELECT datetime, source_type, log_direction, action, action_desc, machine_state
-                    FROM {$cfg['database']}.machine_ctrl
-                    WHERE machine_id = {$machineId}
-                      AND datetime >= '{$chStart}.000'
-                      AND datetime <= '{$chEnd}.999'
-                    ORDER BY datetime ASC
-                    LIMIT 500
-                    FORMAT JSON";
-
-            $response = $client->post($cfg['endpoint'], [
-                'auth'    => [$cfg['user'], $cfg['password']],
-                'body'    => $sql,
-                'timeout' => 15,
-            ]);
-
-            $rows   = json_decode($response->getBody()->getContents(), true)['data'] ?? [];
-            $hidden = ['read_point', 'read_win_number', 'push', 'clear_log'];
-            foreach ($rows as $row) {
-                if (in_array($row['action'] ?? '', $hidden)) continue;
-                $ctrlLogs[] = $row;
+            if ($mode === 'full') {
+                $sql  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC LIMIT 500 FORMAT JSON";
+                $resp = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sql]));
+                $rows = json_decode($resp->getBody()->getContents(), true)['data'] ?? [];
+                $result['ctrl_logs'] = array_values(array_filter($rows, $filterFn));
+            } else {
+                // 開始：從 start_time 往後取前 20 筆，過濾後留 10 筆
+                $sqlS  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC  LIMIT 20 FORMAT JSON";
+                // 結束：從 end_time 往前取 20 筆，過濾後留尾 10 筆
+                $sqlE  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime DESC LIMIT 20 FORMAT JSON";
+                $respS = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sqlS]));
+                $respE = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sqlE]));
+                $rowsS = json_decode($respS->getBody()->getContents(), true)['data'] ?? [];
+                $rowsE = array_reverse(json_decode($respE->getBody()->getContents(), true)['data'] ?? []);
+                $result['start_logs'] = array_slice(array_values(array_filter($rowsS, $filterFn)), 0, 10);
+                $result['end_logs']   = array_slice(array_values(array_filter($rowsE, $filterFn)), -10);
             }
         } catch (\Throwable $e) {
-            // ClickHouse 不可用時返回空列表
+            if ($mode === 'full') {
+                $result['ctrl_logs'] = [];
+            } else {
+                $result['start_logs'] = [];
+                $result['end_logs']   = [];
+            }
         }
 
-        return json([
-            'code' => 200,
-            'data' => [
-                'ctrl_logs'  => $ctrlLogs,
-                'time_range' => ['start' => $chStart, 'end' => $chEnd],
-            ],
-        ]);
+        return json(['code' => 200, 'data' => $result]);
     }
 
     private function resolveCtrlLogTimeRange(string $dateType, string $start, string $end): array

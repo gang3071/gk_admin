@@ -638,13 +638,13 @@
                         <td>
                           <span class="val-income detail-win-anchor" style="font-weight:700;cursor:pointer;"
                             :title="'點擊在控制日志中定位得分=' + d.lottery_win"
-                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at, d.lottery_win)">
+                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at, d.updated_at, d.lottery_win)">
                             {{ d.lottery_win }}
                           </span>
                         </td>
                         <td>
                           <a-button size="small" type="link" style="padding:0;font-size:12px;"
-                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at, d.lottery_win)">
+                            @click.stop="showCtrlLog(r.machine_id, r.machine_code, d.created_at, d.updated_at, d.lottery_win)">
                             日志
                           </a-button>
                         </td>
@@ -684,31 +684,66 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(r, idx) in ctrlLogData.ctrl_logs" :key="idx"
-              :id="'ctrl-row-' + idx"
-              :class="ctrlLogRowClass(r)">
-              <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
-              <td>
-                <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">
-                  {{ r.log_direction === 'send' ? '送出' : '回傳' }}
-                </a-tag>
-              </td>
-              <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
-              <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
-              <td style="font-size:11px;max-width:200px;">
-                <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk"
-                  class="state-tag" :class="stateTagClass(sk, sv)">
-                  {{ sk }}={{ sv }}
-                </span>
-              </td>
-            </tr>
-            <tr v-if="!ctrlLogData.ctrl_logs || ctrlLogData.ctrl_logs.length === 0">
-              <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
-            </tr>
+            <!-- 預覽模式：開始10筆 + "..." + 結束10筆 -->
+            <template v-if="ctrlLogData.mode === 'preview'">
+              <tr v-for="(r, idx) in ctrlLogData.start_logs" :key="'s'+idx"
+                :id="'ctrl-row-' + idx"
+                :class="ctrlLogRowClass(r)">
+                <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
+                <td><a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">{{ r.log_direction === 'send' ? '送出' : '回傳' }}</a-tag></td>
+                <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
+                <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
+                <td style="font-size:11px;max-width:200px;">
+                  <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
+                </td>
+              </tr>
+              <!-- 展開按鈕 -->
+              <tr class="ctrl-expand-row">
+                <td colspan="5" style="text-align:center;padding:6px;">
+                  <a-spin v-if="ctrlLogExpandLoading" size="small" />
+                  <a-button v-else size="small" type="dashed" style="font-size:12px;color:#8c8c8c;" @click="expandCtrlLog">
+                    ··· 點擊展開完整開獎過程 ···
+                  </a-button>
+                </td>
+              </tr>
+              <tr v-for="(r, idx) in ctrlLogData.end_logs" :key="'e'+idx"
+                :id="'ctrl-row-' + ((ctrlLogData.start_logs ? ctrlLogData.start_logs.length : 0) + idx)"
+                :class="ctrlLogRowClass(r)">
+                <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
+                <td><a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">{{ r.log_direction === 'send' ? '送出' : '回傳' }}</a-tag></td>
+                <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
+                <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
+                <td style="font-size:11px;max-width:200px;">
+                  <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
+                </td>
+              </tr>
+              <tr v-if="(!ctrlLogData.start_logs || ctrlLogData.start_logs.length === 0) && (!ctrlLogData.end_logs || ctrlLogData.end_logs.length === 0)">
+                <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
+              </tr>
+            </template>
+            <!-- 完整模式 -->
+            <template v-else>
+              <tr v-for="(r, idx) in ctrlLogData.ctrl_logs" :key="idx"
+                :id="'ctrl-row-' + idx"
+                :class="ctrlLogRowClass(r)">
+                <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
+                <td><a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">{{ r.log_direction === 'send' ? '送出' : '回傳' }}</a-tag></td>
+                <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
+                <td style="font-size:11px;color:#595959;max-width:200px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
+                <td style="font-size:11px;max-width:200px;">
+                  <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
+                </td>
+              </tr>
+              <tr v-if="!ctrlLogData.ctrl_logs || ctrlLogData.ctrl_logs.length === 0">
+                <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
+              </tr>
+            </template>
           </tbody>
         </table>
         <div v-if="ctrlLogData.time_range" style="margin-top:8px;font-size:11px;color:#8c8c8c;">
-          查詢時段：{{ ctrlLogData.time_range.start }} ~ {{ ctrlLogData.time_range.end }}（±30 分鐘）
+          開獎時段：{{ ctrlLogData.time_range.start }} ~ {{ ctrlLogData.time_range.end }}
+          <span v-if="ctrlLogData.mode === 'preview'" style="margin-left:6px;">（預覽：開始10筆 + 結束10筆）</span>
+          <span v-else style="margin-left:6px;">（完整日志）</span>
           <span v-if="ctrlLogTargetWin" style="margin-left:12px;">
             🎯 目標得分：<b>{{ ctrlLogTargetWin }}</b>（綠色高亮行）
           </span>
@@ -743,11 +778,15 @@ export default {
       lotteryDetailData:     null,
       lotteryDetailCateName: '',
       expandedMachines:      {},
-      ctrlLogVisible:   false,
-      ctrlLogLoading:   false,
-      ctrlLogData:      null,
-      ctrlLogTitle:     '',
-      ctrlLogTargetWin: 0,
+      ctrlLogVisible:       false,
+      ctrlLogLoading:       false,
+      ctrlLogExpandLoading: false,
+      ctrlLogData:          null,
+      ctrlLogTitle:         '',
+      ctrlLogTargetWin:     0,
+      ctrlLogMachineId:     0,
+      ctrlLogStartTime:     '',
+      ctrlLogEndTime:       '',
     };
   },
   computed: {
@@ -940,39 +979,67 @@ export default {
       }
       return '';
     },
-    showCtrlLog(machineId, machineCode, recordTime, targetWin = 0) {
-      this.ctrlLogTitle    = `機台 ${machineCode || machineId} — 大賞 ${recordTime} ±30 分鐘 控制日志`;
-      this.ctrlLogTargetWin = Number(targetWin) || 0;
-      this.ctrlLogVisible  = true;
-      this.ctrlLogLoading  = true;
-      this.ctrlLogData     = null;
+    showCtrlLog(machineId, machineCode, startTime, endTime, targetWin = 0) {
+      this.ctrlLogTitle         = `機台 ${machineCode || machineId} — 大賞控制日志`;
+      this.ctrlLogTargetWin     = Number(targetWin) || 0;
+      this.ctrlLogMachineId     = machineId;
+      this.ctrlLogStartTime     = startTime;
+      this.ctrlLogEndTime       = endTime || startTime;
+      this.ctrlLogVisible       = true;
+      this.ctrlLogLoading       = true;
+      this.ctrlLogExpandLoading = false;
+      this.ctrlLogData          = null;
       this.$request({
         url:    this.ctrlLogUrl,
         method: 'post',
-        data:   { machine_id: machineId, record_time: recordTime },
+        data:   { machine_id: machineId, start_time: startTime, end_time: endTime || startTime, mode: 'preview' },
       }).then(res => {
         this.ctrlLogLoading = false;
         if (res.code === 200) {
           this.ctrlLogData = res.data;
-          if (this.ctrlLogTargetWin > 0) {
-            this.$nextTick(() => {
-              const logs = res.data.ctrl_logs || [];
-              const idx  = logs.findIndex(r => {
-                const st    = this.parseMachineState(r.machine_state);
-                return Number(st['得分']) === this.ctrlLogTargetWin;
-              });
-              if (idx >= 0) {
-                const el = document.getElementById('ctrl-row-' + idx);
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }
-            });
-          }
+          this.scrollToCtrlLogMatch();
         } else {
           this.$message.error(res.msg || '查詢失敗');
         }
       }).catch(() => {
         this.ctrlLogLoading = false;
         this.$message.error('查詢失敗，請稍後重試');
+      });
+    },
+    expandCtrlLog() {
+      this.ctrlLogExpandLoading = true;
+      this.$request({
+        url:    this.ctrlLogUrl,
+        method: 'post',
+        data:   { machine_id: this.ctrlLogMachineId, start_time: this.ctrlLogStartTime, end_time: this.ctrlLogEndTime, mode: 'full' },
+      }).then(res => {
+        this.ctrlLogExpandLoading = false;
+        if (res.code === 200) {
+          this.ctrlLogData = res.data;
+          this.scrollToCtrlLogMatch();
+        } else {
+          this.$message.error(res.msg || '查詢失敗');
+        }
+      }).catch(() => {
+        this.ctrlLogExpandLoading = false;
+        this.$message.error('查詢失敗，請稍後重試');
+      });
+    },
+    scrollToCtrlLogMatch() {
+      if (!this.ctrlLogTargetWin || !this.ctrlLogData) return;
+      this.$nextTick(() => {
+        const data = this.ctrlLogData;
+        const logs = data.mode === 'full'
+          ? (data.ctrl_logs || [])
+          : [...(data.start_logs || []), ...(data.end_logs || [])];
+        const idx = logs.findIndex(r => {
+          const st = this.parseMachineState(r.machine_state);
+          return Number(st['得分']) === this.ctrlLogTargetWin;
+        });
+        if (idx >= 0) {
+          const el = document.getElementById('ctrl-row-' + idx);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       });
     },
     showLotteryDetail(cateId, cateName) {
@@ -1091,6 +1158,8 @@ export default {
 /* 控制日志行高亮 */
 .ctrl-row-match   { background: #f6ffed !important; border-left: 3px solid #52c41a !important; }
 .ctrl-row-special { background: #fff7e6 !important; border-left: 3px solid #fa8c16 !important; }
+.ctrl-expand-row  { background: #fafafa; }
+.ctrl-expand-row td { padding: 4px 8px !important; border-color: #e8e8e8 !important; }
 
 /* 機台狀態 tag */
 .state-tag        { display: inline-block; margin: 1px 2px; padding: 1px 5px; border-radius: 3px; font-size: 10px; background: #f5f5f5; color: #595959; }
