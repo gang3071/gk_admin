@@ -596,60 +596,31 @@
     <a-spin :spinning="lotteryDetailLoading">
       <div v-if="lotteryDetailData">
 
-        <!-- 大賞記錄 -->
-        <div class="lottery-detail-section-title">大賞記錄（machine_lottery_record）</div>
-        <table class="report-table" style="margin-bottom:24px;">
-          <thead>
-            <tr>
-              <th>時間</th>
-              <th>機台</th>
-              <th>編號</th>
-              <th>中獎珠數</th>
-              <th>中獎分</th>
-              <th>使用轉數</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in lotteryDetailData.lottery_records" :key="r.id">
-              <td style="white-space:nowrap;">{{ r.created_at }}</td>
-              <td>{{ r.machine_name }}</td>
-              <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
-              <td class="val-income" style="font-weight:700;">{{ r.lottery_win }}</td>
-              <td>{{ r.draw_bet }}</td>
-              <td>{{ r.use_turn }}</td>
-            </tr>
-            <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
-              <td colspan="6" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- 機台控制日志 -->
-        <div class="lottery-detail-section-title">機台控制日志（machine_ctrl）</div>
+        <!-- 大賞記錄（按機台彙總） -->
         <table class="report-table">
           <thead>
             <tr>
-              <th>時間</th>
+              <th>機台</th>
               <th>編號</th>
-              <th>方向</th>
-              <th>指令</th>
-              <th>說明</th>
+              <th>中獎次數</th>
+              <th>總中獎珠數</th>
+              <th>總中獎分</th>
+              <th>首次時間</th>
+              <th>末次時間</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(r, idx) in lotteryDetailData.ctrl_logs" :key="idx">
-              <td style="white-space:nowrap;font-size:12px;">{{ r.datetime }}</td>
+            <tr v-for="r in lotteryDetailData.lottery_records" :key="r.machine_id">
+              <td>{{ r.machine_name || '-' }}</td>
               <td style="font-size:11px;color:#8c8c8c;">{{ r.machine_code }}</td>
-              <td>
-                <a-tag :color="r.log_direction === 'send' ? 'blue' : 'green'" style="font-size:11px;">
-                  {{ r.log_direction === 'send' ? '送出' : '回傳' }}
-                </a-tag>
-              </td>
-              <td><a-tag color="orange" style="font-size:11px;">{{ r.action }}</a-tag></td>
-              <td style="font-size:11px;color:#595959;max-width:280px;word-break:break-all;">{{ r.action_desc || '-' }}</td>
+              <td>{{ r.count }}</td>
+              <td class="val-income" style="font-weight:700;">{{ r.total_lottery_win }}</td>
+              <td>{{ r.total_draw_bet }}</td>
+              <td style="white-space:nowrap;font-size:12px;">{{ r.first_at }}</td>
+              <td style="white-space:nowrap;font-size:12px;">{{ r.last_at }}</td>
             </tr>
-            <tr v-if="!lotteryDetailData.ctrl_logs || lotteryDetailData.ctrl_logs.length === 0">
-              <td colspan="5" style="text-align:center;color:#8c8c8c;padding:12px;">暫無控制日志</td>
+            <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
+              <td colspan="7" style="text-align:center;color:#8c8c8c;padding:12px;">暫無大賞記錄</td>
             </tr>
           </tbody>
         </table>

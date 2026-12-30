@@ -600,7 +600,7 @@ class ChannelPlayerReportController
     }
 
     /**
-     * 鋼珠大賞記錄 + 機台控制日志（AJAX）
+     * 鋼珠大賞記錄（按機台彙總）（AJAX）
      * @auth true
      */
     public function playerSteelBallLotteryDetail(): Response
@@ -617,88 +617,49 @@ class ChannelPlayerReportController
 
         $mlrTable = plugin()->webman->config('database.machine_lottery_record_table');
 
-        // 1. 用 Machine Eloquent 取得符合條件的機台（避免 raw JOIN 選取不存在欄位）
+        // 1. 用 Machine Eloquent 取得符合條件的機台（name 是 accessor，不能直接 SELECT）
         $machineQuery = \addons\webman\model\Machine::where('type', GameType::TYPE_STEEL_BALL);
         if ($cateId !== null && $cateId !== '') {
             $machineQuery->where('cate_id', (int)$cateId);
         }
-        // name 是 accessor（來自 machine_label.name），不能在 get() 裡直接 SELECT
         $machines   = $machineQuery->with('machineLabel')->get(['id', 'code', 'label_id']);
         $machineIds = $machines->pluck('id')->toArray();
         $machineMap = $machines->keyBy('id');
 
         if (empty($machineIds)) {
-            return json(['code' => 200, 'data' => ['lottery_records' => [], 'ctrl_logs' => []]]);
+            return json(['code' => 200, 'data' => ['lottery_records' => []]]);
         }
 
-        // 2. 大賞記錄（無需 JOIN machine 表）
+        // 2. 按機台彙總大賞記錄
         $lotteryQuery = Db::table($mlrTable)
             ->where('player_id', $playerId)
             ->whereIn('machine_id', $machineIds);
 
         $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
 
-        $lotteryRows = $lotteryQuery
-            ->selectRaw('id, machine_id, lottery_win, draw_bet, use_turn, created_at')
-            ->orderBy('created_at', 'desc')
-            ->limit(500)
+        $rows = $lotteryQuery
+            ->selectRaw('machine_id, COUNT(*) as count, SUM(lottery_win) as total_lottery_win, SUM(draw_bet) as total_draw_bet, MIN(created_at) as first_at, MAX(created_at) as last_at')
+            ->groupBy('machine_id')
+            ->orderByRaw('SUM(lottery_win) DESC')
             ->get()->toArray();
 
-        // 補上 machine_name、machine_code
         $lotteryRecords = array_map(function ($row) use ($machineMap) {
-            $m = $machineMap->get($row->machine_id ?? $row['machine_id']);
-            $row = (array)$row;
-            $row['machine_name'] = $m ? $m->name : '';
-            $row['machine_code'] = $m ? $m->code : '';
-            return $row;
-        }, $lotteryRows);
-
-        // 3. ClickHouse 機台控制日志（machine_ctrl）
-        $usedMachineIds = array_unique(array_column($lotteryRows, 'machine_id'));
-        $machineCodes   = $machines->pluck('code', 'id')->toArray();
-
-        [$chStart, $chEnd] = $this->resolveCtrlLogTimeRange($dateType, $start, $end);
-
-        $ctrlLogs = [];
-        if (!empty($usedMachineIds) && $chStart && $chEnd) {
-            try {
-                $cfg    = config('clickhouse');
-                $client = new \GuzzleHttp\Client();
-                $ids    = implode(',', array_map('intval', $usedMachineIds));
-
-                $sql = "SELECT machine_id, datetime, source_type, log_direction, action, action_desc, machine_state
-                        FROM {$cfg['database']}.machine_ctrl
-                        WHERE machine_id IN ({$ids})
-                          AND datetime >= '{$chStart}.000'
-                          AND datetime <= '{$chEnd}.999'
-                        ORDER BY datetime ASC
-                        LIMIT 2000
-                        FORMAT JSON";
-
-                $response = $client->post($cfg['endpoint'], [
-                    'auth'    => [$cfg['user'], $cfg['password']],
-                    'body'    => $sql,
-                    'timeout' => 15,
-                ]);
-
-                $rows = json_decode($response->getBody()->getContents(), true)['data'] ?? [];
-                $hidden = ['read_point', 'read_win_number', 'push', 'clear_log'];
-                foreach ($rows as $row) {
-                    if (in_array($row['action'] ?? '', $hidden)) continue;
-                    $row['machine_code'] = $machineCodes[$row['machine_id']] ?? '';
-                    $ctrlLogs[] = $row;
-                }
-            } catch (\Throwable $e) {
-                // ClickHouse 不可用時不中斷主流程
-            }
-        }
+            $m = $machineMap->get($row->machine_id);
+            return [
+                'machine_id'        => $row->machine_id,
+                'machine_name'      => $m ? $m->name : '',
+                'machine_code'      => $m ? $m->code : '',
+                'count'             => (int)$row->count,
+                'total_lottery_win' => (float)$row->total_lottery_win,
+                'total_draw_bet'    => (float)$row->total_draw_bet,
+                'first_at'          => $row->first_at,
+                'last_at'           => $row->last_at,
+            ];
+        }, $rows);
 
         return json([
             'code' => 200,
-            'data' => [
-                'lottery_records' => $lotteryRecords,
-                'ctrl_logs'       => $ctrlLogs,
-            ],
+            'data' => ['lottery_records' => $lotteryRecords],
         ]);
     }
 
