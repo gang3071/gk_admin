@@ -60,7 +60,7 @@ class ChannelPlayerReportController
         $playGameRecordBaseQuery = PlayGameRecord::query()
             ->where('play_game_record.settlement_status', PlayGameRecord::SETTLEMENT_STATUS_SETTLED)  // ✅ 只统计已结算记录
             ->when(!empty($exAdminFilter['uuid']) || !empty($exAdminFilter['phone']) || !empty($exAdminFilter['recommend_promoter']['name']) || (!empty($exAdminFilter['search_is_promoter']) && in_array($exAdminFilter['search_is_promoter'],
-                        [0, 1])) || !empty($exAdminFilter['search_type']), function (Builder $q) use ($exAdminFilter) {
+                        [0, 1])) || !empty($exAdminFilter['search_type']) || !empty($exAdminFilter['store_id']), function (Builder $q) use ($exAdminFilter) {
                 $q->leftjoin('player', 'play_game_record.player_id', '=', 'player.id');
             });
         if (!empty($exAdminFilter)) {
@@ -100,6 +100,10 @@ class ChannelPlayerReportController
                 $baseQuery->where('is_test', $exAdminFilter['search_type']);
                 // ⚡ 性能优化：由于已经 leftJoin('player')，直接使用 where
                 $playGameRecordBaseQuery->where('player.is_test', $exAdminFilter['search_type']);
+            }
+            if (!empty($exAdminFilter['store_id'])) {
+                $baseQuery->where('store_admin_id', $exAdminFilter['store_id']);
+                $playGameRecordBaseQuery->where('player.store_admin_id', $exAdminFilter['store_id']);
             }
         }
         $totalQuery = $baseQuery->clone()->count('*');
@@ -212,7 +216,16 @@ class ChannelPlayerReportController
 
         $total = $totalQuery ?? 0;
 
-        return Grid::create($list, function (Grid $grid) use ($total, $list, $playGameRecord, $exAdminFilter) {
+        $storeOptions = \addons\webman\model\AdminUser::query()
+            ->where('department_id', Admin::user()->department_id)
+            ->where('type', \addons\webman\model\AdminUser::TYPE_STORE)
+            ->where('status', 1)
+            ->orderBy('id', 'desc')
+            ->get(['id', 'nickname', 'username'])
+            ->mapWithKeys(fn($s) => [$s->id => ($s->nickname ?: $s->username) . " ({$s->username})"])
+            ->toArray();
+
+        return Grid::create($list, function (Grid $grid) use ($total, $list, $playGameRecord, $exAdminFilter, $storeOptions) {
             $grid->bordered(true);
             $grid->autoHeight();
             $grid->title(admin_trans('player.player_report'));
@@ -409,10 +422,16 @@ class ChannelPlayerReportController
                         ->title(admin_trans('player.fields.uuid') . ': ' . $data['uuid'])
                 ]);
             });
-            $grid->filter(function (Filter $filter) {
+            $grid->filter(function (Filter $filter) use ($storeOptions) {
                 $filter->like()->text('uuid')->placeholder(admin_trans('player.fields.uuid'));
                 $filter->like()->text('phone')->placeholder(admin_trans('player.fields.phone'));
                 $filter->like()->text('recommend_promoter.name')->placeholder(admin_trans('player.fields.recommend_promoter_name'));
+                $filter->eq()->select('store_id')
+                    ->placeholder(admin_trans('device.fields.store_name'))
+                    ->showSearch()
+                    ->style(['width' => '200px'])
+                    ->dropdownMatchSelectWidth()
+                    ->options($storeOptions);
                 $filter->select('search_type')
                     ->showSearch()
                     ->style(['width' => '200px'])

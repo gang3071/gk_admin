@@ -856,7 +856,7 @@ class Login extends LoginAbstract
                                 [
                                     0,
                                     1
-                                ])) || !empty($exAdminFilter['department_id']) || !empty($exAdminFilter['search_type']),
+                                ])) || !empty($exAdminFilter['department_id']) || !empty($exAdminFilter['search_type']) || !empty($exAdminFilter['store_id']),
                         function (Builder $q) use ($exAdminFilter) {
                             $q->leftjoin('player', 'play_game_record.player_id', '=', 'player.id');
                         });
@@ -913,6 +913,10 @@ class Login extends LoginAbstract
                     if (!empty($exAdminFilter['search_type'])) {
                         $playGameRecordBaseQuery->where('player.is_test', $exAdminFilter['search_type']);
                         $playerDeliveryRecordBaseQuery->where('player.is_test', $exAdminFilter['search_type']);
+                    }
+                    if (!empty($exAdminFilter['store_id'])) {
+                        $playGameRecordBaseQuery->where('player.store_admin_id', $exAdminFilter['store_id']);
+                        $playerDeliveryRecordBaseQuery->where('player.store_admin_id', $exAdminFilter['store_id']);
                     }
                 }
                 if (!empty($exAdminFilter)) {
