@@ -3,11 +3,17 @@
 namespace addons\webman\controller;
 
 use addons\webman\Admin;
+use addons\webman\model\GameType;
 use addons\webman\model\Player;
 use addons\webman\model\PlayerDeliveryRecord;
+use addons\webman\model\PlayerGameLog;
+use addons\webman\model\PlayerLotteryRecord;
 use addons\webman\model\PlayerPlatformCash;
 use addons\webman\model\PlayerWithdrawRecord;
 use addons\webman\model\PlayGameRecord;
+use addons\webman\model\TicketRecord;
+use support\Db;
+use support\Response;
 use ExAdmin\ui\component\common\Button;
 use ExAdmin\ui\component\common\Html;
 use ExAdmin\ui\component\common\Icon;
@@ -403,9 +409,9 @@ class ChannelPlayerReportController
                         ->icon(Icon::create('UnorderedListOutlined'))
                         ->type('primary')
                         ->size('small')
-                        ->modal('ex-admin/addons-webman-controller-ChannelPlayerController/playerRecord', [
-                            ['id' => $data['id']],
-                        ])->width('70%')->title(admin_trans('player.fields.uuid') . ': ' . $data['uuid'])
+                        ->modal([$this, 'playerFinanceDetail'], ['player_id' => $data['id']])
+                        ->width('90%')
+                        ->title(admin_trans('player.fields.uuid') . ': ' . $data['uuid'])
                 ]);
             });
             $grid->filter(function (Filter $filter) {
@@ -545,5 +551,450 @@ class ChannelPlayerReportController
                 ], ['id' => $data->id])->width('70%')->title($data->name . ' ' . $data->uuid);
             });
         })->bordered();
+    }
+
+    /**
+     * 玩家財務詳細報表（彈窗 Vue 頁面）
+     * @auth true
+     */
+    public function playerFinanceDetail(int $player_id = 0): mixed
+    {
+        $player = Player::withTrashed()->find($player_id);
+        if (!$player) {
+            return admin_view(plugin()->webman->getPath() . '/views/player_finance_summary.vue')
+                ->attrs(['player_id' => 0, 'player_uuid' => '', 'player_phone' => '', 'player_name' => '',
+                    'search_url' => '', 'date_types' => []]);
+        }
+
+        return admin_view(plugin()->webman->getPath() . '/views/player_finance_summary.vue')
+            ->attr('ex_admin_title', '玩家財務詳細報表')
+            ->attrs([
+                'player_id'    => (int)$player_id,
+                'player_uuid'  => $player->uuid ?? '',
+                'player_phone' => $player->phone ?? '',
+                'player_name'  => $player->name ?? '',
+                'search_url'   => 'ex-admin/addons-webman-controller-ChannelPlayerReportController/playerFinanceSearch',
+                'date_types'   => [
+                    ['value' => 1, 'label' => admin_trans('machine_report.date_type.1')],
+                    ['value' => 2, 'label' => admin_trans('machine_report.date_type.2')],
+                    ['value' => 3, 'label' => admin_trans('machine_report.date_type.3')],
+                    ['value' => 4, 'label' => admin_trans('machine_report.date_type.4')],
+                    ['value' => 5, 'label' => admin_trans('machine_report.date_type.5')],
+                    ['value' => 6, 'label' => admin_trans('machine_report.date_type.6')],
+                ],
+            ]);
+    }
+
+    /**
+     * 玩家財務詳細報表查詢（AJAX）
+     * @auth true
+     */
+    public function playerFinanceSearch(): Response
+    {
+        $playerId = (int)Request::input('player_id', 0);
+        $dateType = (string)Request::input('date_type', '');
+        $start    = $dateType ? '' : (string)Request::input('start_date', '');
+        $end      = $dateType ? '' : (string)Request::input('end_date', '');
+
+        if (!$playerId) {
+            return json(['code' => 400, 'msg' => '玩家ID不能為空']);
+        }
+        if (empty($dateType) && (empty($start) || empty($end))) {
+            return json(['code' => 400, 'msg' => '請選擇時間類型或查詢時間範圍']);
+        }
+
+        $player = Player::withTrashed()->find($playerId);
+        if (!$player) {
+            return json(['code' => 404, 'msg' => '玩家不存在']);
+        }
+
+        $playerIds = [$playerId];
+
+        $overviewData    = $this->queryPlayerOverviewData($playerId, $start, $end, $dateType);
+        $welfareData     = $this->queryPlayerWelfareData($playerIds, $start, $end, $dateType);
+        $couponData      = $this->queryPlayerCouponData($playerId, $start, $end, $dateType);
+        $machineData     = $this->queryPlayerMachineData($playerIds, $start, $end, $dateType);
+
+        $eStart = $start;
+        if (!$dateType && !empty($eStart)) {
+            $partitionCutoff = date('Y-m-01', strtotime('-2 months'));
+            if ($eStart < $partitionCutoff) {
+                $eStart = $partitionCutoff . ' 00:00:00';
+            }
+        }
+        $electronicGame    = $this->queryPlayerElectronicGame($playerIds, $eStart, $end, $dateType);
+        $electronicLottery = $this->queryPlayerElectronicLottery($playerIds, $eStart, $end, $dateType);
+        $machineLottery    = $this->queryPlayerMachineLottery($playerIds, $start, $end, $dateType);
+        $slotPressure      = $this->queryPlayerSlotPressure($playerIds, $start, $end, $dateType);
+
+        return json(['code' => 200, 'data' => $this->buildPlayerReportData(
+            $overviewData, $welfareData, $couponData, $machineData,
+            $electronicGame, $electronicLottery, $machineLottery, $slotPressure
+        )]);
+    }
+
+    // ================================================================
+    // 玩家財務報表私有查詢方法
+    // ================================================================
+
+    private function queryPlayerOverviewData(int $playerId, string $start, string $end, string $dateType = ''): array
+    {
+        $deliveryQuery = PlayerDeliveryRecord::query()
+            ->where('player_id', $playerId)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN (`type` = " . PlayerDeliveryRecord::TYPE_RECHARGE . " AND `source` = 'artificial_recharge') OR (`type` = " . PlayerDeliveryRecord::TYPE_MACHINE . " AND `source` = 'storage_recharge') THEN `amount` ELSE 0 END), 0) AS open_score_amount,
+                COALESCE(SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `source` = 'channel_withdrawal' THEN `amount` ELSE 0 END), 0) AS channel_withdrawal_amount,
+                COALESCE(SUM(CASE WHEN `type` = " . PlayerDeliveryRecord::TYPE_WITHDRAWAL . " AND `source` = 'ticket_redeem' THEN `amount` ELSE 0 END), 0) AS ticket_redeem_amount
+            ");
+        $this->applyPlayerTimeFilter($deliveryQuery, 'created_at', $dateType, $start, $end);
+        $deliveryRow = $deliveryQuery->first();
+
+        $issueQuery = TicketRecord::query()
+            ->where('player_id', $playerId)
+            ->where('player_id', '>', 0)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_RECHARGE . " AND `status` IN (" . TicketRecord::STATUS_NORMAL . "," . TicketRecord::STATUS_BACKEND_USED . "," . TicketRecord::STATUS_MACHINE_USED . ") THEN `score` ELSE 0 END), 0) AS ticket_open_score_amount,
+                COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_WITHDRAW . " AND `status` IN (" . TicketRecord::STATUS_SPLIT . "," . TicketRecord::STATUS_MERGED . ") THEN `score` ELSE 0 END), 0) AS split_merged_amount
+            ");
+        $this->applyPlayerTimeFilter($issueQuery, 'created_at', $dateType, $start, $end);
+        $issueRow = $issueQuery->first();
+
+        $redeemQuery = TicketRecord::query()
+            ->where('player_id', $playerId)
+            ->where('player_id', '>', 0)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN `status` = " . TicketRecord::STATUS_BACKEND_USED . " THEN `score` ELSE 0 END), 0) AS redeem_amount,
+                COALESCE(SUM(CASE WHEN `ticket_type` = " . TicketRecord::TYPE_WITHDRAW . " AND `status` = " . TicketRecord::STATUS_MACHINE_USED . " THEN `score` ELSE 0 END), 0) AS redeem_machine_amount
+            ");
+        $this->applyPlayerTimeFilter($redeemQuery, 'scanned_at', $dateType, $start, $end);
+        $redeemRow = $redeemQuery->first();
+
+        $openScoreAmount       = (float)($deliveryRow->open_score_amount        ?? 0);
+        $channelWithdrawal     = (float)($deliveryRow->channel_withdrawal_amount ?? 0);
+        $ticketRedeemAmount    = (float)($deliveryRow->ticket_redeem_amount      ?? 0);
+        $ticketOpenScoreAmount = (float)($issueRow->ticket_open_score_amount     ?? 0);
+        $splitMergedAmount     = (float)($issueRow->split_merged_amount          ?? 0);
+        $redeemAmount          = (float)($redeemRow->redeem_amount               ?? 0);
+        $redeemMachineAmount   = (float)($redeemRow->redeem_machine_amount       ?? 0);
+
+        $totalIn    = bcadd((string)$openScoreAmount, (string)$ticketOpenScoreAmount, 2);
+        $totalOut   = bcadd((string)$channelWithdrawal, (string)$redeemAmount, 2);
+        $unredeemed = bcsub(
+            bcsub((string)$ticketRedeemAmount, bcadd((string)$redeemAmount, (string)$redeemMachineAmount, 2), 2),
+            (string)$splitMergedAmount,
+            2
+        );
+
+        return [
+            'total_in'   => (float)$totalIn,
+            'total_out'  => (float)$totalOut,
+            'unredeemed' => (float)$unredeemed,
+        ];
+    }
+
+    private function queryPlayerWelfareData(array $playerIds, string $start, string $end, string $dateType = ''): array
+    {
+        $welfareTypes = [
+            PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD,
+            PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS,
+            PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS,
+            PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS,
+            PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE,
+            PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD,
+        ];
+
+        $query = PlayerDeliveryRecord::query()
+            ->whereIn('player_id', $playerIds)
+            ->whereIn('type', $welfareTypes)
+            ->selectRaw('`type`, SUM(`amount`) as total')
+            ->groupBy('type');
+        $this->applyPlayerTimeFilter($query, 'created_at', $dateType, $start, $end);
+
+        $result = [];
+        foreach ($query->get() as $row) {
+            $result[(int)$row->type] = (float)$row->total;
+        }
+        return $result;
+    }
+
+    private function queryPlayerCouponData(int $playerId, string $start, string $end, string $dateType = ''): array
+    {
+        $query = TicketRecord::query()
+            ->where('player_id', $playerId)
+            ->where('player_id', '>', 0)
+            ->whereIn('ticket_type', [TicketRecord::TYPE_EXPERIENCE, TicketRecord::TYPE_WELFARE])
+            ->where('status', '!=', TicketRecord::STATUS_DISABLED)
+            ->selectRaw('ticket_type, SUM(score) as total')
+            ->groupBy('ticket_type');
+        $this->applyPlayerTimeFilter($query, 'created_at', $dateType, $start, $end);
+
+        $result = [];
+        foreach ($query->get() as $row) {
+            $result[(int)$row->ticket_type] = (float)$row->total;
+        }
+        return $result;
+    }
+
+    private function queryPlayerMachineData(array $playerIds, string $start, string $end, string $dateType = ''): array
+    {
+        $pglTable   = plugin()->webman->config('database.player_game_log_table');
+        $machTable  = plugin()->webman->config('database.machine_table');
+        $openAction = PlayerGameLog::ACTION_OPEN;
+
+        $query = Db::table("{$pglTable} as pgl")
+            ->join("{$machTable} as m", 'pgl.machine_id', '=', 'm.id')
+            ->where('pgl.machine_id', '>', 0)
+            ->whereIn('m.type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
+            ->whereIn('pgl.player_id', $playerIds)
+            ->selectRaw("m.type AS game_type,
+                SUM(CASE WHEN pgl.action = {$openAction} THEN ABS(pgl.game_amount) ELSE 0 END) AS total_open,
+                SUM(CASE WHEN pgl.action <> {$openAction} THEN ABS(pgl.game_amount) ELSE 0 END) AS total_wash,
+                COALESCE(SUM(pgl.cashback_amount), 0) AS cashback_amount,
+                COALESCE(SUM(pgl.parent_cashback_amount), 0) AS parent_cashback_amount")
+            ->groupBy('m.type');
+        $this->applyPlayerTimeFilter($query, 'pgl.created_at', $dateType, $start, $end);
+
+        $result = [];
+        foreach ($query->get() as $row) {
+            $gameType = (int)$row->game_type;
+            $result[$gameType] = [
+                PlayerDeliveryRecord::TYPE_MACHINE_UP   => (float)$row->total_open,
+                PlayerDeliveryRecord::TYPE_MACHINE_DOWN => (float)$row->total_wash,
+                'cashback_amount'        => (float)$row->cashback_amount,
+                'parent_cashback_amount' => (float)$row->parent_cashback_amount,
+            ];
+        }
+        return $result;
+    }
+
+    private function queryPlayerElectronicGame(array $playerIds, string $start, string $end, string $dateType = ''): object
+    {
+        $query = PlayGameRecord::query()
+            ->whereIn('player_id', $playerIds)
+            ->where('settlement_status', PlayGameRecord::SETTLEMENT_STATUS_SETTLED)
+            ->selectRaw('COALESCE(SUM(bet), 0) as total_bet, COALESCE(SUM(win), 0) as total_win, COALESCE(SUM(diff), 0) as total_diff, COALESCE(SUM(cashback_amount), 0) as cashback_amount, COALESCE(SUM(parent_cashback_amount), 0) as children_cashback_amount');
+        $this->applyPlayerTimeFilter($query, 'created_at', $dateType, $start, $end);
+
+        return $query->first() ?? (object)['total_bet' => 0, 'total_win' => 0, 'total_diff' => 0, 'cashback_amount' => 0, 'children_cashback_amount' => 0];
+    }
+
+    private function queryPlayerElectronicLottery(array $playerIds, string $start, string $end, string $dateType = ''): float
+    {
+        $query = PlayerLotteryRecord::query()
+            ->whereIn('player_id', $playerIds)
+            ->where('status', PlayerLotteryRecord::STATUS_COMPLETE)
+            ->whereIn('source', [PlayerLotteryRecord::SOURCE_GAME, PlayerLotteryRecord::SOURCE_MANUAL]);
+        $this->applyPlayerTimeFilter($query, 'created_at', $dateType, $start, $end);
+
+        return (float)$query->sum('amount');
+    }
+
+    private function queryPlayerMachineLottery(array $playerIds, string $start, string $end, string $dateType = ''): array
+    {
+        $plrTable  = plugin()->webman->config('database.player_lottery_record_table') ?? 'player_lottery_record';
+        $machTable = plugin()->webman->config('database.machine_table');
+
+        $query = Db::table("{$plrTable} as plr")
+            ->join("{$machTable} as m", 'plr.machine_id', '=', 'm.id')
+            ->whereIn('plr.player_id', $playerIds)
+            ->where('plr.status', PlayerLotteryRecord::STATUS_COMPLETE)
+            ->whereIn('plr.game_type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
+            ->where('plr.machine_id', '>', 0)
+            ->selectRaw('plr.game_type, SUM(plr.amount) as total_amount')
+            ->groupBy('plr.game_type');
+        $this->applyPlayerTimeFilter($query, 'plr.created_at', $dateType, $start, $end);
+
+        $result = [];
+        foreach ($query->get() as $row) {
+            $result[(int)$row->game_type] = (float)$row->total_amount;
+        }
+        return $result;
+    }
+
+    private function queryPlayerSlotPressure(array $playerIds, string $start, string $end, string $dateType = ''): array
+    {
+        $pglTable  = plugin()->webman->config('database.player_game_log_table');
+        $machTable = plugin()->webman->config('database.machine_table');
+
+        $query = Db::table("{$pglTable} as pgl")
+            ->join("{$machTable} as m", 'pgl.machine_id', '=', 'm.id')
+            ->where('pgl.machine_id', '>', 0)
+            ->where('m.type', GameType::TYPE_SLOT)
+            ->whereIn('pgl.player_id', $playerIds)
+            ->selectRaw('COALESCE(SUM(pgl.pressure), 0) as total_pressure, COALESCE(SUM(pgl.score), 0) as total_score');
+        $this->applyPlayerTimeFilter($query, 'pgl.created_at', $dateType, $start, $end);
+
+        $row = $query->first();
+        return [
+            'pressure' => (float)($row->total_pressure ?? 0),
+            'score'    => (float)($row->total_score    ?? 0),
+        ];
+    }
+
+    private function buildPlayerReportData(
+        array $overviewData,
+        array $welfareData,
+        array $couponData,
+        array $machineData,
+        object $electronicGame,
+        float $electronicLottery,
+        array $machineLottery,
+        array $slotPressure
+    ): array {
+        $slot      = GameType::TYPE_SLOT;
+        $steelBall = GameType::TYPE_STEEL_BALL;
+        $upType    = PlayerDeliveryRecord::TYPE_MACHINE_UP;
+        $downType  = PlayerDeliveryRecord::TYPE_MACHINE_DOWN;
+
+        // 斯洛
+        $slotUp             = $machineData[$slot][$upType]                     ?? 0.0;
+        $slotDown           = $machineData[$slot][$downType]                   ?? 0.0;
+        $slotLottery        = $machineLottery[$slot]                           ?? 0.0;
+        $slotCashback       = $machineData[$slot]['cashback_amount']        ?? 0.0;
+        $slotParentCashback = $machineData[$slot]['parent_cashback_amount'] ?? 0.0;
+        $slotSubtotal       = bcsub((string)$slotUp, (string)$slotDown, 2);
+        $slotProfit         = bcsub(
+            bcsub((string)$slotSubtotal, (string)$slotLottery, 2),
+            bcadd((string)$slotCashback, (string)$slotParentCashback, 2),
+            2
+        );
+        $slotPressureVal = $slotPressure['pressure'] ?? 0.0;
+        $slotScoreVal    = $slotPressure['score']    ?? 0.0;
+        $slotPressProfit = bcsub((string)$slotPressureVal, (string)$slotScoreVal, 2);
+
+        // 鋼珠
+        $steelUp             = $machineData[$steelBall][$upType]                     ?? 0.0;
+        $steelDown           = $machineData[$steelBall][$downType]                   ?? 0.0;
+        $steelLottery        = $machineLottery[$steelBall]                           ?? 0.0;
+        $steelCashback       = $machineData[$steelBall]['cashback_amount']        ?? 0.0;
+        $steelParentCashback = $machineData[$steelBall]['parent_cashback_amount'] ?? 0.0;
+        $steelSubtotal       = bcsub((string)$steelUp, (string)$steelDown, 2);
+        $steelProfit         = bcsub(
+            bcsub((string)$steelSubtotal, (string)$steelLottery, 2),
+            bcadd((string)$steelCashback, (string)$steelParentCashback, 2),
+            2
+        );
+
+        // 總覽
+        $totalIn  = (string)($overviewData['total_in']  ?? 0.0);
+        $totalOut = (string)($overviewData['total_out'] ?? 0.0);
+
+        $machineLotteryTotal = bcadd((string)$slotLottery, (string)$steelLottery, 2);
+        $totalLottery        = bcadd((string)$electronicLottery, (string)$machineLotteryTotal, 2);
+        $totalProfit         = bcsub($totalIn, $totalOut, 2);
+
+        // 贈點福利
+        $vipBirthday      = $welfareData[PlayerDeliveryRecord::TYPE_BIRTHDAY_BONUS]        ?? 0.0;
+        $vipUpgrade       = $welfareData[PlayerDeliveryRecord::TYPE_VIP_UPGRADE_BONUS]     ?? 0.0;
+        $vipDailyLogin    = $welfareData[PlayerDeliveryRecord::TYPE_VIP_DAILY_LOGIN_BONUS] ?? 0.0;
+        $activityGive     = $welfareData[PlayerDeliveryRecord::TYPE_ACTIVITY_GIVE]         ?? 0.0;
+        $lotteryTicket    = $welfareData[PlayerDeliveryRecord::TYPE_LOTTERY_TICKET_REWARD] ?? 0.0;
+        $redPacketReward  = $welfareData[PlayerDeliveryRecord::TYPE_RED_PACKET_REWARD]     ?? 0.0;
+        $electronicReverseWater = (float)($electronicGame->cashback_amount ?? 0);
+        $reverseWaterPool = bcadd(
+            bcadd((string)$electronicReverseWater, (string)$steelCashback, 2),
+            (string)$slotCashback,
+            2
+        );
+        $childrenCashback = bcadd(
+            bcadd((string)(float)($electronicGame->children_cashback_amount ?? 0), (string)$steelParentCashback, 2),
+            (string)$slotParentCashback,
+            2
+        );
+        $experienceCoupon = $couponData[TicketRecord::TYPE_EXPERIENCE] ?? 0.0;
+        $welfareCoupon    = $couponData[TicketRecord::TYPE_WELFARE]    ?? 0.0;
+        $welfareSubtotal  = bcadd(
+            bcadd(
+                bcadd(
+                    bcadd(
+                        bcadd(bcadd((string)$vipBirthday, (string)$vipUpgrade, 2), (string)$vipDailyLogin, 2),
+                        bcadd((string)$activityGive, (string)$lotteryTicket, 2),
+                        2
+                    ),
+                    (string)$redPacketReward,
+                    2
+                ),
+                bcadd((string)$reverseWaterPool, (string)$childrenCashback, 2),
+                2
+            ),
+            bcadd((string)$experienceCoupon, (string)$welfareCoupon, 2),
+            2
+        );
+
+        $totalBet  = (float)($electronicGame->total_bet  ?? 0);
+        $totalWin  = (float)($electronicGame->total_win  ?? 0);
+        $totalDiff = (float)($electronicGame->total_diff ?? 0);
+
+        return [
+            'overview' => [
+                'total_in'      => (float)$totalIn,
+                'total_out'     => (float)$totalOut,
+                'profit'        => (float)$totalProfit,
+                'total_lottery' => (float)$totalLottery,
+                'rtp'           => $this->calcPlayerRtp((float)$totalOut, (float)$totalIn),
+                'unredeemed'    => (float)($overviewData['unredeemed'] ?? 0),
+            ],
+            'welfare' => [
+                'vip_birthday'       => $vipBirthday,
+                'vip_upgrade'        => $vipUpgrade,
+                'vip_daily_login'    => $vipDailyLogin,
+                'activity_give'      => $activityGive,
+                'experience_coupon'  => $experienceCoupon,
+                'welfare_coupon'     => $welfareCoupon,
+                'lottery_ticket'     => $lotteryTicket,
+                'red_packet_reward'  => $redPacketReward,
+                'reverse_water_pool' => $reverseWaterPool,
+                'children_cashback'  => $childrenCashback,
+                'subtotal'           => (float)$welfareSubtotal,
+            ],
+            'electronic' => [
+                'total_bet'          => $totalBet,
+                'total_win'          => $totalWin,
+                'player_diff'        => $totalDiff,
+                'lottery'            => $electronicLottery,
+                'rtp'                => $this->calcPlayerRtp($totalWin, $totalBet),
+                'reverse_water_pool' => $electronicReverseWater,
+            ],
+            'slot' => [
+                'up_point'           => $slotUp,
+                'down_point'         => $slotDown,
+                'subtotal'           => (float)$slotSubtotal,
+                'lottery'            => $slotLottery,
+                'total_profit'       => (float)$slotProfit,
+                'rtp'                => $this->calcPlayerRtp($slotDown, $slotUp),
+                'pressure'           => $slotPressureVal,
+                'score'              => $slotScoreVal,
+                'press_score_profit' => (float)$slotPressProfit,
+                'press_score_rtp'    => $this->calcPlayerRtp($slotScoreVal, $slotPressureVal),
+                'reverse_water_pool' => $slotCashback,
+                'children_cashback'  => $slotParentCashback,
+            ],
+            'steel_ball' => [
+                'up_point'           => $steelUp,
+                'down_point'         => $steelDown,
+                'subtotal'           => (float)$steelSubtotal,
+                'lottery'            => $steelLottery,
+                'total_profit'       => (float)$steelProfit,
+                'rtp'                => $this->calcPlayerRtp($steelDown, $steelUp),
+                'reverse_water_pool' => $steelCashback,
+                'children_cashback'  => $steelParentCashback,
+            ],
+        ];
+    }
+
+    private function calcPlayerRtp(float $dividend, float $divisor): float
+    {
+        if ($divisor <= 0) return 0.0;
+        return round($dividend / $divisor * 100, 2);
+    }
+
+    private function applyPlayerTimeFilter($query, string $column, string $dateType, string $start, string $end): void
+    {
+        if (!empty($dateType)) {
+            $query->where(getDateWhere8am($dateType, $column));
+        } else {
+            if (!empty($start)) $query->where($column, '>=', $start);
+            if (!empty($end))   $query->where($column, '<=', $end);
+        }
     }
 }
