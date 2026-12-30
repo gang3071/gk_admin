@@ -680,6 +680,19 @@
             <tr v-if="!lotteryDetailData.lottery_records || lotteryDetailData.lottery_records.length === 0">
               <td colspan="9" style="text-align:center;color:#8c8c8c;padding:12px;">暫無遊戲記錄</td>
             </tr>
+            <!-- 合計行 -->
+            <tr v-if="lotteryDetailData.lottery_records && lotteryDetailData.lottery_records.length > 0"
+                class="lottery-total-row">
+              <td></td>
+              <td style="font-weight:700;">合計</td>
+              <td></td>
+              <td class="val-income" style="font-weight:700;">{{ fmtNum(lotteryDetailData.lottery_records.reduce((s,r) => s + (r.total_up||0), 0)) }}</td>
+              <td class="val-expense" style="font-weight:700;">{{ fmtNum(lotteryDetailData.lottery_records.reduce((s,r) => s + (r.total_down||0), 0)) }}</td>
+              <td style="font-weight:700;">{{ lotteryDetailData.lottery_records.reduce((s,r) => s + (r.lottery_count||0), 0) }}</td>
+              <td class="val-income" style="font-weight:700;">{{ fmtNum(lotteryDetailData.lottery_records.reduce((s,r) => s + (r.total_lottery_win||0), 0)) }}</td>
+              <td></td>
+              <td></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -1229,6 +1242,7 @@ export default {
 /* 大賞可展開行 */
 .machine-summary-row { cursor: pointer; }
 .machine-summary-row:hover { background: #e6f4ff !important; }
+.lottery-total-row { background: #f5f5f5; border-top: 2px solid #d9d9d9; }
 .detail-expand-row { background: #fafafa; }
 .detail-sub-table { margin: 0; border: none; }
 .detail-sub-table th { background: #f0f5ff !important; font-size: 12px; padding: 6px 10px; }
