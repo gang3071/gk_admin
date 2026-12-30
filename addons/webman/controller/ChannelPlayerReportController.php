@@ -799,6 +799,7 @@ class ChannelPlayerReportController
             ->join("{$machTable} as m", 'plr.machine_id', '=', 'm.id')
             ->whereIn('plr.player_id', $playerIds)
             ->where('plr.status', PlayerLotteryRecord::STATUS_COMPLETE)
+            ->where('plr.source', PlayerLotteryRecord::SOURCE_MACHINE)
             ->whereIn('plr.game_type', [GameType::TYPE_SLOT, GameType::TYPE_STEEL_BALL])
             ->where('plr.machine_id', '>', 0)
             ->selectRaw('plr.game_type, COALESCE(m.cate_id, 0) AS cate_id, SUM(plr.amount) as total_amount')
@@ -841,6 +842,7 @@ class ChannelPlayerReportController
             $cProf = bcsub(bcsub((string)$cSub, (string)$cLot, 2), bcadd((string)$cCb, (string)$cPCb, 2), 2);
             $cPP   = bcsub((string)$cScr, (string)$cPres, 2);
             $slotCategories[] = [
+                'cate_id'            => $cateId,
                 'cate_name'          => $cateData['cate_name'],
                 'up_point'           => $cUp,
                 'down_point'         => $cDown,
@@ -875,6 +877,7 @@ class ChannelPlayerReportController
             $cSub     = bcsub((string)$cUp, (string)$cDown, 2);
             $cProf    = bcsub(bcsub((string)$cSub, (string)$cLot, 2), bcadd((string)$cCb, (string)$cPCb, 2), 2);
             $steelCategories[] = [
+                'cate_id'            => $cateId,
                 'cate_name'          => $cateData['cate_name'],
                 'up_point'           => $cUp,
                 'down_point'         => $cDown,

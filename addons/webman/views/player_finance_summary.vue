@@ -64,7 +64,7 @@
                   <th class="th-link" @click="scrollToDesc('desc-overview-total-in')">總入</th>
                   <th class="th-link" @click="scrollToDesc('desc-overview-total-out')">總出</th>
                   <th class="th-link" @click="scrollToDesc('desc-overview-profit')">利潤</th>
-                  <th class="th-link" @click="scrollToDesc('desc-overview-lottery')">總彩金</th>
+                  <th class="th-link" @click="scrollToDesc('desc-overview-lottery')">總彩金<span class="note-small">電子近3月</span></th>
                   <th class="th-link" @click="scrollToDesc('desc-overview-unredeemed')">未核銷</th>
                   <th class="th-link th-rtp" @click="scrollToDesc('desc-overview-rtp')">RTP</th>
                 </tr>
@@ -208,7 +208,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in reportData.slot" :key="row.cate_name">
+                <tr v-for="row in reportData.slot" :key="row.cate_id">
                   <td class="item-label">{{ row.cate_name }}</td>
                   <td class="val-income">{{ fmtIncome(row.up_point) }}</td>
                   <td class="val-expense">{{ fmtExpense(row.down_point) }}</td>
@@ -247,7 +247,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in reportData.steel_ball" :key="row.cate_name">
+                <tr v-for="row in reportData.steel_ball" :key="row.cate_id">
                   <td class="item-label">{{ row.cate_name }}</td>
                   <td class="val-income">{{ fmtIncome(row.up_point) }}</td>
                   <td class="val-expense">{{ fmtExpense(row.down_point) }}</td>
@@ -305,6 +305,7 @@
           <div class="desc-item" id="desc-overview-lottery" :class="{ 'desc-item-active': activeDescId === 'desc-overview-lottery' }">
             <div class="desc-item-name">總彩金</div>
             <div class="desc-item-body">= 電子彩金 + 鋼珠彩金 + 斯洛彩金<br>
+              ⚠️ 電子彩金僅含近 3 個月數據，機台彩金為完整時間範圍，查詢超過 3 個月時兩者口徑不一致。<br>
               <span class="desc-source">player_lottery_record status=COMPLETE</span>
             </div>
           </div>
