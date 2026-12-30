@@ -867,6 +867,19 @@ class ChannelPlayerReportController
             2
         );
 
+        // 實體機台匯總（斯洛 + 鋼珠）
+        $machineTotalUp         = bcadd((string)$slotUp, (string)$steelUp, 2);
+        $machineTotalDown       = bcadd((string)$slotDown, (string)$steelDown, 2);
+        $machineTotalLottery    = bcadd((string)$slotLottery, (string)$steelLottery, 2);
+        $machineTotalCashback   = bcadd((string)$slotCashback, (string)$steelCashback, 2);
+        $machineTotalChildrenCB = bcadd((string)$slotParentCashback, (string)$steelParentCashback, 2);
+        $machineTotalSubtotal   = bcsub((string)$machineTotalUp, (string)$machineTotalDown, 2);
+        $machineTotalProfit     = bcsub(
+            bcsub((string)$machineTotalSubtotal, (string)$machineTotalLottery, 2),
+            bcadd((string)$machineTotalCashback, (string)$machineTotalChildrenCB, 2),
+            2
+        );
+
         // 總覽
         $totalIn  = (string)($overviewData['total_in']  ?? 0.0);
         $totalOut = (string)($overviewData['total_out'] ?? 0.0);
@@ -970,6 +983,16 @@ class ChannelPlayerReportController
                 'rtp'                => $this->calcPlayerRtp($steelDown, $steelUp),
                 'reverse_water_pool' => $steelCashback,
                 'children_cashback'  => $steelParentCashback,
+            ],
+            'machine' => [
+                'up_point'           => (float)$machineTotalUp,
+                'down_point'         => (float)$machineTotalDown,
+                'subtotal'           => (float)$machineTotalSubtotal,
+                'lottery'            => (float)$machineTotalLottery,
+                'total_profit'       => (float)$machineTotalProfit,
+                'rtp'                => $this->calcPlayerRtp((float)$machineTotalDown, (float)$machineTotalUp),
+                'reverse_water_pool' => (float)$machineTotalCashback,
+                'children_cashback'  => (float)$machineTotalChildrenCB,
             ],
         ];
     }

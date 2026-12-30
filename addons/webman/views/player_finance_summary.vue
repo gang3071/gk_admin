@@ -154,7 +154,38 @@
             </table>
           </a-card>
 
-          <!-- 4+5. 斯洛 / 鋼珠 並排 -->
+          <!-- 4. 實體機台匯總 -->
+          <a-card class="section-card">
+            <template #title><span class="section-title-link" @click="scrollToDesc('desc-machine')">實體機台匯總</span></template>
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-up')">機台總上分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-down')">機台總下分</th>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-subtotal')">上下點小計</th>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-lottery')">機台彩金</th>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-profit')">機台總盈虧</th>
+                  <th class="th-link th-rtp" @click="scrollToDesc('desc-machine-rtp')">RTP</th>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-reverse-water')">返水<span class="note-small">含未領取</span></th>
+                  <th class="th-link" @click="scrollToDesc('desc-machine-children-cashback')">推廣紅利<span class="note-small">含未領取</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="val-income">{{ fmtIncome(reportData.machine.up_point) }}</td>
+                  <td class="val-expense">{{ fmtExpense(reportData.machine.down_point) }}</td>
+                  <td :class="profitClass(reportData.machine.subtotal)">{{ fmtNumSign(reportData.machine.subtotal) }}</td>
+                  <td class="val-expense">{{ fmtExpense(reportData.machine.lottery) }}</td>
+                  <td :class="profitClass(reportData.machine.total_profit)">{{ fmtNumSign(reportData.machine.total_profit) }}</td>
+                  <td :class="['td-rtp', rtpClass(reportData.machine.rtp)]">{{ fmtPct(reportData.machine.rtp) }}</td>
+                  <td class="val-expense">{{ fmtExpense(reportData.machine.reverse_water_pool) }}</td>
+                  <td class="val-expense">{{ fmtExpense(reportData.machine.children_cashback) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </a-card>
+
+          <!-- 5+6. 斯洛 / 鋼珠 並排 -->
           <div class="side-by-side-cards">
 
             <!-- 4. 斯洛 -->
@@ -409,9 +440,49 @@
 
           <a-divider style="margin:8px 0" />
 
-          <!-- 四、斯洛 -->
+          <!-- 四、實體機台匯總 -->
+          <div class="tab2-desc-block" id="desc-machine">
+            <div class="tab2-desc-block-title">四、實體機台匯總</div>
+            <div class="tab2-desc-text">斯洛與鋼珠機台合計，以玩家帳號上下點紀錄為準。</div>
+          </div>
+          <div class="desc-item" id="desc-machine-up" :class="{ 'desc-item-active': activeDescId === 'desc-machine-up' }">
+            <div class="desc-item-name">機台總上分</div>
+            <div class="desc-item-body">= 斯洛總上點 + 鋼珠總上點<br>玩家充入所有機台的總點數。</div>
+          </div>
+          <div class="desc-item" id="desc-machine-down" :class="{ 'desc-item-active': activeDescId === 'desc-machine-down' }">
+            <div class="desc-item-name">機台總下分</div>
+            <div class="desc-item-body">= 斯洛總下點 + 鋼珠總下點<br>玩家取出所有機台的總點數。</div>
+          </div>
+          <div class="desc-item" id="desc-machine-subtotal" :class="{ 'desc-item-active': activeDescId === 'desc-machine-subtotal' }">
+            <div class="desc-item-name">上下點小計</div>
+            <div class="desc-item-body">= 機台總上分 - 機台總下分<br>正值 = 平台盈利，負值 = 平台虧損。</div>
+          </div>
+          <div class="desc-item" id="desc-machine-lottery" :class="{ 'desc-item-active': activeDescId === 'desc-machine-lottery' }">
+            <div class="desc-item-name">機台彩金</div>
+            <div class="desc-item-body">= 斯洛彩金 + 鋼珠彩金<br><span class="desc-source">player_lottery_record status=COMPLETE</span></div>
+          </div>
+          <div class="desc-item" id="desc-machine-profit" :class="{ 'desc-item-active': activeDescId === 'desc-machine-profit' }">
+            <div class="desc-item-name">機台總盈虧</div>
+            <div class="desc-item-body">= 上下點小計 - 機台彩金 - 返水 - 推廣紅利</div>
+          </div>
+          <div class="desc-item" id="desc-machine-rtp" :class="{ 'desc-item-active': activeDescId === 'desc-machine-rtp' }">
+            <div class="desc-item-name">RTP</div>
+            <div class="desc-item-body">= 機台總下分 ÷ 機台總上分 × 100%</div>
+          </div>
+          <div class="desc-item" id="desc-machine-reverse-water" :class="{ 'desc-item-active': activeDescId === 'desc-machine-reverse-water' }">
+            <div class="desc-item-name">返水</div>
+            <div class="desc-item-body">= 斯洛返水 + 鋼珠返水（含未領取）。<br><span class="desc-source">player_game_log cashback_amount</span></div>
+          </div>
+          <div class="desc-item" id="desc-machine-children-cashback" :class="{ 'desc-item-active': activeDescId === 'desc-machine-children-cashback' }">
+            <div class="desc-item-name">推廣紅利</div>
+            <div class="desc-item-body">= 斯洛推廣紅利 + 鋼珠推廣紅利（含未領取）。<br><span class="desc-source">player_game_log parent_cashback_amount</span></div>
+          </div>
+
+          <a-divider style="margin:8px 0" />
+
+          <!-- 五、斯洛 -->
           <div class="tab2-desc-block" id="desc-slot">
-            <div class="tab2-desc-block-title">四、斯洛（機台）</div>
+            <div class="tab2-desc-block-title">五、斯洛（機台）</div>
             <div class="tab2-desc-text">玩家透過帳號操作的線上斯洛機台數據。<br><span class="desc-source">player_game_log WHERE player_id=玩家ID AND machine.type=SLOT</span></div>
           </div>
           <div class="desc-item" id="desc-slot-up" :class="{ 'desc-item-active': activeDescId === 'desc-slot-up' }">
@@ -465,9 +536,9 @@
 
           <a-divider style="margin:8px 0" />
 
-          <!-- 五、鋼珠 -->
+          <!-- 六、鋼珠 -->
           <div class="tab2-desc-block" id="desc-steel-ball">
-            <div class="tab2-desc-block-title">五、鋼珠（機台）</div>
+            <div class="tab2-desc-block-title">六、鋼珠（機台）</div>
             <div class="tab2-desc-text">玩家透過帳號操作的線上鋼珠機台數據。<br><span class="desc-source">player_game_log WHERE player_id=玩家ID AND machine.type=STEEL_BALL</span></div>
           </div>
           <div class="desc-item" id="desc-steel-ball-up" :class="{ 'desc-item-active': activeDescId === 'desc-steel-ball-up' }">
