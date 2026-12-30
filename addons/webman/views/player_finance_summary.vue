@@ -705,7 +705,7 @@
                   <td class="ctrl-cell-action">
                     <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action_label || r.action }}</a-tag>
                   </td>
-                  <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
+                  <td class="ctrl-cell-desc" v-html="fmtActionDesc(r.action_desc)"></td>
                   <td class="ctrl-cell-state">
                     <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
                   </td>
@@ -731,7 +731,7 @@
                   <td class="ctrl-cell-action">
                     <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action_label || r.action }}</a-tag>
                   </td>
-                  <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
+                  <td class="ctrl-cell-desc" v-html="fmtActionDesc(r.action_desc)"></td>
                   <td class="ctrl-cell-state">
                     <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
                   </td>
@@ -753,7 +753,7 @@
                   <td class="ctrl-cell-action">
                     <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action_label || r.action }}</a-tag>
                   </td>
-                  <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
+                  <td class="ctrl-cell-desc" v-html="fmtActionDesc(r.action_desc)"></td>
                   <td class="ctrl-cell-state">
                     <span v-for="(sv, sk) in parseMachineState(r.machine_state)" :key="sk" class="state-tag" :class="stateTagClass(sk, sv)">{{ sk }}={{ sv }}</span>
                   </td>
@@ -963,6 +963,23 @@ export default {
       } else {
         this.expandedMachines[machineId] = true;
       }
+    },
+    fmtActionDesc(desc) {
+      if (!desc) return '-';
+      // 先 escape HTML，再對 key=value 做高亮
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return esc(desc).replace(/(得分|分|轉數|轉数)=(-?\d+(?:\.\d+)?)/g, (match, key, val) => {
+        const num = parseFloat(val);
+        let cls = 'desc-hl';
+        if (key === '得分' && this.ctrlLogTargetWin > 0 && num === this.ctrlLogTargetWin) {
+          cls = 'desc-hl-match';
+        } else if ((key === '分' || key === '得分') && num === 0) {
+          cls = 'desc-hl-zero';
+        } else if ((key === '轉數' || key === '轉数') && num === 90) {
+          cls = 'desc-hl-turn90';
+        }
+        return `<span class="${cls}">${match}</span>`;
+      });
     },
     parseMachineState(stateStr) {
       if (!stateStr) return {};
@@ -1204,6 +1221,12 @@ export default {
 .state-tag-match  { background: #b7eb8f; color: #135200; font-weight: 700; }
 .state-tag-zero   { background: #fff1f0; color: #cf1322; }
 .state-tag-turn90 { background: #e6f4ff; color: #0958d9; font-weight: 700; }
+
+/* 說明欄位 key=value 高亮 */
+.desc-hl        { font-weight: 600; color: #1677ff; }
+.desc-hl-match  { font-weight: 700; background: #b7eb8f; color: #135200; padding: 0 2px; border-radius: 2px; }
+.desc-hl-zero   { font-weight: 600; color: #cf1322; }
+.desc-hl-turn90 { font-weight: 600; color: #0958d9; }
 
 /* 可點擊鏈接 */
 .val-link { color: #1677ff; cursor: pointer; text-decoration: underline; font-weight: 600; }
