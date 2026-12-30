@@ -701,9 +701,14 @@ class ChannelPlayerReportController
         }
         if (!$endTime) $endTime = $startTime;
 
-        $hidden   = ['read_point', 'read_win_number', 'push', 'clear_log'];
-        $result   = ['mode' => $mode, 'time_range' => ['start' => $startTime, 'end' => $endTime]];
-        $filterFn = fn($r) => !in_array($r['action'] ?? '', $hidden);
+        $hidden       = ['read_point', 'read_win_number', 'push', 'clear_log'];
+        $result       = ['mode' => $mode, 'time_range' => ['start' => $startTime, 'end' => $endTime]];
+        $actionLabels = (array)(admin_trans('machine_ctrl_log.actions') ?: []);
+        $filterFn     = fn($r) => !in_array($r['action'] ?? '', $hidden);
+        $labelRow     = function (array $r) use ($actionLabels): array {
+            $r['action_label'] = $actionLabels[$r['action'] ?? ''] ?? ($r['action'] ?? '');
+            return $r;
+        };
 
         try {
             $cfg    = config('clickhouse');
@@ -719,7 +724,7 @@ class ChannelPlayerReportController
                 $sql  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC LIMIT 500 FORMAT JSON";
                 $resp = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sql]));
                 $rows = json_decode($resp->getBody()->getContents(), true)['data'] ?? [];
-                $result['ctrl_logs'] = array_values(array_filter($rows, $filterFn));
+                $result['ctrl_logs'] = array_map($labelRow, array_values(array_filter($rows, $filterFn)));
             } else {
                 // 開始：從 start_time 往後取前 20 筆，過濾後留 10 筆
                 $sqlS  = "SELECT {$cols} FROM {$db}.machine_ctrl WHERE {$where} ORDER BY datetime ASC  LIMIT 20 FORMAT JSON";
@@ -729,8 +734,8 @@ class ChannelPlayerReportController
                 $respE = $client->post($cfg['endpoint'], array_merge($auth, ['body' => $sqlE]));
                 $rowsS = json_decode($respS->getBody()->getContents(), true)['data'] ?? [];
                 $rowsE = array_reverse(json_decode($respE->getBody()->getContents(), true)['data'] ?? []);
-                $result['start_logs'] = array_slice(array_values(array_filter($rowsS, $filterFn)), 0, 10);
-                $result['end_logs']   = array_slice(array_values(array_filter($rowsE, $filterFn)), -10);
+                $result['start_logs'] = array_map($labelRow, array_slice(array_values(array_filter($rowsS, $filterFn)), 0, 10));
+                $result['end_logs']   = array_map($labelRow, array_slice(array_values(array_filter($rowsE, $filterFn)), -10));
             }
         } catch (\Throwable $e) {
             if ($mode === 'full') {

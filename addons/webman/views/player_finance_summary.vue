@@ -703,7 +703,7 @@
                     </a-tag>
                   </td>
                   <td class="ctrl-cell-action">
-                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action }}</a-tag>
+                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action_label || r.action }}</a-tag>
                   </td>
                   <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
                   <td class="ctrl-cell-state">
@@ -729,7 +729,7 @@
                     </a-tag>
                   </td>
                   <td class="ctrl-cell-action">
-                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action }}</a-tag>
+                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action_label || r.action }}</a-tag>
                   </td>
                   <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
                   <td class="ctrl-cell-state">
@@ -751,7 +751,7 @@
                     </a-tag>
                   </td>
                   <td class="ctrl-cell-action">
-                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action }}</a-tag>
+                    <a-tag color="orange" style="margin:0;font-size:11px;white-space:normal;word-break:break-all;">{{ r.action_label || r.action }}</a-tag>
                   </td>
                   <td class="ctrl-cell-desc">{{ r.action_desc || '-' }}</td>
                   <td class="ctrl-cell-state">
