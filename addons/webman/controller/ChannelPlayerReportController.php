@@ -615,42 +615,55 @@ class ChannelPlayerReportController
             return json(['code' => 400, 'msg' => '玩家ID不能為空']);
         }
 
-        $mlrTable  = plugin()->webman->config('database.machine_lottery_record_table');
-        $machTable = plugin()->webman->config('database.machine_table');
+        $mlrTable = plugin()->webman->config('database.machine_lottery_record_table');
 
-        // 1. 大賞記錄（只用 machine_lottery_record 確定存在的欄位）
-        $lotteryQuery = Db::table("{$mlrTable} as mlr")
-            ->join("{$machTable} as m", 'mlr.machine_id', '=', 'm.id')
-            ->where('mlr.player_id', $playerId)
-            ->where('m.type', GameType::TYPE_STEEL_BALL);
-
+        // 1. 用 Machine Eloquent 取得符合條件的機台（避免 raw JOIN 選取不存在欄位）
+        $machineQuery = \addons\webman\model\Machine::where('type', GameType::TYPE_STEEL_BALL);
         if ($cateId !== null && $cateId !== '') {
-            $lotteryQuery->where('m.cate_id', (int)$cateId);
+            $machineQuery->where('cate_id', (int)$cateId);
+        }
+        $machines   = $machineQuery->get(['id', 'name', 'code']);
+        $machineIds = $machines->pluck('id')->toArray();
+        $machineMap = $machines->keyBy('id');
+
+        if (empty($machineIds)) {
+            return json(['code' => 200, 'data' => ['lottery_records' => [], 'ctrl_logs' => []]]);
         }
 
-        $this->applyPlayerTimeFilter($lotteryQuery, 'mlr.created_at', $dateType, $start, $end);
+        // 2. 大賞記錄（無需 JOIN machine 表）
+        $lotteryQuery = Db::table($mlrTable)
+            ->where('player_id', $playerId)
+            ->whereIn('machine_id', $machineIds);
 
-        $lotteryRecords = $lotteryQuery
-            ->selectRaw('mlr.id, mlr.machine_id, m.name as machine_name, m.code as machine_code, mlr.draw_bet, mlr.use_turn, mlr.created_at')
-            ->orderBy('mlr.created_at', 'desc')
+        $this->applyPlayerTimeFilter($lotteryQuery, 'created_at', $dateType, $start, $end);
+
+        $lotteryRows = $lotteryQuery
+            ->selectRaw('id, machine_id, draw_bet, use_turn, created_at')
+            ->orderBy('created_at', 'desc')
             ->limit(500)
             ->get()->toArray();
 
-        // 2. ClickHouse 機台控制日志（machine_ctrl）
-        $machineIds   = array_unique(array_column($lotteryRecords, 'machine_id'));
-        $machineCodes = [];
-        if (!empty($machineIds)) {
-            $machineCodes = Db::table($machTable)->whereIn('id', $machineIds)->pluck('code', 'id')->toArray();
-        }
+        // 補上 machine_name、machine_code
+        $lotteryRecords = array_map(function ($row) use ($machineMap) {
+            $m = $machineMap->get($row->machine_id ?? $row['machine_id']);
+            $row = (array)$row;
+            $row['machine_name'] = $m ? $m->name : '';
+            $row['machine_code'] = $m ? $m->code : '';
+            return $row;
+        }, $lotteryRows);
+
+        // 3. ClickHouse 機台控制日志（machine_ctrl）
+        $usedMachineIds = array_unique(array_column($lotteryRows, 'machine_id'));
+        $machineCodes   = $machines->pluck('code', 'id')->toArray();
 
         [$chStart, $chEnd] = $this->resolveCtrlLogTimeRange($dateType, $start, $end);
 
         $ctrlLogs = [];
-        if (!empty($machineIds) && $chStart && $chEnd) {
+        if (!empty($usedMachineIds) && $chStart && $chEnd) {
             try {
                 $cfg    = config('clickhouse');
                 $client = new \GuzzleHttp\Client();
-                $ids    = implode(',', array_map('intval', $machineIds));
+                $ids    = implode(',', array_map('intval', $usedMachineIds));
 
                 $sql = "SELECT machine_id, datetime, source_type, log_direction, action, action_desc, machine_state
                         FROM {$cfg['database']}.machine_ctrl
