@@ -960,11 +960,8 @@ class ChannelLotteryTicketActivityController
             return Response::success([], admin_trans('lottery_ticket.message.activity_not_found'), 404);
         }
 
-        // 🔒 业务闸门：活动进行中不能修改打码范围（状态 ∈ {1,5,6} 直接报错）
-        if ($this->isScopeLockedStatus((int)$activity->status)) {
-            return Response::success([], admin_trans('lottery_ticket.error.scope_locked'), 400);
-        }
-
+        // 🔓 2026-12-31 放开：活动进行中（含待开奖/开奖中）也可修改打码范围（原 🔒 业务闸门已移除）。
+        // 口径提示：范围变更会在下次全量重算（每小时）回溯生效，进度可能跳变，已发券不回收。
         if (!is_array($scopes)) {
             $scopes = [];
         }
@@ -1028,7 +1025,8 @@ class ChannelLotteryTicketActivityController
     }
 
     /**
-     * 🔒 业务闸门：活动进行中（含待开奖/开奖中）时，时间范围与打码范围均锁死不可修改
+     * 🔒 业务闸门：活动进行中（含待开奖/开奖中）时，时间范围锁死不可修改
+     * （打码范围已于 2026-12-31 放开，见 saveWagerScopes，本闸门现仅用于时间范围 C1）
      */
     private function isScopeLockedStatus(int $status): bool
     {

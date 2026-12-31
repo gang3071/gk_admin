@@ -111,7 +111,7 @@
                     {{ trans.edit }}
                   </a-menu-item>
 
-                  <!-- ⭐ 打碼範圍（狀態 ∈ 進行中/待開獎/開獎中 時打開為鎖定態） -->
+                  <!-- ⭐ 打碼範圍（2026-12-31 起各狀態均可修改） -->
                   <a-menu-item key="scope">
                     <control-outlined/>
                     {{ trText('menuScope', '打碼範圍') }}
@@ -1517,9 +1517,10 @@ export default {
           && (this.formScopeMachineIds.length > 0 || this.formScopePlatformIds.length > 0);
     },
 
-    // 🔒 打碼範圍鎖定態：狀態 ∈ 進行中(1) / 待開獎(5) / 開獎中(6) 時不可修改
+    // 🔓 2026-12-31 放开：進行中/待開獎/開獎中也可修改打碼範圍（鎖定接線保留，恆為 false）
+    // 如需恢復鎖定，改回：return !!this.scopeRecord && [1, 5, 6].includes(Number(this.scopeRecord.status));
     scopeLocked() {
-      return !!this.scopeRecord && [1, 5, 6].includes(Number(this.scopeRecord.status));
+      return false;
     }
   },
 
@@ -3167,7 +3168,7 @@ export default {
     },
 
     async submitScopes() {
-      // 🔒 鎖定態：後端會硬拒絕，前端先擋一道
+      // 鎖定態預留（scopeLocked 恆為 false；如恢復鎖定此處前端先擋一道）
       if (this.scopeLocked) {
         this.$message.error(this.trText('errScopeLocked', '活動進行中，打碼範圍不可修改'));
         return;
