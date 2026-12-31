@@ -56,6 +56,7 @@ class GamePlatform extends Model
     const TYPE_TNINE_SLOT = 'TNINE_SLOT';
     const TYPE_KT = 'KT';
     const TYPE_QT = 'QT';
+    const TYPE_GK = 'GK';
 
     public function __construct(array $attributes = [])
     {
